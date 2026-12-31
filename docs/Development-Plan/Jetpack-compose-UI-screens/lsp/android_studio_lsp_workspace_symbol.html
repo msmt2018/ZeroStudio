@@ -1,0 +1,388 @@
+<!DOCTYPE html><html lang="zh-CN" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Android Studio LSP — 全局符号搜索窗 (Workspace Symbol)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'swatch-sakura': '#F2B8C6',
+        'swatch-bay': '#4378A2',
+        'swatch-meadow': '#627F55',
+        'swatch-autumn': '#E6A938',
+        'swatch-neutral': '#2B2B2B',
+        'swatch-minimal': '#F5F6F7',
+        'swatch-polar': '#4C5E6B',
+        'swatch-coral': '#E86A42',
+        'swatch-violet': '#7C4DFF',
+        'swatch-teal': '#2A8C82',
+        'swatch-crimson': '#B83B5E',
+        'swatch-indigo': '#3B4CCA',
+        'swatch-amber': '#9C6644',
+        'swatch-ice': '#56CFE1',
+        'swatch-gold': '#C9A227',
+        'monet-lily-primary': '#6E8FA3',
+        'monet-lily-secondary': '#A8C3B8',
+        'monet-lily-tertiary': '#D7B4C4',
+        'monet-sunrise-primary': '#D97B48',
+        'monet-sunrise-secondary': '#6A8196',
+        'monet-sunrise-tertiary': '#E5B88B',
+        'monet-haystack-primary': '#C88D55',
+        'monet-haystack-secondary': '#7C6A87',
+        'monet-haystack-tertiary': '#E8C597',
+        'monet-giverny-primary': '#5D8A66',
+        'monet-giverny-secondary': '#C97B93',
+        'monet-giverny-tertiary': '#D6CFA8',
+        'monet-rouen-primary': '#8C7AA8',
+        'monet-rouen-secondary': '#C4A484',
+        'monet-rouen-tertiary': '#5B6B82',
+        'monet-venice-primary': '#B85A6C',
+        'monet-venice-secondary': '#5C7FA3',
+        'monet-venice-tertiary': '#E3B26F',
+        'amoled-black': '#000000',
+        'light-primary': '#4F378A',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#6750A4',
+        'light-on-primary-container': '#E0D2FF',
+        'light-secondary': '#63597C',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#E1D4FD',
+        'light-on-secondary-container': '#1F1635',
+        'light-tertiary': '#765B00',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#C9A74D',
+        'light-on-tertiary-container': '#241A00',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#410002',
+        'light-background': '#FDF7FF',
+        'light-on-background': '#1D1B20',
+        'light-surface': '#FDF7FF',
+        'light-surface-dim': '#DED8E0',
+        'light-surface-bright': '#FDF7FF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F8F2FA',
+        'light-surface-container': '#F2ECF4',
+        'light-surface-container-high': '#ECE6EE',
+        'light-surface-container-highest': '#E6E0E9',
+        'light-on-surface': '#1D1B20',
+        'light-surface-variant': '#E7E0EE',
+        'light-on-surface-variant': '#494551',
+        'light-outline': '#7A7582',
+        'light-outline-variant': '#CBC4D2',
+        'light-inverse-surface': '#322F35',
+        'light-inverse-on-surface': '#F5EFF7',
+        'light-inverse-primary': '#CFBCFF',
+        'dark-primary': '#CFBCFF',
+        'dark-on-primary': '#381E72',
+        'dark-primary-container': '#6750A4',
+        'dark-on-primary-container': '#E0D2FF',
+        'dark-secondary': '#CDC0E9',
+        'dark-on-secondary': '#342B4B',
+        'dark-secondary-container': '#4D4465',
+        'dark-on-secondary-container': '#E9DDFF',
+        'dark-tertiary': '#E7C365',
+        'dark-on-tertiary': '#3E2E00',
+        'dark-tertiary-container': '#C9A74D',
+        'dark-on-tertiary-container': '#241A00',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#141218',
+        'dark-on-background': '#E6E0E9',
+        'dark-surface': '#141218',
+        'dark-surface-dim': '#141218',
+        'dark-surface-bright': '#3B383E',
+        'dark-surface-container-lowest': '#0F0D13',
+        'dark-surface-container-low': '#1D1B20',
+        'dark-surface-container': '#211F24',
+        'dark-surface-container-high': '#2B292F',
+        'dark-surface-container-highest': '#36343A',
+        'dark-on-surface': '#E6E0E9',
+        'dark-surface-variant': '#494551',
+        'dark-on-surface-variant': '#CBC4D2',
+        'dark-outline': '#948E9C',
+        'dark-outline-variant': '#494551',
+        'dark-inverse-surface': '#E6E0E9',
+        'dark-inverse-on-surface': '#322F35',
+        'dark-inverse-primary': '#6750A4',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Red Hat Text"', 'sans-serif'],
+        'headline': ['"Red Hat Text"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '0px', fontWeight: '600' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '0px', fontWeight: '500' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '500' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0.15px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0.25px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'ripple-expand': '350ms',
+        'surface-enter': '280ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'ripple-expand': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'cubic-bezier(0.2, 0, 0, 1)',
+        'ripple-expand': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Text:wght@400;500;600&amp;family=Instrument+Sans:wght@400;500;600&amp;family=Source+Code+Pro:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-dark-surface text-dark-on-surface font-body antialiased">
+  <div id="app-root" class="min-h-[1024px] w-full max-w-[1280px] mx-auto bg-dark-surface flex flex-col border-x border-dark-outline-variant/60" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Android Studio New UI Top Main Toolbar -->
+    <header class="px-gutter-md py-gutter-xs bg-dark-surface-container border-b border-dark-outline-variant/70 flex items-center justify-between gap-gutter-md">
+      <div class="flex items-center gap-gutter-md min-w-0">
+        <div class="w-7 h-7 rounded-sm bg-dark-primary-container text-dark-on-primary-container inline-flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-title-md">deployed_code</span>
+        </div>
+        <div class="flex items-center gap-gutter-xs font-body text-body-md text-dark-on-surface truncate">
+          <span class="font-title text-title-md" data-design-text-token="title-md">ZeroEnv-Android</span>
+          <span class="text-dark-on-surface-variant">/</span>
+          <span class="text-dark-on-surface-variant" data-design-text-token="body-md">core-lsp</span>
+          <span class="text-dark-on-surface-variant">/</span>
+          <span class="text-dark-on-surface" data-design-text-token="body-md">LspClientCoordinator.kt</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-gutter-sm shrink-0">
+        <div class="px-gutter-md py-gutter-xs rounded-sm bg-dark-surface-container-high border border-dark-outline-variant/60 flex items-center gap-gutter-sm">
+          <span class="material-symbols-outlined text-label-lg text-swatch-ice">smartphone</span>
+          <span class="font-label text-label-sm text-dark-on-surface" data-design-text-token="label-sm">Pixel 9 Pro API 35</span>
+        </div>
+        <button type="button" aria-label="Search Everywhere" class="w-8 h-8 rounded-sm bg-dark-primary-container text-dark-on-primary-container inline-flex items-center justify-center">
+          <span class="material-symbols-outlined text-title-md">search</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Editor Tabs + Protocol Status -->
+    <div class="px-gutter-md bg-dark-surface-container-low border-b border-dark-outline-variant/60 flex items-center justify-between">
+      <div class="flex items-center">
+        <div class="px-gutter-md py-gutter-sm bg-dark-surface-container-lowest border-b-2 border-dark-primary flex items-center gap-gutter-sm">
+          <span class="w-4 h-4 rounded-sm bg-dark-secondary-container text-dark-on-secondary-container font-mono text-mono-sm inline-flex items-center justify-center">K</span>
+          <span class="font-body text-body-md text-dark-on-surface" data-design-text-token="body-md">LspClientCoordinator.kt</span>
+        </div>
+        <div class="px-gutter-md py-gutter-sm text-dark-on-surface-variant flex items-center gap-gutter-sm">
+          <span class="w-4 h-4 rounded-sm bg-dark-secondary-container text-dark-on-secondary-container font-mono text-mono-sm inline-flex items-center justify-center">K</span>
+          <span class="font-body text-body-md" data-design-text-token="body-md">SymbolGateway.kt</span>
+        </div>
+      </div>
+
+      <div class="px-gutter-sm py-gutter-xs rounded-sm bg-dark-surface-container border border-dark-outline-variant/50 flex items-center gap-gutter-sm">
+        <span class="font-mono text-mono-sm text-swatch-ice" data-design-text-token="mono-sm">workspace/symbol</span>
+        <span class="font-mono text-mono-sm text-dark-on-surface-variant" data-design-text-token="mono-sm">Ctrl+T · Shift+Shift</span>
+      </div>
+    </div>
+
+    <!-- Main Editor Canvas + Centered Search Everywhere Modal Window -->
+    <div class="flex-1 flex bg-dark-surface-container-lowest">
+      <aside class="w-11 py-gutter-sm bg-dark-surface-container border-r border-dark-outline-variant/60 flex flex-col items-center gap-gutter-md shrink-0">
+        <button type="button" aria-label="Project" class="w-8 h-8 rounded-sm text-dark-on-surface-variant inline-flex items-center justify-center">
+          <span class="material-symbols-outlined text-title-md">folder</span>
+        </button>
+        <button type="button" aria-label="Symbols" class="w-8 h-8 rounded-sm bg-dark-primary-container text-dark-on-primary-container inline-flex items-center justify-center">
+          <span class="material-symbols-outlined text-title-md">search</span>
+        </button>
+      </aside>
+
+      <main class="flex-1 p-gutter-xl flex flex-col items-center justify-start">
+        <!-- Desktop Search Everywhere Floating Window -->
+        <section aria-label="全局符号搜索悬浮窗" class="w-[780px] rounded-sm bg-dark-surface-container-high border border-dark-outline shadow-2xl flex flex-col overflow-hidden">
+          <!-- Scope Tabs Header -->
+          <div class="px-gutter-md pt-gutter-sm bg-dark-surface-container border-b border-dark-outline-variant/70 flex items-center justify-between gap-gutter-md">
+            <div class="flex items-center gap-gutter-sm">
+              <button type="button" onclick="setDeskKind(&#39;all&#39;, this)" class="desk-kind-btn px-gutter-md py-gutter-xs border-b-2 border-dark-primary text-dark-on-surface font-label text-label-sm" data-design-text-token="label-sm">All Symbols</button>
+              <button type="button" onclick="setDeskKind(&#39;class&#39;, this)" class="desk-kind-btn px-gutter-md py-gutter-xs border-b-2 border-transparent text-dark-on-surface-variant font-label text-label-sm" data-design-text-token="label-sm">Classes</button>
+              <button type="button" onclick="setDeskKind(&#39;func&#39;, this)" class="desk-kind-btn px-gutter-md py-gutter-xs border-b-2 border-transparent text-dark-on-surface-variant font-label text-label-sm" data-design-text-token="label-sm">Functions</button>
+              <button type="button" onclick="setDeskKind(&#39;compose&#39;, this)" class="desk-kind-btn px-gutter-md py-gutter-xs border-b-2 border-transparent text-dark-on-surface-variant font-label text-label-sm" data-design-text-token="label-sm">@Composable</button>
+            </div>
+            <label class="flex items-center gap-gutter-xs pb-gutter-xs">
+              <input type="checkbox" checked class="rounded-sm bg-dark-surface-container-highest border-dark-outline text-dark-primary focus:ring-0">
+              <span class="font-label text-label-sm text-dark-on-surface-variant" data-design-text-token="label-sm">Include non-project</span>
+            </label>
+          </div>
+
+          <!-- Search Input Bar -->
+          <div class="px-gutter-md py-gutter-sm bg-dark-surface-container-low border-b border-dark-outline-variant/60 flex items-center gap-gutter-sm">
+            <span class="material-symbols-outlined text-title-md text-dark-primary shrink-0">search</span>
+            <input id="desk-ws-input" type="text" value="Lsp" oninput="filterDeskSymbols()" aria-label="全局符号搜索输入框" class="w-full bg-transparent border-none p-0 font-mono text-mono-sm text-dark-on-surface focus:ring-0" placeholder="Type symbol name, CamelHumps (e.g. LCC) or package...">
+            <span id="desk-ws-count" class="px-gutter-sm py-0.5 rounded-sm bg-dark-surface-container-highest font-mono text-mono-sm text-swatch-ice shrink-0 tabular-nums" data-design-text-token="mono-sm">6 results · 4 ms</span>
+          </div>
+
+          <!-- Split Body: Results List + Right Preview -->
+          <div class="grid grid-cols-12 min-h-[340px]">
+            <div id="desk-ws-list" class="col-span-7 border-r border-dark-outline-variant/60 divide-y divide-dark-outline-variant/40 overflow-y-auto max-h-[360px]">
+              <button type="button" data-kind="class" data-name="LspClientCoordinator" onclick="showDeskPreview(&#39;core-lsp/LspClientCoordinator.kt:24&#39;, &#39;class LspClientCoordinator(\n    private val transport: JsonRpcTransport,\n    private val scope: CoroutineScope\n) : Closeable&#39;, this)" class="desk-ws-row w-full text-left px-gutter-md py-gutter-sm bg-dark-primary-container/30 hover:bg-dark-surface-container-highest flex items-center justify-between gap-gutter-sm">
+                <div class="flex items-center gap-gutter-sm min-w-0">
+                  <span class="w-5 h-5 rounded-sm bg-dark-primary-container text-dark-on-primary-container font-mono text-mono-sm inline-flex items-center justify-center shrink-0">C</span>
+                  <div class="flex flex-col min-w-0">
+                    <span class="font-mono text-mono-sm text-dark-on-surface truncate" data-design-text-token="mono-sm">LspClientCoordinator</span>
+                    <span class="font-label text-label-sm text-dark-on-surface-variant truncate" data-design-text-token="label-sm">com.zerostudio.lsp.core</span>
+                  </div>
+                </div>
+                <span class="font-mono text-mono-sm text-swatch-ice shrink-0" data-design-text-token="mono-sm">core-lsp</span>
+              </button>
+
+              <button type="button" data-kind="compose" data-name="LspFloatingOverlayHost" onclick="showDeskPreview(&#39;app/LspFloatingOverlayHost.kt:48&#39;, &#39;@Composable\nfun LspFloatingOverlayHost(\n    uiState: LspOverlayUiState,\n    onAction: (LspAction) -&gt; Unit\n)&#39;, this)" class="desk-ws-row w-full text-left px-gutter-md py-gutter-sm hover:bg-dark-surface-container-highest flex items-center justify-between gap-gutter-sm">
+                <div class="flex items-center gap-gutter-sm min-w-0">
+                  <span class="w-5 h-5 rounded-sm bg-dark-secondary-container text-dark-on-secondary-container font-mono text-mono-sm inline-flex items-center justify-center shrink-0">@</span>
+                  <div class="flex flex-col min-w-0">
+                    <span class="font-mono text-mono-sm text-dark-on-surface truncate" data-design-text-token="mono-sm">LspFloatingOverlayHost</span>
+                    <span class="font-label text-label-sm text-dark-on-surface-variant truncate" data-design-text-token="label-sm">com.zerostudio.ui.editor</span>
+                  </div>
+                </div>
+                <span class="font-mono text-mono-sm text-dark-tertiary shrink-0" data-design-text-token="mono-sm">app</span>
+              </button>
+
+              <button type="button" data-kind="func" data-name="requestLspWorkspaceSymbols" onclick="showDeskPreview(&#39;core-lsp/SymbolGateway.kt:112&#39;, &#39;suspend fun requestLspWorkspaceSymbols(\n    query: String,\n    maxResults: Int = 50\n): List&lt;WorkspaceSymbol&gt;&#39;, this)" class="desk-ws-row w-full text-left px-gutter-md py-gutter-sm hover:bg-dark-surface-container-highest flex items-center justify-between gap-gutter-sm">
+                <div class="flex items-center gap-gutter-sm min-w-0">
+                  <span class="w-5 h-5 rounded-sm bg-dark-surface-container-highest text-swatch-ice font-mono text-mono-sm inline-flex items-center justify-center shrink-0">F</span>
+                  <div class="flex flex-col min-w-0">
+                    <span class="font-mono text-mono-sm text-dark-on-surface truncate" data-design-text-token="mono-sm">requestLspWorkspaceSymbols</span>
+                    <span class="font-label text-label-sm text-dark-on-surface-variant truncate" data-design-text-token="label-sm">SymbolGateway.kt:112</span>
+                  </div>
+                </div>
+                <span class="font-mono text-mono-sm text-swatch-ice shrink-0" data-design-text-token="mono-sm">core-lsp</span>
+              </button>
+
+              <button type="button" data-kind="class" data-name="LspDiagnosticAggregator" onclick="showDeskPreview(&#39;runtime/LspDiagnosticAggregator.kt:19&#39;, &#39;class LspDiagnosticAggregator(\n    private val diagnosticStore: DiagnosticStore\n)&#39;, this)" class="desk-ws-row w-full text-left px-gutter-md py-gutter-sm hover:bg-dark-surface-container-highest flex items-center justify-between gap-gutter-sm">
+                <div class="flex items-center gap-gutter-sm min-w-0">
+                  <span class="w-5 h-5 rounded-sm bg-dark-primary-container text-dark-on-primary-container font-mono text-mono-sm inline-flex items-center justify-center shrink-0">C</span>
+                  <div class="flex flex-col min-w-0">
+                    <span class="font-mono text-mono-sm text-dark-on-surface truncate" data-design-text-token="mono-sm">LspDiagnosticAggregator</span>
+                    <span class="font-label text-label-sm text-dark-on-surface-variant truncate" data-design-text-token="label-sm">com.zerostudio.runtime</span>
+                  </div>
+                </div>
+                <span class="font-mono text-mono-sm text-dark-primary shrink-0" data-design-text-token="mono-sm">runtime</span>
+              </button>
+
+              <button type="button" data-kind="compose" data-name="LspCodeActionSheet" onclick="showDeskPreview(&#39;app/LspCodeActionSheet.kt:35&#39;, &#39;@Composable\nfun LspCodeActionSheet(\n    actions: List&lt;CodeAction&gt;,\n    onApply: (CodeAction) -&gt; Unit\n)&#39;, this)" class="desk-ws-row w-full text-left px-gutter-md py-gutter-sm hover:bg-dark-surface-container-highest flex items-center justify-between gap-gutter-sm">
+                <div class="flex items-center gap-gutter-sm min-w-0">
+                  <span class="w-5 h-5 rounded-sm bg-dark-secondary-container text-dark-on-secondary-container font-mono text-mono-sm inline-flex items-center justify-center shrink-0">@</span>
+                  <div class="flex flex-col min-w-0">
+                    <span class="font-mono text-mono-sm text-dark-on-surface truncate" data-design-text-token="mono-sm">LspCodeActionSheet</span>
+                    <span class="font-label text-label-sm text-dark-on-surface-variant truncate" data-design-text-token="label-sm">com.zerostudio.ui.sheets</span>
+                  </div>
+                </div>
+                <span class="font-mono text-mono-sm text-dark-tertiary shrink-0" data-design-text-token="mono-sm">app</span>
+              </button>
+
+              <button type="button" data-kind="func" data-name="resolveLspCapabilities" onclick="showDeskPreview(&#39;core-lsp/Capabilities.kt:88&#39;, &#39;fun resolveLspCapabilities(\n    serverCaps: ServerCapabilities\n): IdeFeatureMatrix&#39;, this)" class="desk-ws-row w-full text-left px-gutter-md py-gutter-sm hover:bg-dark-surface-container-highest flex items-center justify-between gap-gutter-sm">
+                <div class="flex items-center gap-gutter-sm min-w-0">
+                  <span class="w-5 h-5 rounded-sm bg-dark-surface-container-highest text-swatch-ice font-mono text-mono-sm inline-flex items-center justify-center shrink-0">F</span>
+                  <div class="flex flex-col min-w-0">
+                    <span class="font-mono text-mono-sm text-dark-on-surface truncate" data-design-text-token="mono-sm">resolveLspCapabilities</span>
+                    <span class="font-label text-label-sm text-dark-on-surface-variant truncate" data-design-text-token="label-sm">Capabilities.kt:88</span>
+                  </div>
+                </div>
+                <span class="font-mono text-mono-sm text-swatch-ice shrink-0" data-design-text-token="mono-sm">core-lsp</span>
+              </button>
+            </div>
+
+            <!-- Right Mini Declaration Preview -->
+            <div class="col-span-5 p-gutter-md bg-dark-surface-container-lowest flex flex-col gap-gutter-sm">
+              <div class="flex items-center justify-between gap-gutter-sm border-b border-dark-outline-variant/60 pb-gutter-xs">
+                <span id="desk-preview-path" class="font-mono text-mono-sm text-swatch-ice truncate" data-design-text-token="mono-sm">core-lsp/LspClientCoordinator.kt:24</span>
+                <span class="font-label text-label-sm text-dark-on-surface-variant shrink-0" data-design-text-token="label-sm">Preview</span>
+              </div>
+              <pre id="desk-preview-code" class="font-mono text-mono-sm text-dark-on-surface whitespace-pre-wrap leading-relaxed">class LspClientCoordinator(
+    private val transport: JsonRpcTransport,
+    private val scope: CoroutineScope
+) : Closeable</pre>
+            </div>
+          </div>
+
+          <!-- Footer Hint -->
+          <footer class="px-gutter-md py-gutter-xs bg-dark-surface-container border-t border-dark-outline-variant/70 flex items-center justify-between">
+            <span class="font-label text-label-sm text-dark-on-surface-variant" data-design-text-token="label-sm">Enter 跳转定义 · Alt+F7 查找引用</span>
+            <span class="font-mono text-mono-sm text-dark-primary" data-design-text-token="mono-sm">LSP 3.17 · kotlin-lsp</span>
+          </footer>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    let currentDeskKind = 'all';
+    function setDeskKind(kind, btn) {
+      currentDeskKind = kind;
+      document.querySelectorAll('.desk-kind-btn').forEach(b => {
+        b.classList.remove('border-dark-primary', 'text-dark-on-surface');
+        b.classList.add('border-transparent', 'text-dark-on-surface-variant');
+      });
+      btn.classList.remove('border-transparent', 'text-dark-on-surface-variant');
+      btn.classList.add('border-dark-primary', 'text-dark-on-surface');
+      filterDeskSymbols();
+    }
+    function filterDeskSymbols() {
+      const q = document.getElementById('desk-ws-input').value.trim().toLowerCase();
+      let visible = 0;
+      document.querySelectorAll('.desk-ws-row').forEach(row => {
+        const matchKind = currentDeskKind === 'all' || row.dataset.kind === currentDeskKind;
+        const matchName = row.dataset.name.toLowerCase().includes(q);
+        const show = matchKind && matchName;
+        row.hidden = !show;
+        if (show) visible++;
+      });
+      document.getElementById('desk-ws-count').textContent = visible + ' results · 4 ms';
+    }
+    function showDeskPreview(path, code, btn) {
+      document.querySelectorAll('.desk-ws-row').forEach(r => r.classList.remove('bg-dark-primary-container/30'));
+      btn.classList.add('bg-dark-primary-container/30');
+      document.getElementById('desk-preview-path').textContent = path;
+      document.getElementById('desk-preview-code').textContent = code;
+    }
+  </script>
+
+
+</body></html>

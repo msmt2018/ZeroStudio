@@ -1,0 +1,245 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 844" width="390" height="844" fill="none">
+  <defs>
+    <filter id="m3-elev-1" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="1" stdDeviation="1.5" flood-color="#000000" flood-opacity="0.08"/>
+    </filter>
+    <filter id="m3-elev-2" x="-6%" y="-6%" width="112%" height="116%">
+      <feDropShadow dx="0" dy="-2" stdDeviation="4" flood-color="#000000" flood-opacity="0.09"/>
+    </filter>
+    <style>
+      .m3-surface { fill: #FFFFFF; }
+      .m3-surface-low { fill: #F7F7F7; }
+      .m3-surface-container { fill: #F1F1F1; }
+      .m3-surface-high { fill: #E7E7E7; }
+      .m3-pill { fill: #FFFFFF; stroke: #D8D8D8; stroke-width: 1; }
+      .m3-tonal-pill { fill: #E4E4E4; }
+      .m3-filled-pill { fill: #171717; }
+      .m3-text { fill: #171717; font-family: system-ui, -apple-system, sans-serif; font-size: 11px; font-weight: 500; }
+      .m3-muted { fill: #6E6E6E; font-family: system-ui, -apple-system, sans-serif; font-size: 10px; font-weight: 500; }
+      .m3-mono { fill: #171717; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; }
+      .m3-mono-muted { fill: #6E6E6E; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; }
+      .m3-bar-light { fill: #DEDEDE; rx: 3; }
+      .m3-bar-mid { fill: #B5B5B5; rx: 3; }
+      .m3-bar-dark { fill: #737373; rx: 3; }
+    </style>
+  </defs>
+
+  <!-- Outer M3 Device Surface -->
+  <rect x="0.75" y="0.75" width="388.5" height="842.5" rx="24" class="m3-surface" stroke="#1A1A1A" stroke-width="1.5"/>
+
+  <!-- 1. Top App Bar Row 1 (Left Drawer + Project Switcher + Build/Run + Right Drawer + M3 more_vert) -->
+  <g id="top-row-1">
+    <path d="M1.5 24C1.5 11.57 11.57 1.5 24 1.5H366C378.43 1.5 388.5 11.57 388.5 24V40H1.5V24Z" class="m3-surface-container"/>
+    <line x1="1.5" y1="40" x2="388.5" y2="40" stroke="#E0E0E0" stroke-width="1"/>
+
+    <!-- Left Drawer Hamburger -->
+    <rect x="8" y="7" width="26" height="26" rx="7" class="m3-pill"/>
+    <line x1="14" y1="15" x2="28" y2="15" stroke="#171717" stroke-width="1.5" stroke-linecap="round"/>
+    <line x1="14" y1="20" x2="28" y2="20" stroke="#171717" stroke-width="1.5" stroke-linecap="round"/>
+    <line x1="14" y1="25" x2="28" y2="25" stroke="#171717" stroke-width="1.5" stroke-linecap="round"/>
+
+    <!-- Project Switcher Pill -->
+    <rect x="38" y="8" width="96" height="24" rx="6" class="m3-surface-high" stroke="#D4D4D4" stroke-width="0.8"/>
+    <rect x="44" y="15" width="10" height="8" rx="1.5" stroke="#171717" stroke-width="1.2"/>
+    <text x="58" y="23.5" class="m3-mono">ZeroStudio</text>
+    <path d="M123 18.5L126.5 22L130 18.5" stroke="#6E6E6E" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <!-- Right Action Group: Build, Play, Debug, Stop, Sync | Right Drawer, More -->
+    <rect x="176" y="7" width="26" height="26" rx="7" class="m3-pill"/>
+    <circle cx="189" cy="20" r="4.5" stroke="#171717" stroke-width="1.3"/>
+    <!-- Filled Play Button -->
+    <rect x="204" y="7" width="26" height="26" rx="8" class="m3-filled-pill" filter="url(#m3-elev-1)"/>
+    <polygon points="214,14.5 214,25.5 223,20" fill="#FFFFFF"/>
+    <!-- Debug -->
+    <rect x="232" y="7" width="26" height="26" rx="7" class="m3-pill"/>
+    <circle cx="245" cy="20" r="4" stroke="#171717" stroke-width="1.3"/>
+    <!-- Stop -->
+    <rect x="260" y="7" width="26" height="26" rx="7" class="m3-pill"/>
+    <rect x="269" y="16" width="8" height="8" rx="1.2" fill="#171717"/>
+    <!-- Sync -->
+    <rect x="288" y="7" width="26" height="26" rx="7" class="m3-pill"/>
+    <path d="M297 20A4.5 4.5 0 1 1 305.5 20" stroke="#171717" stroke-width="1.3" stroke-linecap="round"/>
+
+    <line x1="319" y1="12" x2="319" y2="28" stroke="#D0D0D0" stroke-width="1"/>
+
+    <!-- Right Drawer Hamburger -->
+    <rect x="324" y="7" width="26" height="26" rx="7" class="m3-pill"/>
+    <line x1="330" y1="15" x2="344" y2="15" stroke="#171717" stroke-width="1.5" stroke-linecap="round"/>
+    <line x1="330" y1="20" x2="344" y2="20" stroke="#171717" stroke-width="1.5" stroke-linecap="round"/>
+    <line x1="330" y1="25" x2="344" y2="25" stroke="#171717" stroke-width="1.5" stroke-linecap="round"/>
+
+    <!-- M3 Overflow Menu (more_vert) -->
+    <rect x="354" y="7" width="26" height="26" rx="7" class="m3-pill"/>
+    <circle cx="367" cy="14.5" r="1.4" fill="#171717"/>
+    <circle cx="367" cy="20" r="1.4" fill="#171717"/>
+    <circle cx="367" cy="25.5" r="1.4" fill="#171717"/>
+  </g>
+
+  <!-- 2. Quick Action Toolbar Row 2 -->
+  <g id="top-row-2">
+    <rect x="1.5" y="40" width="387" height="38" class="m3-surface-low"/>
+    <line x1="1.5" y1="78" x2="388.5" y2="78" stroke="#D8D8D8" stroke-width="1"/>
+
+    <!-- Left Edit Group: Undo, Redo, Save, Format, Code -->
+    <rect x="8" y="46" width="26" height="26" rx="7" class="m3-pill"/><text x="21" y="63" text-anchor="middle" class="m3-text">↶</text>
+    <rect x="38" y="46" width="26" height="26" rx="7" class="m3-pill"/><text x="51" y="63" text-anchor="middle" class="m3-text">↷</text>
+    <rect x="68" y="46" width="26" height="26" rx="7" class="m3-pill"/><rect x="75" y="53" width="12" height="12" rx="2" stroke="#171717" stroke-width="1.3"/>
+    <rect x="98" y="46" width="26" height="26" rx="7" class="m3-pill"/>
+    <line x1="105" y1="55" x2="117" y2="55" stroke="#171717" stroke-width="1.3" stroke-linecap="round"/>
+    <line x1="105" y1="59" x2="114" y2="59" stroke="#171717" stroke-width="1.3" stroke-linecap="round"/>
+    <line x1="105" y1="63" x2="117" y2="63" stroke="#171717" stroke-width="1.3" stroke-linecap="round"/>
+    <rect x="128" y="46" width="26" height="26" rx="7" class="m3-pill"/><text x="141" y="62.5" text-anchor="middle" class="m3-mono">&lt;&gt;</text>
+
+    <!-- Right Tools Group: Search, Terminal, Git, Hub, AI -->
+    <rect x="236" y="46" width="26" height="26" rx="7" class="m3-pill"/>
+    <circle cx="248" cy="58" r="4" stroke="#171717" stroke-width="1.3"/>
+    <line x1="251" y1="61" x2="254" y2="64" stroke="#171717" stroke-width="1.3" stroke-linecap="round"/>
+
+    <rect x="266" y="46" width="26" height="26" rx="7" class="m3-pill"/><text x="279" y="62.5" text-anchor="middle" class="m3-mono">&gt;_</text>
+    <rect x="296" y="46" width="26" height="26" rx="7" class="m3-pill"/>
+    <circle cx="309" cy="59" r="3" stroke="#171717" stroke-width="1.3"/>
+    <line x1="303" y1="59" x2="306" y2="59" stroke="#171717" stroke-width="1.3"/>
+    <line x1="312" y1="59" x2="315" y2="59" stroke="#171717" stroke-width="1.3"/>
+
+    <rect x="326" y="46" width="26" height="26" rx="7" class="m3-pill"/>
+    <circle cx="339" cy="59" r="4.5" stroke="#171717" stroke-width="1.3"/>
+
+    <rect x="356" y="46" width="26" height="26" rx="7" class="m3-tonal-pill"/><text x="369" y="63" text-anchor="middle" class="m3-text">✦</text>
+  </g>
+
+  <!-- 3. M3 Primary File Tab Strip -->
+  <g id="file-tabs">
+    <rect x="1.5" y="78" width="387" height="34" class="m3-surface-container"/>
+    <rect x="1.5" y="78" width="134" height="34" class="m3-surface"/>
+    <rect x="10" y="109.5" width="116" height="2.5" rx="1.25" fill="#171717"/>
+    <text x="12" y="99" class="m3-text" font-weight="700">K</text>
+    <text x="26" y="99" class="m3-mono">MainActivity.kt</text>
+    <text x="120" y="99" class="m3-muted">×</text>
+
+    <line x1="135.5" y1="84" x2="135.5" y2="106" stroke="#D8D8D8" stroke-width="1"/>
+    <text x="145" y="99" class="m3-muted">K</text>
+    <text x="159" y="99" class="m3-mono-muted">OnboardingScreen.kt</text>
+
+    <line x1="278" y1="84" x2="278" y2="106" stroke="#D8D8D8" stroke-width="1"/>
+    <text x="288" y="99" class="m3-muted">G</text>
+    <text x="302" y="99" class="m3-mono-muted">build.gradle.kts</text>
+    <line x1="1.5" y1="112" x2="388.5" y2="112" stroke="#D8D8D8" stroke-width="1"/>
+  </g>
+
+  <!-- 4. Code Editor Canvas -->
+  <g id="code-editor">
+    <rect x="1.5" y="112" width="387" height="628" class="m3-surface"/>
+    <line x1="36" y1="112" x2="36" y2="740" stroke="#EFEFEF" stroke-width="1"/>
+    <!-- Active Line 11 Highlight -->
+    <rect x="6" y="344" width="378" height="24" rx="8" fill="#F1F1F1"/>
+
+    <text x="23" y="134" text-anchor="end" class="m3-mono-muted">1</text>
+    <rect x="44" y="126" width="164" height="8" class="m3-bar-dark"/>
+
+    <text x="23" y="158" text-anchor="end" class="m3-mono-muted">2</text>
+
+    <text x="23" y="182" text-anchor="end" class="m3-mono-muted">3</text>
+    <rect x="44" y="174" width="132" height="8" class="m3-bar-light"/>
+
+    <text x="23" y="206" text-anchor="end" class="m3-mono-muted">4</text>
+    <rect x="29" y="196" width="3.5" height="14" rx="1.75" fill="#737373"/>
+    <rect x="44" y="198" width="208" height="8" class="m3-bar-mid"/>
+
+    <text x="23" y="230" text-anchor="end" class="m3-mono-muted">5</text>
+    <rect x="29" y="220" width="3.5" height="14" rx="1.75" fill="#737373"/>
+    <rect x="44" y="222" width="228" height="8" class="m3-bar-mid"/>
+
+    <text x="23" y="254" text-anchor="end" class="m3-mono-muted">6</text>
+    <rect x="44" y="246" width="212" height="8" class="m3-bar-light"/>
+
+    <text x="23" y="278" text-anchor="end" class="m3-mono-muted">7</text>
+    <rect x="44" y="270" width="190" height="8" class="m3-bar-light"/>
+
+    <text x="23" y="302" text-anchor="end" class="m3-mono-muted">8</text>
+
+    <text x="23" y="326" text-anchor="end" class="m3-mono-muted">9</text>
+    <rect x="44" y="318" width="216" height="8" class="m3-bar-dark"/>
+
+    <text x="23" y="350" text-anchor="end" class="m3-mono-muted">10</text>
+    <rect x="60" y="342" width="246" height="8" class="m3-bar-mid"/>
+
+    <text x="23" y="360" text-anchor="end" class="m3-mono" font-weight="700">11</text>
+    <rect x="29" y="349" width="3.5" height="14" rx="1.75" fill="#171717"/>
+    <rect x="76" y="352" width="196" height="8" class="m3-bar-dark"/>
+
+    <text x="23" y="390" text-anchor="end" class="m3-mono-muted">12</text>
+    <rect x="29" y="380" width="3.5" height="14" rx="1.75" fill="#171717"/>
+    <rect x="76" y="382" width="94" height="8" class="m3-bar-mid"/>
+
+    <text x="23" y="414" text-anchor="end" class="m3-mono-muted">13</text>
+    <rect x="92" y="406" width="116" height="8" class="m3-bar-light"/>
+
+    <text x="23" y="438" text-anchor="end" class="m3-mono-muted">14</text>
+    <rect x="29" y="428" width="3.5" height="14" rx="1.75" fill="#171717"/>
+    <rect x="108" y="430" width="232" height="8" class="m3-bar-mid"/>
+
+    <text x="23" y="462" text-anchor="end" class="m3-mono-muted">15</text>
+    <rect x="124" y="454" width="124" height="8" class="m3-bar-dark"/>
+
+    <text x="23" y="486" text-anchor="end" class="m3-mono-muted">16</text>
+    <rect x="108" y="478" width="16" height="8" class="m3-bar-light"/>
+
+    <text x="23" y="510" text-anchor="end" class="m3-mono-muted">17</text>
+    <rect x="92" y="502" width="16" height="8" class="m3-bar-light"/>
+
+    <text x="23" y="534" text-anchor="end" class="m3-mono-muted">18</text>
+    <rect x="76" y="526" width="16" height="8" class="m3-bar-light"/>
+
+    <text x="23" y="558" text-anchor="end" class="m3-mono-muted">19</text>
+    <rect x="60" y="550" width="16" height="8" class="m3-bar-light"/>
+
+    <text x="23" y="582" text-anchor="end" class="m3-mono-muted">20</text>
+    <rect x="44" y="574" width="16" height="8" class="m3-bar-light"/>
+  </g>
+
+  <!-- 5. Material 3 Standard Bottom Sheet (Compact Drag Handle + Status + 2x10 Symbol Bar) -->
+  <g id="m3-bottom-sheet" filter="url(#m3-elev-2)">
+    <path d="M1.5 752C1.5 744.27 7.77 738 15.5 738H374.5C382.23 738 388.5 744.27 388.5 752V820C388.5 832.43 378.43 842.5 366 842.5H24C11.57 842.5 1.5 832.43 1.5 820V752Z" class="m3-surface-low" stroke="#D0D0D0" stroke-width="1"/>
+
+    <!-- Compact Drag Handle Row (24px height) -->
+    <rect x="10" y="742" width="40" height="16" rx="4" class="m3-tonal-pill"/>
+    <text x="30" y="753.5" text-anchor="middle" class="m3-mono">11:24</text>
+    <text x="56" y="753.5" class="m3-mono-muted">UTF-8</text>
+
+    <!-- Slim M3 Drag Handle -->
+    <rect x="179" y="749" width="32" height="2" rx="1" fill="#8C8C8C"/>
+
+    <!-- Right Status: Git Ahead + Diagnostics -->
+    <circle cx="316" cy="750" r="2.8" stroke="#171717" stroke-width="1.2"/>
+    <text x="322" y="753.5" class="m3-mono">↑3</text>
+    <circle cx="354" cy="750" r="5" stroke="#171717" stroke-width="1.2"/>
+    <path d="M351.8 750L353.4 751.6L356.5 748.5" stroke="#171717" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="363" y="753.5" class="m3-mono">0</text>
+
+    <line x1="1.5" y1="762" x2="388.5" y2="762" stroke="#E0E0E0" stroke-width="1"/>
+
+    <!-- 2x10 Quick Symbol & Cursor Grid -->
+    <!-- Row 1 -->
+    <rect x="8" y="768" width="32" height="28" rx="8" class="m3-pill"/><text x="24" y="786" text-anchor="middle" class="m3-mono">←</text>
+    <rect x="46" y="768" width="32" height="28" rx="8" class="m3-pill"/><text x="62" y="786" text-anchor="middle" class="m3-mono">↑</text>
+    <rect x="84" y="768" width="32" height="28" rx="8" class="m3-pill"/><text x="100" y="786" text-anchor="middle" class="m3-mono">→</text>
+    <rect x="122" y="768" width="32" height="28" rx="8" class="m3-pill"/><text x="138" y="786" text-anchor="middle" class="m3-mono">&quot;</text>
+    <rect x="160" y="768" width="32" height="28" rx="8" class="m3-pill"/><text x="176" y="786" text-anchor="middle" class="m3-mono">&apos;</text>
+    <rect x="198" y="768" width="32" height="28" rx="8" class="m3-pill"/><text x="214" y="786" text-anchor="middle" class="m3-mono">.</text>
+    <rect x="236" y="768" width="32" height="28" rx="8" class="m3-pill"/><text x="252" y="786" text-anchor="middle" class="m3-mono">,</text>
+    <rect x="274" y="768" width="32" height="28" rx="8" class="m3-pill"/><text x="290" y="786" text-anchor="middle" class="m3-mono">/</text>
+    <rect x="312" y="768" width="32" height="28" rx="8" class="m3-pill"/><text x="328" y="786" text-anchor="middle" class="m3-mono">//</text>
+    <rect x="350" y="768" width="32" height="28" rx="8" class="m3-pill"/><text x="366" y="786" text-anchor="middle" class="m3-mono">:</text>
+    <!-- Row 2 -->
+    <rect x="8" y="802" width="32" height="28" rx="8" class="m3-pill"/><text x="24" y="820" text-anchor="middle" class="m3-mono">;</text>
+    <rect x="46" y="802" width="32" height="28" rx="8" class="m3-pill"/><text x="62" y="820" text-anchor="middle" class="m3-mono">↓</text>
+    <rect x="84" y="802" width="32" height="28" rx="8" class="m3-pill"/><text x="100" y="820" text-anchor="middle" class="m3-mono">#</text>
+    <rect x="122" y="802" width="32" height="28" rx="8" class="m3-pill"/><text x="138" y="820" text-anchor="middle" class="m3-mono">+</text>
+    <rect x="160" y="802" width="32" height="28" rx="8" class="m3-pill"/><text x="176" y="820" text-anchor="middle" class="m3-mono">-</text>
+    <rect x="198" y="802" width="32" height="28" rx="8" class="m3-pill"/><text x="214" y="820" text-anchor="middle" class="m3-mono">*</text>
+    <rect x="236" y="802" width="32" height="28" rx="8" class="m3-pill"/><text x="252" y="820" text-anchor="middle" class="m3-mono">=</text>
+    <rect x="274" y="802" width="32" height="28" rx="8" class="m3-pill"/><text x="290" y="820" text-anchor="middle" class="m3-mono">|</text>
+    <rect x="312" y="802" width="32" height="28" rx="8" class="m3-pill"/><text x="328" y="820" text-anchor="middle" class="m3-mono">~</text>
+    <rect x="350" y="802" width="32" height="28" rx="8" class="m3-pill"/><text x="366" y="820" text-anchor="middle" class="m3-mono">(</text>
+  </g>
+</svg>
