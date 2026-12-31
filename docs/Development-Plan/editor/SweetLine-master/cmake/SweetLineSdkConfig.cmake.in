@@ -1,0 +1,286 @@
+# SweetLine Native SDK CMake Package Configuration
+#
+# Usage:
+#   cmake -DCMAKE_PREFIX_PATH=/path/to/sweetline-native-vX.Y.Z ...
+#   find_package(SweetLine CONFIG REQUIRED)
+#
+# Exported targets:
+#   SweetLine::sweetline         - Shared library (C ABI; on Windows linked with static CRT /MT,
+#                                  compatible with /MD, /MDd, /MT, and /MTd hosts with zero VC++ Redist deps)
+#   SweetLine::sweetline_static  - Static library (C + C++ API, merged with Oniguruma).
+#                                  On Windows MSVC, automatically matches CMAKE_MSVC_RUNTIME_LIBRARY
+#                                  (/MD, /MDd, /MT, /MTd) or optional SWEETLINE_MSVC_RUNTIME=MD|MT.
+#   SweetLine::sweetline_static_md / SweetLine::sweetline_static_mt
+#                                - Explicit Windows MSVC CRT static library variants when packaged.
+
+include_guard(GLOBAL)
+include(CMakeFindDependencyMacro)
+
+set(SweetLine_VERSION "@SWEETLINE_VERSION@")
+
+get_filename_component(_SWEETLINE_SDK_ROOT "${CMAKE_CURRENT_LIST_DIR}/../../.." ABSOLUTE)
+set(_SWEETLINE_INCLUDE_DIR "${_SWEETLINE_SDK_ROOT}/include")
+set(_SWEETLINE_PREBUILT_DIR "${_SWEETLINE_SDK_ROOT}/prebuilt")
+
+if (NOT EXISTS "${_SWEETLINE_INCLUDE_DIR}/sweetline/c_sweetline.h")
+    set(SweetLine_FOUND FALSE)
+    set(SweetLine_NOT_FOUND_MESSAGE "SweetLine headers not found under ${_SWEETLINE_INCLUDE_DIR}")
+    return()
+endif ()
+
+set(_SWEETLINE_FOUND_ANY FALSE)
+
+function(_sweetline_configure_static_target target_name rel_lib dbg_lib)
+    if (NOT TARGET ${target_name})
+        add_library(${target_name} STATIC IMPORTED)
+    endif ()
+    set(_configs)
+    if (rel_lib AND EXISTS "${rel_lib}")
+        list(APPEND _configs RELEASE RELWITHDEBINFO MINSIZEREL)
+        set_target_properties(${target_name} PROPERTIES
+                IMPORTED_LOCATION "${rel_lib}"
+                IMPORTED_LOCATION_RELEASE "${rel_lib}"
+                IMPORTED_LOCATION_RELWITHDEBINFO "${rel_lib}"
+                IMPORTED_LOCATION_MINSIZEREL "${rel_lib}"
+        )
+    endif ()
+    if (dbg_lib AND EXISTS "${dbg_lib}")
+        list(APPEND _configs DEBUG)
+        set_target_properties(${target_name} PROPERTIES
+                IMPORTED_LOCATION_DEBUG "${dbg_lib}"
+        )
+    elseif (rel_lib AND EXISTS "${rel_lib}")
+        list(APPEND _configs DEBUG)
+        set_target_properties(${target_name} PROPERTIES
+                IMPORTED_LOCATION_DEBUG "${rel_lib}"
+        )
+    endif ()
+    set_target_properties(${target_name} PROPERTIES
+            IMPORTED_CONFIGURATIONS "${_configs}"
+            INTERFACE_INCLUDE_DIRECTORIES "${_SWEETLINE_INCLUDE_DIR}"
+            INTERFACE_COMPILE_DEFINITIONS "SWEETLINE_STATIC=1"
+    )
+    if (CMAKE_CXX_COMPILER_LOADED)
+        set_property(TARGET ${target_name} APPEND PROPERTY INTERFACE_COMPILE_FEATURES "cxx_std_17")
+    endif ()
+endfunction()
+
+if (WIN32)
+    set(_SWEETLINE_WIN_ARCH "")
+    if (CMAKE_GENERATOR_PLATFORM MATCHES "^(x64|X64|AMD64)$"
+            OR CMAKE_VS_PLATFORM_NAME MATCHES "^(x64|X64|AMD64)$"
+            OR CMAKE_SYSTEM_PROCESSOR MATCHES "^(AMD64|amd64|x86_64|x64|X64)$")
+        set(_SWEETLINE_WIN_ARCH "x64")
+    elseif (CMAKE_SIZEOF_VOID_P EQUAL 8 AND NOT CMAKE_SYSTEM_PROCESSOR MATCHES "^(ARM64|arm64|aarch64)$")
+        set(_SWEETLINE_WIN_ARCH "x64")
+    endif ()
+
+    if (NOT _SWEETLINE_WIN_ARCH)
+        set(SweetLine_FOUND FALSE)
+        set(SweetLine_NOT_FOUND_MESSAGE "Unsupported Windows architecture for SweetLine prebuilt SDK (processor='${CMAKE_SYSTEM_PROCESSOR}', platform='${CMAKE_GENERATOR_PLATFORM}').")
+        return()
+    endif ()
+
+    set(_SWEETLINE_PLAT_DIR "${_SWEETLINE_PREBUILT_DIR}/windows/${_SWEETLINE_WIN_ARCH}")
+    set(_SWEETLINE_DLL "${_SWEETLINE_PLAT_DIR}/sweetline.dll")
+    set(_SWEETLINE_IMPLIB "${_SWEETLINE_PLAT_DIR}/sweetline.lib")
+
+    if (EXISTS "${_SWEETLINE_DLL}" AND EXISTS "${_SWEETLINE_IMPLIB}")
+        if (NOT TARGET SweetLine::sweetline)
+            add_library(SweetLine::sweetline SHARED IMPORTED)
+            set_target_properties(SweetLine::sweetline PROPERTIES
+                    IMPORTED_LOCATION "${_SWEETLINE_DLL}"
+                    IMPORTED_IMPLIB "${_SWEETLINE_IMPLIB}"
+                    INTERFACE_INCLUDE_DIRECTORIES "${_SWEETLINE_INCLUDE_DIR}"
+            )
+        endif ()
+        set(_SWEETLINE_FOUND_ANY TRUE)
+    endif ()
+
+    if (MSVC)
+        set(_SWEETLINE_STATIC_DIR "${_SWEETLINE_PLAT_DIR}/static")
+        set(_SWEETLINE_MD_REL "${_SWEETLINE_STATIC_DIR}/md/Release/sweetline_static.lib")
+        set(_SWEETLINE_MD_DBG "${_SWEETLINE_STATIC_DIR}/md/Debug/sweetline_static.lib")
+        set(_SWEETLINE_MT_REL "${_SWEETLINE_STATIC_DIR}/mt/Release/sweetline_static.lib")
+        set(_SWEETLINE_MT_DBG "${_SWEETLINE_STATIC_DIR}/mt/Debug/sweetline_static.lib")
+
+        if (EXISTS "${_SWEETLINE_MD_REL}" OR EXISTS "${_SWEETLINE_MD_DBG}")
+            _sweetline_configure_static_target(SweetLine::sweetline_static_md "${_SWEETLINE_MD_REL}" "${_SWEETLINE_MD_DBG}")
+            set(_SWEETLINE_FOUND_ANY TRUE)
+        endif ()
+        if (EXISTS "${_SWEETLINE_MT_REL}" OR EXISTS "${_SWEETLINE_MT_DBG}")
+            _sweetline_configure_static_target(SweetLine::sweetline_static_mt "${_SWEETLINE_MT_REL}" "${_SWEETLINE_MT_DBG}")
+            set(_SWEETLINE_FOUND_ANY TRUE)
+        endif ()
+
+        if (EXISTS "${_SWEETLINE_MD_REL}" OR EXISTS "${_SWEETLINE_MD_DBG}"
+                OR EXISTS "${_SWEETLINE_MT_REL}" OR EXISTS "${_SWEETLINE_MT_DBG}")
+            # Select static library CRT variant matching host CMAKE_MSVC_RUNTIME_LIBRARY (or SWEETLINE_MSVC_RUNTIME).
+            set(_SWEETLINE_SEL_REL "${_SWEETLINE_MD_REL}")
+            set(_SWEETLINE_SEL_DBG "${_SWEETLINE_MD_DBG}")
+
+            set(_SWEETLINE_RT_OVERRIDE "")
+            if (DEFINED SWEETLINE_MSVC_RUNTIME AND NOT "${SWEETLINE_MSVC_RUNTIME}" STREQUAL "")
+                string(TOUPPER "${SWEETLINE_MSVC_RUNTIME}" _SWEETLINE_RT_OVERRIDE)
+            endif ()
+
+            if (_SWEETLINE_RT_OVERRIDE STREQUAL "MT")
+                set(_SWEETLINE_SEL_REL "${_SWEETLINE_MT_REL}")
+                if (CMAKE_MSVC_RUNTIME_LIBRARY STREQUAL "MultiThreaded")
+                    set(_SWEETLINE_SEL_DBG "${_SWEETLINE_MT_REL}")
+                else ()
+                    set(_SWEETLINE_SEL_DBG "${_SWEETLINE_MT_DBG}")
+                endif ()
+            elseif (_SWEETLINE_RT_OVERRIDE STREQUAL "MD")
+                set(_SWEETLINE_SEL_REL "${_SWEETLINE_MD_REL}")
+                if (CMAKE_MSVC_RUNTIME_LIBRARY STREQUAL "MultiThreadedDLL")
+                    set(_SWEETLINE_SEL_DBG "${_SWEETLINE_MD_REL}")
+                else ()
+                    set(_SWEETLINE_SEL_DBG "${_SWEETLINE_MD_DBG}")
+                endif ()
+            elseif (DEFINED CMAKE_MSVC_RUNTIME_LIBRARY AND NOT "${CMAKE_MSVC_RUNTIME_LIBRARY}" STREQUAL "")
+                if (CMAKE_MSVC_RUNTIME_LIBRARY STREQUAL "MultiThreaded")
+                    set(_SWEETLINE_SEL_REL "${_SWEETLINE_MT_REL}")
+                    set(_SWEETLINE_SEL_DBG "${_SWEETLINE_MT_REL}")
+                elseif (CMAKE_MSVC_RUNTIME_LIBRARY STREQUAL "MultiThreadedDebug")
+                    set(_SWEETLINE_SEL_REL "${_SWEETLINE_MT_DBG}")
+                    set(_SWEETLINE_SEL_DBG "${_SWEETLINE_MT_DBG}")
+                elseif (CMAKE_MSVC_RUNTIME_LIBRARY STREQUAL "MultiThreadedDLL")
+                    set(_SWEETLINE_SEL_REL "${_SWEETLINE_MD_REL}")
+                    set(_SWEETLINE_SEL_DBG "${_SWEETLINE_MD_REL}")
+                elseif (CMAKE_MSVC_RUNTIME_LIBRARY STREQUAL "MultiThreadedDebugDLL")
+                    set(_SWEETLINE_SEL_REL "${_SWEETLINE_MD_DBG}")
+                    set(_SWEETLINE_SEL_DBG "${_SWEETLINE_MD_DBG}")
+                elseif (CMAKE_MSVC_RUNTIME_LIBRARY MATCHES "MultiThreaded" AND NOT CMAKE_MSVC_RUNTIME_LIBRARY MATCHES "DLL")
+                    set(_SWEETLINE_SEL_REL "${_SWEETLINE_MT_REL}")
+                    set(_SWEETLINE_SEL_DBG "${_SWEETLINE_MT_DBG}")
+                else ()
+                    set(_SWEETLINE_SEL_REL "${_SWEETLINE_MD_REL}")
+                    set(_SWEETLINE_SEL_DBG "${_SWEETLINE_MD_DBG}")
+                endif ()
+            endif ()
+
+            if (NOT EXISTS "${_SWEETLINE_SEL_REL}" AND NOT EXISTS "${_SWEETLINE_SEL_DBG}")
+                set(SweetLine_FOUND FALSE)
+                set(SweetLine_NOT_FOUND_MESSAGE "Requested SweetLine Windows static library CRT variant is not present in ${_SWEETLINE_STATIC_DIR}.")
+                return()
+            endif ()
+
+            _sweetline_configure_static_target(SweetLine::sweetline_static "${_SWEETLINE_SEL_REL}" "${_SWEETLINE_SEL_DBG}")
+            set(_SWEETLINE_FOUND_ANY TRUE)
+        endif ()
+    endif ()
+
+elseif (ANDROID)
+    set(_SWEETLINE_SO "${_SWEETLINE_PREBUILT_DIR}/android/${CMAKE_ANDROID_ARCH_ABI}/libsweetline.so")
+    if (EXISTS "${_SWEETLINE_SO}")
+        if (NOT TARGET SweetLine::sweetline)
+            add_library(SweetLine::sweetline SHARED IMPORTED)
+            set_target_properties(SweetLine::sweetline PROPERTIES
+                    IMPORTED_LOCATION "${_SWEETLINE_SO}"
+                    INTERFACE_INCLUDE_DIRECTORIES "${_SWEETLINE_INCLUDE_DIR}"
+            )
+        endif ()
+        set(_SWEETLINE_FOUND_ANY TRUE)
+    endif ()
+
+elseif (OHOS)
+    set(_SWEETLINE_SO "${_SWEETLINE_PREBUILT_DIR}/ohos/${OHOS_ARCH}/libsweetline.so")
+    if (EXISTS "${_SWEETLINE_SO}")
+        if (NOT TARGET SweetLine::sweetline)
+            add_library(SweetLine::sweetline SHARED IMPORTED)
+            set_target_properties(SweetLine::sweetline PROPERTIES
+                    IMPORTED_LOCATION "${_SWEETLINE_SO}"
+                    INTERFACE_INCLUDE_DIRECTORIES "${_SWEETLINE_INCLUDE_DIR}"
+            )
+        endif ()
+        set(_SWEETLINE_FOUND_ANY TRUE)
+    endif ()
+
+elseif (APPLE)
+    set(_SWEETLINE_APPLE_ARCH "${CMAKE_OSX_ARCHITECTURES}")
+    if (NOT _SWEETLINE_APPLE_ARCH)
+        set(_SWEETLINE_APPLE_ARCH "${CMAKE_SYSTEM_PROCESSOR}")
+    endif ()
+    if (_SWEETLINE_APPLE_ARCH MATCHES ";")
+        set(SweetLine_FOUND FALSE)
+        set(SweetLine_NOT_FOUND_MESSAGE "SweetLineConfig.cmake expects a single CMAKE_OSX_ARCHITECTURES value (got '${_SWEETLINE_APPLE_ARCH}'). For multi-arch Apple apps, link SweetLineCoreMacOS.xcframework or SweetLineCoreIOS.xcframework.")
+        return()
+    endif ()
+    if (_SWEETLINE_APPLE_ARCH MATCHES "^(arm64|aarch64)$")
+        set(_SWEETLINE_APPLE_ARCH "arm64")
+    elseif (_SWEETLINE_APPLE_ARCH MATCHES "^(x86_64|amd64)$")
+        set(_SWEETLINE_APPLE_ARCH "x86_64")
+    endif ()
+
+    if (CMAKE_SYSTEM_NAME STREQUAL "iOS")
+        if (CMAKE_OSX_SYSROOT MATCHES ".*simulator.*" OR CMAKE_OSX_SYSROOT STREQUAL "iphonesimulator")
+            set(_SWEETLINE_PLAT_DIR "${_SWEETLINE_PREBUILT_DIR}/ios/simulator-${_SWEETLINE_APPLE_ARCH}")
+        else ()
+            set(_SWEETLINE_PLAT_DIR "${_SWEETLINE_PREBUILT_DIR}/ios/${_SWEETLINE_APPLE_ARCH}")
+        endif ()
+    else ()
+        set(_SWEETLINE_PLAT_DIR "${_SWEETLINE_PREBUILT_DIR}/macos/${_SWEETLINE_APPLE_ARCH}")
+    endif ()
+
+    set(_SWEETLINE_DYLIB "${_SWEETLINE_PLAT_DIR}/libsweetline.dylib")
+    set(_SWEETLINE_STATIC_A "${_SWEETLINE_PLAT_DIR}/libsweetline_static.a")
+
+    if (EXISTS "${_SWEETLINE_DYLIB}")
+        if (NOT TARGET SweetLine::sweetline)
+            add_library(SweetLine::sweetline SHARED IMPORTED)
+            set_target_properties(SweetLine::sweetline PROPERTIES
+                    IMPORTED_LOCATION "${_SWEETLINE_DYLIB}"
+                    INTERFACE_INCLUDE_DIRECTORIES "${_SWEETLINE_INCLUDE_DIR}"
+            )
+        endif ()
+        set(_SWEETLINE_FOUND_ANY TRUE)
+    endif ()
+
+    if (EXISTS "${_SWEETLINE_STATIC_A}")
+        _sweetline_configure_static_target(SweetLine::sweetline_static "${_SWEETLINE_STATIC_A}" "")
+        set_property(TARGET SweetLine::sweetline_static APPEND PROPERTY INTERFACE_LINK_LIBRARIES iconv)
+        set(_SWEETLINE_FOUND_ANY TRUE)
+    endif ()
+
+elseif (UNIX)
+    if (CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64)$")
+        set(_SWEETLINE_LINUX_ARCH "aarch64")
+    elseif (CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
+        set(_SWEETLINE_LINUX_ARCH "x86_64")
+    else ()
+        set(SweetLine_FOUND FALSE)
+        set(SweetLine_NOT_FOUND_MESSAGE "Unsupported Linux architecture for SweetLine prebuilt SDK: ${CMAKE_SYSTEM_PROCESSOR}")
+        return()
+    endif ()
+
+    set(_SWEETLINE_PLAT_DIR "${_SWEETLINE_PREBUILT_DIR}/linux/${_SWEETLINE_LINUX_ARCH}")
+    set(_SWEETLINE_SO "${_SWEETLINE_PLAT_DIR}/libsweetline.so")
+    set(_SWEETLINE_STATIC_A "${_SWEETLINE_PLAT_DIR}/libsweetline_static.a")
+
+    if (EXISTS "${_SWEETLINE_SO}")
+        if (NOT TARGET SweetLine::sweetline)
+            add_library(SweetLine::sweetline SHARED IMPORTED)
+            set_target_properties(SweetLine::sweetline PROPERTIES
+                    IMPORTED_LOCATION "${_SWEETLINE_SO}"
+                    INTERFACE_INCLUDE_DIRECTORIES "${_SWEETLINE_INCLUDE_DIR}"
+            )
+        endif ()
+        set(_SWEETLINE_FOUND_ANY TRUE)
+    endif ()
+
+    if (EXISTS "${_SWEETLINE_STATIC_A}")
+        find_dependency(Threads)
+        _sweetline_configure_static_target(SweetLine::sweetline_static "${_SWEETLINE_STATIC_A}" "")
+        set_property(TARGET SweetLine::sweetline_static APPEND PROPERTY INTERFACE_LINK_LIBRARIES Threads::Threads)
+        set(_SWEETLINE_FOUND_ANY TRUE)
+    endif ()
+endif ()
+
+if (NOT _SWEETLINE_FOUND_ANY)
+    set(SweetLine_FOUND FALSE)
+    set(SweetLine_NOT_FOUND_MESSAGE "No compatible SweetLine libraries found under ${_SWEETLINE_PREBUILT_DIR} for the current target platform.")
+    return()
+endif ()
+
+set(SweetLine_FOUND TRUE)

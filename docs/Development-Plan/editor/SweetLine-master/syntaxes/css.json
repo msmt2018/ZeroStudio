@@ -1,0 +1,267 @@
+{
+  "name": "css",
+  "fileSuffixes": [".css"],
+  "variables": {
+    "whiteSpace": "[ \\t\\f]",
+    "any": "[\\S\\s]",
+    "escape": "\\\\(?:[0-9a-fA-F]{1,6}(?:${whiteSpace}|\\r?\\n)?|.)",
+    "identStart": "(?:[_a-zA-Z]|${escape})",
+    "identChar": "(?:[_a-zA-Z0-9-]|${escape})",
+    "ident": "-?${identStart}${identChar}*",
+    "customProperty": "--${identChar}+",
+    "number": "[+-]?(?:\\d*\\.\\d+|\\d+\\.\\d*|\\d+)",
+    "dimensionUnit": "%|px|r?em|ex|ch|lh|rlh|vw|vh|vmin|vmax|vb|vi|svw|svh|lvw|lvh|dvw|dvh|cqw|cqh|cqi|cqb|cqmin|cqmax|fr|deg|grad|rad|turn|s|ms|Hz|kHz|dpi|dpcm|dppx|cm|mm|Q|in|pc|pt",
+    "valueKeyword": "inherit|initial|unset|revert(?:-layer)?|auto|none|normal|transparent|currentColor|block|inline(?:-block|-flex|-grid)?|flex|grid|contents|flow-root|relative|absolute|fixed|sticky|static|solid|dashed|dotted|double|hidden|visible|cover|contain|repeat(?:-x|-y)?|no-repeat|space|round|center|start|end|stretch|space-between|space-around|space-evenly|serif|sans-serif|monospace|disc|circle|square|decimal|inside|outside|uppercase|lowercase|capitalize|bold|bolder|lighter"
+  },
+  "keywords": {
+    "keyword": ["and", "or", "not", "only"]
+  },
+  "delimited": [
+    {
+      "name": "blockComment",
+      "kind": "blockComment",
+      "start": "/*",
+      "end": "*/",
+      "multiLine": true,
+      "style": "comment",
+      "innerState": "urlOnly"
+    },
+    {
+      "name": "doubleString",
+      "kind": "string",
+      "start": "\"",
+      "end": "\"",
+      "escape": "\\",
+      "multiLine": true,
+      "style": "string",
+      "innerState": "urlOnly",
+      "skipInScope": false,
+      "skipInBracket": false
+    },
+    {
+      "name": "singleString",
+      "kind": "string",
+      "start": "'",
+      "end": "'",
+      "escape": "\\",
+      "multiLine": true,
+      "style": "string",
+      "innerState": "urlOnly",
+      "skipInScope": false,
+      "skipInBracket": false
+    }
+  ],
+  "fragments": {
+    "urlRule": [
+      {
+        "pattern": "(?:(?:https?|ftp)://|www\\.)[A-Za-z0-9._~:/?#\\[\\]@!$&()*+,;=%-]*[A-Za-z0-9_~/#@%=+-]",
+        "style": "url"
+      }
+    ],
+    "selectorRules": [
+      {
+        "pattern": "(::?)(-?${ident})(\\()",
+        "styles": [1, "punctuation", 2, "selector", 3, "punctuation"]
+      },
+      {
+        "pattern": "(::?)(-?${ident})",
+        "styles": [1, "punctuation", 2, "selector"]
+      },
+      {
+        "pattern": "(\\.)(${ident})",
+        "styles": [1, "punctuation", 2, "class"]
+      },
+      {
+        "pattern": "(#)(${ident})",
+        "styles": [1, "punctuation", 2, "selector"]
+      },
+      {
+        "pattern": "(${ident})(\\|)(\\*)",
+        "styles": [1, "selector", 2, "punctuation", 3, "selector"]
+      },
+      {
+        "pattern": "(${ident})(\\|)(${ident})",
+        "styles": [1, "selector", 2, "punctuation", 3, "selector"]
+      },
+      {
+        "pattern": "\\*",
+        "style": "selector"
+      },
+      {
+        "pattern": "\\b(?:${ident})\\b",
+        "style": "selector"
+      }
+    ],
+    "valueRules": [
+      {
+        "include": "urlRule"
+      },
+      {
+        "pattern": "!important\\b",
+        "style": "keyword"
+      },
+      {
+        "pattern": "${customProperty}",
+        "style": "variable"
+      },
+      {
+        "pattern": "#[0-9a-fA-F]{3,8}(?=[^A-Za-z0-9_-]|$)",
+        "style": "number"
+      },
+      {
+        "pattern": "\\bU\\+[0-9A-F?]+(?:-[0-9A-F]+)?\\b",
+        "style": "number"
+      },
+      {
+        "pattern": "(${number})(/)(${number})",
+        "styles": [1, "number", 2, "punctuation", 3, "number"]
+      },
+      {
+        "pattern": "(${number})(${dimensionUnit})\\b",
+        "styles": [1, "number", 2, "keyword"]
+      },
+      {
+        "pattern": "(?:${number})\\b",
+        "style": "number"
+      },
+      {
+        "pattern": "\\b(?:${valueKeyword})\\b",
+        "style": "builtin"
+      },
+      {
+        "pattern": "(${ident})(\\()",
+        "styles": [1, "method", 2, "punctuation"]
+      },
+      {
+        "pattern": "[()\\[\\],/:.+\\-*]",
+        "style": "punctuation"
+      }
+    ]
+  },
+  "states": {
+    "default": [
+      {
+        "useDelimited": ["blockComment", "doubleString", "singleString"]
+      },
+      {
+        "pattern": "(@property)${whiteSpace}+(${customProperty})",
+        "styles": [1, "keyword", 2, "variable"]
+      },
+      {
+        "pattern": "(@(?:-[a-zA-Z]+-)?keyframes)${whiteSpace}+(${ident})",
+        "styles": [1, "keyword", 2, "selector"]
+      },
+      {
+        "pattern": "@[a-zA-Z-]+",
+        "style": "keyword"
+      },
+      {
+        "pattern": "(\\()${whiteSpace}*(${customProperty}|${ident})${whiteSpace}*(:)",
+        "styles": [1, "punctuation", 2, "property", 3, "punctuation"]
+      },
+      {
+        "pattern": "^${whiteSpace}*(${customProperty})${whiteSpace}*(:)",
+        "styles": [1, "variable", 2, "punctuation"],
+        "state": "value"
+      },
+      {
+        "pattern": "^${whiteSpace}*(${ident})${whiteSpace}*(:)",
+        "styles": [1, "property", 2, "punctuation"],
+        "state": "value"
+      },
+      {
+        "pattern": "([;{])${whiteSpace}*(${customProperty})${whiteSpace}*(:)",
+        "styles": [1, "punctuation", 2, "variable", 3, "punctuation"],
+        "state": "value"
+      },
+      {
+        "pattern": "([;{])${whiteSpace}*(${ident})${whiteSpace}*(:)",
+        "styles": [1, "punctuation", 2, "property", 3, "punctuation"],
+        "state": "value"
+      },
+      {
+        "pattern": "([~|^$*]?=)${whiteSpace}*(${ident})",
+        "styles": [1, "punctuation", 2, "string"]
+      },
+      {
+        "useKeywords": "keyword"
+      },
+      {
+        "pattern": "(\\[)${whiteSpace}*(${customProperty}|${ident})",
+        "styles": [1, "punctuation", 2, "annotation"]
+      },
+      {
+        "pattern": "[iIsS](?=${whiteSpace}*\\])",
+        "style": "builtin"
+      },
+      {
+        "pattern": "[~|^$*]?=",
+        "style": "punctuation"
+      },
+      {
+        "include": "urlRule"
+      },
+      {
+        "pattern": "(${number})(${dimensionUnit})\\b",
+        "styles": [1, "number", 2, "keyword"]
+      },
+      {
+        "pattern": "(?:${number})\\b",
+        "style": "number"
+      },
+      {
+        "pattern": "(${ident})(\\()",
+        "styles": [1, "method", 2, "punctuation"]
+      },
+      {
+        "includes": ["selectorRules"]
+      },
+      {
+        "pattern": "[{}();:,>+~\\[\\]|=]",
+        "style": "punctuation"
+      }
+    ],
+    "value": [
+      {
+        "useDelimited": ["blockComment", "doubleString", "singleString"]
+      },
+      {
+        "pattern": ";",
+        "style": "punctuation",
+        "state": "default"
+      },
+      {
+        "pattern": "}",
+        "style": "punctuation",
+        "state": "default"
+      },
+      {
+        "includes": ["valueRules"]
+      },
+      {
+        "onLineEndState": "value"
+      }
+    ],
+    "urlOnly": [
+      {
+        "include": "urlRule"
+      }
+    ]
+  },
+  "scopeRules": {
+    "skips": [
+      { "kind": "string", "start": "\"", "end": "\"", "escape": "\\" },
+      { "kind": "string", "start": "'", "end": "'", "escape": "\\" }
+    ],
+    "rules": [
+      { "kind": "delimiter", "start": "{", "end": "}" }
+    ]
+  },
+  "bracketRules": {
+    "pairs": [
+      { "start": "(", "end": ")" },
+      { "start": "[", "end": "]" },
+      { "start": "{", "end": "}" }
+    ]
+  }
+}

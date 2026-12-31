@@ -1,0 +1,80 @@
+{
+  "name": "json",
+  "fileSuffixes": [".json"],
+  "variables": {
+    "whiteSpace": "[ \\t\\f]",
+    "any": "[\\S\\s]"
+  },
+  "delimited": [
+    {
+      "name": "blockComment",
+      "kind": "blockComment",
+      "start": "/*",
+      "end": "*/",
+      "multiLine": true,
+      "style": "comment"
+    },
+    {
+      "name": "lineComment",
+      "kind": "lineComment",
+      "start": "//",
+      "style": "comment"
+    }
+  ],
+  "states": {
+    "default": [
+      {
+        "pattern": "(\")([^\"]*)(\")${whiteSpace}*(:)",
+        "styles": [1, "keyword", 2, "keyword", 3, "keyword", 4, "punctuation"]
+      },
+      {
+        "pattern": "\"",
+        "style": "string",
+        "state": "stringValue"
+      },
+      {
+        "pattern": "(?<![A-Za-z0-9_$])(true|false|null)(?![A-Za-z0-9_$])",
+        "styles": [1, "keyword"]
+      },
+      {
+        "pattern": "\\b(?:[0-9]*\\.?[0-9]+(?:[eE][+-]?[0-9]+)?)\\b",
+        "style": "number"
+      },
+      {
+        "useDelimited": ["blockComment", "lineComment"]
+      },
+      {
+        "pattern": "[\\[\\]{}(),:]",
+        "style": "punctuation"
+      }
+    ],
+    "stringValue": [
+      {
+        "pattern": "\\$\\{[^}]*\\}",
+        "style": "annotation"
+      },
+      {
+        "pattern": "\\\\.",
+        "style": "string"
+      },
+      {
+        "pattern": "\"",
+        "style": "string",
+        "state": "default"
+      },
+      {
+        "pattern": ".",
+        "style": "string"
+      }
+    ]
+  },
+  "bracketRules": {
+    "skips": [
+      { "kind": "string", "start": "\"", "end": "\"", "escape": "\\" }
+    ],
+    "pairs": [
+      { "start": "[", "end": "]" },
+      { "start": "{", "end": "}" }
+    ]
+  }
+}

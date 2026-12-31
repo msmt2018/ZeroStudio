@@ -1,0 +1,618 @@
+{
+  "name": "jinja2",
+  "fileSuffixes": [".jinja", ".jinja2", ".j2"],
+  "variables": {
+    "tagName": "[A-Za-z][A-Za-z0-9:-]*",
+    "attrName": "[A-Za-z_:][A-Za-z0-9:._-]*",
+    "identifier": "[_A-Za-z][_0-9A-Za-z]*",
+    "escape": "\\\\(?:[0-9a-fA-F]{1,6}(?:${whiteSpace}|\\r?\\n)?|.)",
+    "identStart": "(?:[_a-zA-Z]|${escape})",
+    "identChar": "(?:[_a-zA-Z0-9-]|${escape})",
+    "ident": "-?${identStart}${identChar}*",
+    "customProperty": "--${identChar}+",
+    "number": "[+-]?(?:\\d*\\.\\d+|\\d+\\.\\d*|\\d+)",
+    "dimensionUnit": "%|px|r?em|ex|ch|lh|rlh|vw|vh|vmin|vmax|vb|vi|svw|svh|lvw|lvh|dvw|dvh|cqw|cqh|cqi|cqb|cqmin|cqmax|fr|deg|grad|rad|turn|s|ms|Hz|kHz|dpi|dpcm|dppx|cm|mm|Q|in|pc|pt",
+    "valueKeyword": "inherit|initial|unset|revert(?:-layer)?|auto|none|normal|transparent|currentColor|block|inline(?:-block|-flex|-grid)?|flex|grid|contents|flow-root|relative|absolute|fixed|sticky|static|solid|dashed|dotted|double|hidden|visible|cover|contain|repeat(?:-x|-y)?|no-repeat|space|round|center|start|end|stretch|space-between|space-around|space-evenly|serif|sans-serif|monospace|disc|circle|square|decimal|inside|outside|uppercase|lowercase|capitalize|bold|bolder|lighter",
+    "whiteSpace": "[ \\t\\f]",
+    "any": "[\\S\\s]"
+  },
+  "keywords": {
+    "keyword": ["and", "or", "not", "only"],
+    "jinjaExpressionContentKeyword": {
+      "style": "keyword",
+      "words": [
+        "if", "elif", "else", "for", "in", "recursive", "is", "not", "and", "or", "as",
+        "without", "context"
+      ]
+    },
+    "builtin": ["true", "false", "none", "loop", "super", "self", "caller", "namespace"],
+    "jinjaStatementContentKeyword": {
+      "style": "keyword",
+      "words": [
+        "if", "elif", "else", "endif", "for", "endfor", "in", "recursive", "block", "endblock",
+        "extends", "include", "import", "from", "macro", "endmacro", "call", "endcall", "set",
+        "endset", "filter", "endfilter", "with", "endwith", "trans", "endtrans", "pluralize",
+        "autoescape", "endautoescape", "raw", "endraw", "do", "break", "continue", "is", "not",
+        "and", "or", "as", "without", "context", "scoped", "required"
+      ]
+    }
+  },
+  "delimited": [
+    {
+      "name": "htmlComment",
+      "kind": "blockComment",
+      "start": "<!--",
+      "end": "-->",
+      "multiLine": true,
+      "style": "comment"
+    },
+    {
+      "name": "blockComment",
+      "kind": "blockComment",
+      "start": "/*",
+      "end": "*/",
+      "multiLine": true,
+      "style": "comment",
+      "innerState": "urlOnly"
+    },
+    {
+      "name": "doubleString",
+      "kind": "string",
+      "start": "\"",
+      "end": "\"",
+      "escape": "\\",
+      "multiLine": false,
+      "style": "string"
+    },
+    {
+      "name": "singleString",
+      "kind": "string",
+      "start": "'",
+      "end": "'",
+      "escape": "\\",
+      "multiLine": false,
+      "style": "string"
+    }
+  ],
+  "fragments": {
+    "urlRule": [
+      {
+        "pattern": "(?:(?:https?|ftp)://|www\\.)[A-Za-z0-9._~:/?#\\[\\]@!$&()*+,;=%-]*[A-Za-z0-9_~/#@%=+-]",
+        "style": "url"
+      }
+    ],
+    "entityRule": [
+      {
+        "pattern": "&[a-zA-Z]+;|&#[0-9]+;|&#x[0-9a-fA-F]+;",
+        "style": "annotation"
+      }
+    ],
+    "jinjaInlineCommentRule": [
+      {
+        "pattern": "(\\{#)(.*?)(#\\})",
+        "styles": [1, "comment", 2, "comment", 3, "comment"]
+      }
+    ],
+    "jinjaExpressionRule": [
+      {
+        "pattern": "(\\{\\{[-+]?)(.*?)([-+]?\\}\\})",
+        "styles": [1, "punctuation", 3, "punctuation"],
+        "subStates": [2, "jinjaExpressionContent"]
+      }
+    ],
+    "jinjaStatementRule": [
+      {
+        "pattern": "(\\{%-?)(.*?)(-?%\\})",
+        "styles": [1, "punctuation", 3, "punctuation"],
+        "subStates": [2, "jinjaStatementContent"]
+      }
+    ],
+    "styleCssSelectorRules": [
+      {
+        "pattern": "(::?)(-?${ident})(\\()",
+        "styles": [1, "punctuation", 2, "selector", 3, "punctuation"]
+      },
+      {
+        "pattern": "(::?)(-?${ident})",
+        "styles": [1, "punctuation", 2, "selector"]
+      },
+      {
+        "pattern": "(\\.)(${ident})",
+        "styles": [1, "punctuation", 2, "class"]
+      },
+      {
+        "pattern": "(#)(${ident})",
+        "styles": [1, "punctuation", 2, "selector"]
+      },
+      {
+        "pattern": "(${ident})(\\|)(\\*)",
+        "styles": [1, "selector", 2, "punctuation", 3, "selector"]
+      },
+      {
+        "pattern": "(${ident})(\\|)(${ident})",
+        "styles": [1, "selector", 2, "punctuation", 3, "selector"]
+      },
+      {
+        "pattern": "\\*",
+        "style": "selector"
+      },
+      {
+        "pattern": "\\b(?:${ident})\\b",
+        "style": "selector"
+      }
+    ],
+    "styleCssValueRules": [
+      {
+        "include": "urlRule"
+      },
+      {
+        "pattern": "!important\\b",
+        "style": "keyword"
+      },
+      {
+        "pattern": "${customProperty}",
+        "style": "variable"
+      },
+      {
+        "pattern": "#[0-9a-fA-F]{3,8}(?=[^A-Za-z0-9_-]|$)",
+        "style": "number"
+      },
+      {
+        "pattern": "\\bU\\+[0-9A-F?]+(?:-[0-9A-F]+)?\\b",
+        "style": "number"
+      },
+      {
+        "pattern": "(${number})(/)(${number})",
+        "styles": [1, "number", 2, "punctuation", 3, "number"]
+      },
+      {
+        "pattern": "(${number})(${dimensionUnit})\\b",
+        "styles": [1, "number", 2, "keyword"]
+      },
+      {
+        "pattern": "(?:${number})\\b",
+        "style": "number"
+      },
+      {
+        "pattern": "%|(?:${dimensionUnit})\\b",
+        "style": "keyword"
+      },
+      {
+        "pattern": "\\b(?:${valueKeyword})\\b",
+        "style": "builtin"
+      },
+      {
+        "pattern": "(${ident})(\\()",
+        "styles": [1, "method", 2, "punctuation"]
+      },
+      {
+        "pattern": "[()\\[\\],/:.+\\-*]",
+        "style": "punctuation"
+      }
+    ],
+    "inlineTemplateRules": [
+      {
+        "include": "jinjaInlineCommentRule"
+      },
+      {
+        "include": "jinjaExpressionRule"
+      },
+      {
+        "include": "jinjaStatementRule"
+      }
+    ],
+    "multilineTemplateRules": [
+      {
+        "pattern": "(\\{#)(.*)$",
+        "styles": [1, "comment", 2, "comment"],
+        "push": "jinjaComment"
+      },
+      {
+        "pattern": "(\\{\\{[-+]?)(.*)$",
+        "styles": [1, "punctuation"],
+        "subStates": [2, "jinjaExpressionContent"],
+        "push": "jinjaExpression"
+      },
+      {
+        "pattern": "(\\{%-?)(.*)$",
+        "styles": [1, "punctuation"],
+        "subStates": [2, "jinjaStatementContent"],
+        "push": "jinjaStatement"
+      }
+    ]
+  },
+  "states": {
+    "default": [
+      {
+        "pattern": "(<!)(DOCTYPE)([^>]*)(>)",
+        "styles": [1, "punctuation", 2, "keyword", 3, "string", 4, "punctuation"]
+      },
+      {
+        "useDelimited": "htmlComment"
+      },
+      {
+        "pattern": "(\\{%-?)(\\s*raw\\b.*?)(-?%\\})",
+        "styles": [1, "punctuation", 3, "punctuation"],
+        "subStates": [2, "jinjaStatementContent"],
+        "state": "rawBlockContent"
+      },
+      {
+        "include": "inlineTemplateRules"
+      },
+      {
+        "include": "multilineTemplateRules"
+      },
+      {
+        "pattern": "(<)(script)(?:\\s[^>]*)?(>)",
+        "styles": [1, "punctuation", 2, "keyword", 3, "punctuation"],
+        "state": "scriptContent"
+      },
+      {
+        "pattern": "(<)(style)(?:\\s[^>]*)?(>)",
+        "styles": [1, "punctuation", 2, "keyword", 3, "punctuation"],
+        "state": "styleContent"
+      },
+      {
+        "pattern": "(</?)(${tagName})(?:${whiteSpace}|(?=>)|(?=/?>))",
+        "styles": [1, "punctuation", 2, "keyword"],
+        "state": "tagInner"
+      },
+      {
+        "include": "entityRule"
+      }
+    ],
+    "tagInner": [
+      {
+        "pattern": "(${attrName})${whiteSpace}*(=)${whiteSpace}*(\")((?:[^\"\\\\]|\\\\.)*)(\")",
+        "styles": [1, "property", 2, "punctuation", 3, "string", 5, "string"],
+        "subStates": [4, "quotedAttrContent"]
+      },
+      {
+        "pattern": "(${attrName})${whiteSpace}*(=)${whiteSpace}*(')((?:[^'\\\\]|\\\\.)*)(')",
+        "styles": [1, "property", 2, "punctuation", 3, "string", 5, "string"],
+        "subStates": [4, "quotedAttrContent"]
+      },
+      {
+        "pattern": "(${attrName})${whiteSpace}*(=)",
+        "styles": [1, "property", 2, "punctuation"]
+      },
+      {
+        "pattern": "${attrName}",
+        "style": "property"
+      },
+      {
+        "pattern": "/?>",
+        "style": "punctuation",
+        "state": "default"
+      },
+      {
+        "onLineEndState": "tagInner"
+      }
+    ],
+    "quotedAttrContent": [
+      {
+        "include": "inlineTemplateRules"
+      },
+      {
+        "include": "multilineTemplateRules"
+      },
+      {
+        "include": "urlRule"
+      },
+      {
+        "include": "entityRule"
+      },
+      {
+        "pattern": "${any}",
+        "style": "string"
+      }
+    ],
+    "rawBlockContent": [
+      {
+        "pattern": "(\\{%-?)(\\s*endraw\\b.*?)(-?%\\})",
+        "styles": [1, "punctuation", 3, "punctuation"],
+        "subStates": [2, "jinjaStatementContent"],
+        "state": "default"
+      },
+      {
+        "pattern": "${any}",
+        "style": "string"
+      },
+      {
+        "onLineEndState": "rawBlockContent"
+      }
+    ],
+    "scriptContent": [
+      {
+        "pattern": "(</)${whiteSpace}*(script)${whiteSpace}*(>)",
+        "styles": [1, "punctuation", 2, "keyword", 3, "punctuation"],
+        "state": "default"
+      },
+      {
+        "include": "inlineTemplateRules"
+      },
+      {
+        "include": "multilineTemplateRules"
+      },
+      {
+        "importSyntax": "javascript"
+      }
+    ],
+    "styleContent": [
+      {
+        "pattern": "(</)${whiteSpace}*(style)${whiteSpace}*(>)",
+        "styles": [1, "punctuation", 2, "keyword", 3, "punctuation"],
+        "state": "default"
+      },
+      {
+        "useDelimited": "blockComment"
+      },
+      {
+        "pattern": "\"",
+        "style": "string",
+        "push": "styleCssDoubleString"
+      },
+      {
+        "pattern": "'",
+        "style": "string",
+        "push": "styleCssSingleString"
+      },
+      {
+        "include": "inlineTemplateRules"
+      },
+      {
+        "include": "multilineTemplateRules"
+      },
+      {
+        "pattern": "(@property)${whiteSpace}+(${customProperty})",
+        "styles": [1, "keyword", 2, "variable"]
+      },
+      {
+        "pattern": "(@(?:-[a-zA-Z]+-)?keyframes)${whiteSpace}+(${ident})",
+        "styles": [1, "keyword", 2, "selector"]
+      },
+      {
+        "pattern": "@[a-zA-Z-]+",
+        "style": "keyword"
+      },
+      {
+        "pattern": "(\\()${whiteSpace}*(${customProperty}|${ident})${whiteSpace}*(:)",
+        "styles": [1, "punctuation", 2, "property", 3, "punctuation"]
+      },
+      {
+        "pattern": "^${whiteSpace}*(${customProperty})${whiteSpace}*(:)",
+        "styles": [1, "variable", 2, "punctuation"],
+        "state": "styleCssValue"
+      },
+      {
+        "pattern": "^${whiteSpace}*(${ident})${whiteSpace}*(:)",
+        "styles": [1, "property", 2, "punctuation"],
+        "state": "styleCssValue"
+      },
+      {
+        "pattern": "([;{])${whiteSpace}*(${customProperty})${whiteSpace}*(:)",
+        "styles": [1, "punctuation", 2, "variable", 3, "punctuation"],
+        "state": "styleCssValue"
+      },
+      {
+        "pattern": "([;{])${whiteSpace}*(${ident})${whiteSpace}*(:)",
+        "styles": [1, "punctuation", 2, "property", 3, "punctuation"],
+        "state": "styleCssValue"
+      },
+      {
+        "pattern": "([~|^$*]?=)${whiteSpace}*(${ident})",
+        "styles": [1, "punctuation", 2, "string"]
+      },
+      {
+        "useKeywords": "keyword"
+      },
+      {
+        "pattern": "(\\[)${whiteSpace}*(${customProperty}|${ident})",
+        "styles": [1, "punctuation", 2, "annotation"]
+      },
+      {
+        "pattern": "[iIsS](?=${whiteSpace}*\\])",
+        "style": "builtin"
+      },
+      {
+        "pattern": "[~|^$*]?=",
+        "style": "punctuation"
+      },
+      {
+        "include": "urlRule"
+      },
+      {
+        "pattern": "(${number})(${dimensionUnit})\\b",
+        "styles": [1, "number", 2, "keyword"]
+      },
+      {
+        "pattern": "(?:${number})\\b",
+        "style": "number"
+      },
+      {
+        "pattern": "(${ident})(\\()",
+        "styles": [1, "method", 2, "punctuation"]
+      },
+      {
+        "includes": ["styleCssSelectorRules"]
+      },
+      {
+        "pattern": "[{}();:,>+~\\[\\]|=]",
+        "style": "punctuation"
+      }
+    ],
+    "styleCssValue": [
+      {
+        "useDelimited": "blockComment"
+      },
+      {
+        "pattern": "\"",
+        "style": "string",
+        "push": "styleCssDoubleString"
+      },
+      {
+        "pattern": "'",
+        "style": "string",
+        "push": "styleCssSingleString"
+      },
+      {
+        "include": "inlineTemplateRules"
+      },
+      {
+        "include": "multilineTemplateRules"
+      },
+      {
+        "pattern": ";",
+        "style": "punctuation",
+        "state": "styleContent"
+      },
+      {
+        "pattern": "}",
+        "style": "punctuation",
+        "state": "styleContent"
+      },
+      {
+        "includes": ["styleCssValueRules"]
+      },
+      {
+        "onLineEndState": "styleCssValue"
+      }
+    ],
+    "jinjaExpressionContent": [
+      {
+        "useDelimited": ["doubleString", "singleString"]
+      },
+      {
+        "pattern": "(\\|)(${identifier})",
+        "styles": [1, "punctuation", 2, "method"]
+      },
+      {
+        "useKeywords": ["jinjaExpressionContentKeyword", "builtin"]
+      },
+      {
+        "pattern": "\\b(?:[0-9]+\\.?[0-9]*(?:[eE][+-]?[0-9]+)?)\\b",
+        "style": "number"
+      },
+      {
+        "pattern": "\\b${identifier}\\b",
+        "style": "variable"
+      },
+      {
+        "pattern": "[()\\[\\]{}.,:+\\-*/%~=<>!|]",
+        "style": "punctuation"
+      }
+    ],
+    "jinjaStatementContent": [
+      {
+        "useDelimited": ["doubleString", "singleString"]
+      },
+      {
+        "pattern": "(\\|)(${identifier})",
+        "styles": [1, "punctuation", 2, "method"]
+      },
+      {
+        "useKeywords": ["jinjaStatementContentKeyword", "builtin"]
+      },
+      {
+        "pattern": "\\b(?:[0-9]+\\.?[0-9]*(?:[eE][+-]?[0-9]+)?)\\b",
+        "style": "number"
+      },
+      {
+        "pattern": "\\b${identifier}\\b",
+        "style": "variable"
+      },
+      {
+        "pattern": "[()\\[\\]{}.,:+\\-*/%~=<>!|]",
+        "style": "punctuation"
+      }
+    ],
+    "urlOnly": [
+      {
+        "include": "urlRule"
+      }
+    ],
+    "jinjaComment": [
+      {
+        "pattern": "(.*?)(#\\})",
+        "styles": [1, "comment", 2, "comment"],
+        "pop": true
+      },
+      {
+        "pattern": "${any}+",
+        "style": "comment"
+      }
+    ],
+    "jinjaExpression": [
+      {
+        "pattern": "(.*?)([-+]?\\}\\})",
+        "styles": [2, "punctuation"],
+        "subStates": [1, "jinjaExpressionContent"],
+        "pop": true
+      },
+      {
+        "pattern": "${any}+",
+        "subState": "jinjaExpressionContent"
+      }
+    ],
+    "jinjaStatement": [
+      {
+        "pattern": "(.*?)(-?%\\})",
+        "styles": [2, "punctuation"],
+        "subStates": [1, "jinjaStatementContent"],
+        "pop": true
+      },
+      {
+        "pattern": "${any}+",
+        "subState": "jinjaStatementContent"
+      }
+    ],
+    "styleCssDoubleString": [
+      {
+        "pattern": "\"",
+        "style": "string",
+        "pop": true
+      },
+      {
+        "include": "inlineTemplateRules"
+      },
+      {
+        "include": "multilineTemplateRules"
+      },
+      {
+        "include": "urlRule"
+      },
+      {
+        "pattern": "\\\\(?:\\r?\\n|.)",
+        "style": "string"
+      },
+      {
+        "pattern": "${any}",
+        "style": "string"
+      }
+    ],
+    "styleCssSingleString": [
+      {
+        "pattern": "'",
+        "style": "string",
+        "pop": true
+      },
+      {
+        "include": "inlineTemplateRules"
+      },
+      {
+        "include": "multilineTemplateRules"
+      },
+      {
+        "include": "urlRule"
+      },
+      {
+        "pattern": "\\\\(?:\\r?\\n|.)",
+        "style": "string"
+      },
+      {
+        "pattern": "${any}",
+        "style": "string"
+      }
+    ]
+  }
+}

@@ -1,0 +1,6 @@
+headers = sweeteditor/c_api.h
+headerFilter = sweeteditor/**
+package = sweeteditor.cinterop
+compilerOpts = -DSWEETEDITOR_STATIC
+staticLibraries = libsweeteditor.a
+linkerOpts = -lc++

@@ -1,0 +1,152 @@
+{
+  "name": "nix",
+  "fileSuffixes": [".nix"],
+  "variables": {
+    "identifier": "[a-zA-Z_][a-zA-Z0-9_'-]*",
+    "whiteSpace": "[ \\t\\f]",
+    "any": "[\\S\\s]"
+  },
+  "keywords": {
+    "keyword": ["let", "in", "with", "rec", "inherit", "if", "then", "else", "assert", "or", "import"],
+    "builtin": ["true", "false", "null"],
+    "builtin2": {
+      "style": "builtin",
+      "words": ["builtins", "map", "filter", "derivation", "toString"]
+    }
+  },
+  "delimited": [
+    {
+      "name": "lineComment",
+      "kind": "lineComment",
+      "start": "#",
+      "style": "comment"
+    },
+    {
+      "name": "blockComment",
+      "kind": "blockComment",
+      "start": "/*",
+      "end": "*/",
+      "multiLine": true,
+      "style": "comment"
+    }
+  ],
+  "fragments": {
+    "doubleQuotedStringRule": [
+      {
+        "pattern": "(\")((?:[^\"\\\\]|\\\\.)*)(\")",
+        "styles": [1, "string", 3, "string"],
+        "subStates": [2, "stringContent"]
+      }
+    ],
+    "indentedStringRule": [
+      {
+        "pattern": "('')([\\S\\s]*?)('')",
+        "styles": [1, "string", 3, "string"],
+        "subStates": [2, "indentedStringContent"]
+      }
+    ]
+  },
+  "states": {
+    "default": [
+      {
+        "useDelimited": "blockComment"
+      },
+      {
+        "pattern": "(<)([a-zA-Z0-9_./-]+)(>)",
+        "styles": [1, "string", 2, "string", 3, "string"]
+      },
+      {
+        "pattern": "(\\.\\.?\\/)[\\w.\\/-]*",
+        "styles": [1, "string"]
+      },
+      {
+        "pattern": "(~\\/[-A-Za-z0-9._+~\\/-]*)",
+        "style": "string"
+      },
+      {
+        "pattern": "(\\/[A-Za-z0-9._+~-][A-Za-z0-9._+~\\/-]*)",
+        "style": "string"
+      },
+      {
+        "pattern": "[a-z+]+:\\/\\/\\S+",
+        "style": "string"
+      },
+      {
+        "useKeywords": ["keyword", "builtin", "builtin2"]
+      },
+      {
+        "pattern": "\\b(builtins)(\\.)([a-zA-Z_][a-zA-Z0-9_'-]*)\\b",
+        "styles": [1, "builtin", 2, "punctuation", 3, "method"]
+      },
+      {
+        "pattern": "(${identifier})(\\.)(${identifier})(\\s*)(=)",
+        "styles": [1, "property", 2, "punctuation", 3, "property", 4, "punctuation", 5, "punctuation"]
+      },
+      {
+        "pattern": "(${identifier})(\\s*)(=)",
+        "styles": [1, "property", 2, "punctuation", 3, "punctuation"]
+      },
+      {
+        "pattern": "(${identifier})(\\s*)(:)",
+        "styles": [1, "variable", 2, "punctuation", 3, "punctuation"]
+      },
+      {
+        "pattern": "(${identifier})(\\s+)(?=[^\\s])",
+        "styles": [1, "method", 2, "punctuation"]
+      },
+      {
+        "pattern": "\\b[0-9][0-9_]*(\\.[0-9_]+)?\\b",
+        "style": "number"
+      },
+      {
+        "include": "indentedStringRule"
+      },
+      {
+        "include": "doubleQuotedStringRule"
+      },
+      {
+        "pattern": "(\\+\\+|//|==|!=|<=|>=)",
+        "styles": [1, "punctuation"]
+      },
+      {
+        "pattern": "[+\\-*/%&|^!<>?=]",
+        "style": "punctuation"
+      },
+      {
+        "pattern": "[()\\[\\]{};,.]",
+        "style": "punctuation"
+      },
+      {
+        "useDelimited": "lineComment"
+      }
+    ],
+    "stringContent": [
+      {
+        "pattern": "(\\$\\{)([^}]*)(\\})",
+        "styles": [1, "punctuation", 2, "variable", 3, "punctuation"]
+      },
+      {
+        "pattern": "\\\\[nt\\\\\"]",
+        "style": "string"
+      },
+      {
+        "pattern": "${any}",
+        "style": "string"
+      }
+    ],
+    "indentedStringContent": [
+      {
+        "pattern": "(\\$\\{)([^}]*)(\\})",
+        "styles": [1, "punctuation", 2, "variable", 3, "punctuation"]
+      },
+      {
+        "pattern": "'''",
+        "style": "string"
+      },
+      {
+        "pattern": "${any}",
+        "style": "string"
+      }
+    ]
+  }
+}

@@ -1,0 +1,186 @@
+{
+  "name": "tsx",
+  "fileNames": ["example.tsx"],
+  "fileSuffixes": [".tsx", ".react.tsx"],
+  "variables": {
+    "identifier": "[A-Za-z_$][A-Za-z0-9_$]*",
+    "intrinsicTag": "[a-z][A-Za-z0-9_$-]*(?::[A-Za-z][A-Za-z0-9_$-]*)?",
+    "componentTag": "[A-Z][A-Za-z0-9_$]*(?:\\.[A-Za-z_$][A-Za-z0-9_$]*)*",
+    "attrName": "[A-Za-z_:][A-Za-z0-9:._-]*",
+    "whiteSpace": "[ \\t\\f]",
+    "any": "[\\S\\s]"
+  },
+  "fragments": {
+    "urlRule": [
+      {
+        "pattern": "(?:(?:https?|ftp)://|www\\.)[A-Za-z0-9._~:/?#\\[\\]@!$&()*+,;=%-]*[A-Za-z0-9_~/#@%=+-]",
+        "style": "url"
+      }
+    ],
+    "entityRule": [
+      {
+        "pattern": "&[a-zA-Z]+;|&#[0-9]+;|&#x[0-9a-fA-F]+;",
+        "style": "annotation"
+      }
+    ]
+  },
+  "states": {
+    "default": [
+      {
+        "pattern": "(<)(>)",
+        "styles": [1, "punctuation", 2, "punctuation"],
+        "push": "tsxBody"
+      },
+      {
+        "pattern": "(<)(${componentTag})(?=(?:${whiteSpace}|/|>|$))",
+        "styles": [1, "punctuation", 2, "class"],
+        "push": "tsxTag"
+      },
+      {
+        "pattern": "(<)(${intrinsicTag})(?=(?:${whiteSpace}|/|>|$))",
+        "styles": [1, "punctuation", 2, "keyword"],
+        "push": "tsxTag"
+      },
+      {
+        "importSyntax": "typescript"
+      }
+    ],
+    "tsxTag": [
+      {
+        "pattern": "(/>)",
+        "style": "punctuation",
+        "pop": true
+      },
+      {
+        "pattern": "(>)",
+        "style": "punctuation",
+        "state": "tsxBody"
+      },
+      {
+        "pattern": "(${attrName})${whiteSpace}*(=)${whiteSpace}*(\")((?:[^\"\\\\]|\\\\.)*)(\")",
+        "styles": [1, "property", 2, "punctuation", 3, "string", 5, "string"],
+        "subStates": [4, "attrStringContent"]
+      },
+      {
+        "pattern": "(${attrName})${whiteSpace}*(=)${whiteSpace}*(')((?:[^'\\\\]|\\\\.)*)(')",
+        "styles": [1, "property", 2, "punctuation", 3, "string", 5, "string"],
+        "subStates": [4, "attrStringContent"]
+      },
+      {
+        "pattern": "(${attrName})${whiteSpace}*(=)${whiteSpace}*(\\{)(\\{)([^}]*)(\\})(\\})",
+        "styles": [1, "property", 2, "punctuation", 3, "punctuation", 4, "punctuation", 6, "punctuation", 7, "punctuation"],
+        "subStates": [5, "embeddedHost"]
+      },
+      {
+        "pattern": "(${attrName})${whiteSpace}*(=)${whiteSpace}*(\\{)([^{}]*)(\\})",
+        "styles": [1, "property", 2, "punctuation", 3, "punctuation", 5, "punctuation"],
+        "subStates": [4, "embeddedHost"]
+      },
+      {
+        "pattern": "(\\{)(\\.\\.\\.)([^{}]*)(\\})",
+        "styles": [1, "punctuation", 2, "punctuation", 4, "punctuation"],
+        "subStates": [3, "embeddedHost"]
+      },
+      {
+        "pattern": "(${attrName})${whiteSpace}*(=)${whiteSpace}*(\\{)",
+        "styles": [1, "property", 2, "punctuation", 3, "punctuation"],
+        "push": "embeddedExpr"
+      },
+      {
+        "pattern": "(\\{)(\\.\\.\\.)",
+        "styles": [1, "punctuation", 2, "punctuation"],
+        "push": "embeddedExpr"
+      },
+      {
+        "pattern": "${attrName}",
+        "style": "property"
+      }
+    ],
+    "tsxBody": [
+      {
+        "pattern": "(</)(>)",
+        "styles": [1, "punctuation", 2, "punctuation"],
+        "pop": true
+      },
+      {
+        "pattern": "(</)(${componentTag})${whiteSpace}*(>)",
+        "styles": [1, "punctuation", 2, "class", 3, "punctuation"],
+        "pop": true
+      },
+      {
+        "pattern": "(</)(${intrinsicTag})${whiteSpace}*(>)",
+        "styles": [1, "punctuation", 2, "keyword", 3, "punctuation"],
+        "pop": true
+      },
+      {
+        "pattern": "(<)(>)",
+        "styles": [1, "punctuation", 2, "punctuation"],
+        "push": "tsxBody"
+      },
+      {
+        "pattern": "(<)(${componentTag})(?=(?:${whiteSpace}|/|>|$))",
+        "styles": [1, "punctuation", 2, "class"],
+        "push": "tsxTag"
+      },
+      {
+        "pattern": "(<)(${intrinsicTag})(?=(?:${whiteSpace}|/|>|$))",
+        "styles": [1, "punctuation", 2, "keyword"],
+        "push": "tsxTag"
+      },
+      {
+        "pattern": "(\\{)(\\{)([^}]*)(\\})(\\})",
+        "styles": [1, "punctuation", 2, "punctuation", 4, "punctuation", 5, "punctuation"],
+        "subStates": [3, "embeddedHost"]
+      },
+      {
+        "pattern": "(\\{)([^{}]*)(\\})",
+        "styles": [1, "punctuation", 3, "punctuation"],
+        "subStates": [2, "embeddedHost"]
+      },
+      {
+        "pattern": "(\\{)",
+        "styles": [1, "punctuation"],
+        "push": "embeddedExpr"
+      },
+      {
+        "include": "entityRule"
+      }
+    ],
+    "embeddedExpr": [
+      {
+        "pattern": "(\\{)",
+        "styles": [1, "punctuation"],
+        "push": "embeddedExpr"
+      },
+      {
+        "pattern": "(\\})",
+        "styles": [1, "punctuation"],
+        "pop": true
+      },
+      {
+        "importSyntax": "typescript"
+      }
+    ],
+    "embeddedHost": [
+      {
+        "importSyntax": "typescript"
+      }
+    ],
+    "attrStringContent": [
+      {
+        "include": "urlRule"
+      },
+      {
+        "include": "entityRule"
+      },
+      {
+        "pattern": "\\\\.",
+        "style": "string"
+      },
+      {
+        "pattern": "${any}",
+        "style": "string"
+      }
+    ]
+  }
+}

@@ -1,0 +1,17 @@
+Name: Oniguruma
+Version: 6.9.10
+Upstream: https://github.com/kkos/oniguruma
+Revision: f95747b462de672b6f8dbdeb478245ddf061ca53
+License: BSD-2-Clause
+
+Build mode:
+  Compiled directly from vendored C sources across all platforms so target
+  architecture, ABI, and MSVC runtime library (/MD, /MDd, /MT, /MTd) always
+  match the host build configuration.
+
+Files:
+  include/oniguruma/*.h
+  src/*.c
+  src/*.h
+  src/config.h
+  sweetline_3p.cmake

@@ -1,0 +1,522 @@
+{
+  "name": "tiecode",
+  "fileSuffixes": [".t"],
+  "variables": {
+    "identifierChar": "[\\p{Han}A-Za-z0-9_$]",
+    "identifierStart": "[\\p{Han}A-Za-z_$]",
+    "identifierPart": "[\\p{Han}A-Za-z0-9_$]*",
+    "identifier": "${identifierStart}${identifierPart}",
+    "qualifiedIdentifier": "${identifier}(?:\\.${identifier})*",
+    "whiteSpace": "[ \\t\\f]",
+    "typeSeparator": "[:为]",
+    "operatorMethodName": "\\[\\]=|\\[\\]|<=>|==|!=|<=|>=|[=<>?+\\-*/^%]",
+    "embedCodeRefThis": "(#)(this)",
+    "embedCodeRefIdentifier": "(#)(${identifier})",
+    "embedCodeRefClass": "(#)(cls|ncls)(<)([^>]*)(>)",
+    "embedCodeRefBlock": "(#)(mem|expr|sys)(<)([^>]*)(>)"
+  },
+  "delimited": [
+    {
+      "name": "longString",
+      "kind": "string",
+      "start": "[[",
+      "end": "]]",
+      "multiLine": true,
+      "style": "string",
+      "innerState": "urlOnly",
+      "skipInScope": false,
+      "skipInBracket": false
+    },
+    {
+      "name": "doubleString",
+      "kind": "string",
+      "start": "\"",
+      "end": "\"",
+      "escape": "\\",
+      "multiLine": false,
+      "style": "string",
+      "innerState": "stringInner",
+      "skipInScope": false,
+      "skipInBracket": false
+    },
+    {
+      "name": "singleString",
+      "kind": "string",
+      "start": "'",
+      "end": "'",
+      "escape": "\\",
+      "multiLine": false,
+      "style": "string",
+      "innerState": "stringInner",
+      "skipInScope": false,
+      "skipInBracket": false
+    },
+    {
+      "name": "blockComment",
+      "kind": "blockComment",
+      "start": "/*",
+      "end": "*/",
+      "multiLine": true,
+      "style": "comment",
+      "innerState": "urlOnly",
+      "skipInScope": false,
+      "skipInBracket": false
+    },
+    {
+      "name": "lineComment",
+      "kind": "lineComment",
+      "start": "//",
+      "style": "comment",
+      "innerState": "urlOnly",
+      "skipInScope": false,
+      "skipInBracket": false
+    }
+  ],
+  "states": {
+    "default": [
+      {
+        "pattern": "(?<!${identifierChar})(类)(?!${identifierChar})${whiteSpace}+(${identifier})${whiteSpace}*(<)([^(){};\\r\\n]*)(>)",
+        "styles": [1, "keyword", 2, "class", 3, "punctuation", 5, "punctuation"],
+        "subStates": [4, "genericType"],
+        "state": "classHeader"
+      },
+      {
+        "pattern": "(?<!${identifierChar})(类)(?!${identifierChar})${whiteSpace}+(${identifier})",
+        "styles": [1, "keyword", 2, "class"],
+        "state": "classHeader"
+      },
+      {
+        "pattern": "(?<!${identifierChar})(包名)(?!${identifierChar})${whiteSpace}+(${qualifiedIdentifier})",
+        "styles": [1, "keyword", 2, "variable"]
+      },
+      {
+        "pattern": "(?<!${identifierChar})(创建)(?!${identifierChar})${whiteSpace}+(${identifier})${whiteSpace}*(<)([^(){};\\r\\n]*)(>)",
+        "styles": [1, "keyword", 2, "class", 3, "punctuation", 5, "punctuation"],
+        "subStates": [4, "genericType"]
+      },
+      {
+        "pattern": "(?<!${identifierChar})(创建)(?!${identifierChar})${whiteSpace}+(${identifier})",
+        "styles": [1, "keyword", 2, "class"]
+      },
+      {
+        "pattern": "(?<!${identifierChar})(方法)(?!${identifierChar})${whiteSpace}+(${operatorMethodName})${whiteSpace}*(\\()",
+        "styles": [1, "keyword", 2, "method", 3, "punctuation"],
+        "state": "methodParams"
+      },
+      {
+        "pattern": "(?<!${identifierChar})(方法)(?!${identifierChar})${whiteSpace}+(${identifier})${whiteSpace}*(<)([^(){};\\r\\n]*)(>)${whiteSpace}*(\\()",
+        "styles": [1, "keyword", 2, "method", 3, "punctuation", 5, "punctuation", 6, "punctuation"],
+        "subStates": [4, "genericType"],
+        "state": "methodParams"
+      },
+      {
+        "pattern": "(?<!${identifierChar})(方法)(?!${identifierChar})${whiteSpace}+(${identifier})${whiteSpace}*(\\()",
+        "styles": [1, "keyword", 2, "method", 3, "punctuation"],
+        "state": "methodParams"
+      },
+      {
+        "pattern": "(?<!${identifierChar})(属性读|属性写)(?!${identifierChar})${whiteSpace}+(${identifier})${whiteSpace}*(\\()",
+        "styles": [1, "keyword", 2, "property", 3, "punctuation"],
+        "state": "methodParams"
+      },
+      {
+        "pattern": "(?<!${identifierChar})(定义事件)(?!${identifierChar})${whiteSpace}+(${identifier})${whiteSpace}*(\\()",
+        "styles": [1, "keyword", 2, "method", 3, "punctuation"],
+        "state": "methodParams"
+      },
+      {
+        "pattern": "(?<!${identifierChar})(事件)(?!${identifierChar})${whiteSpace}+(${qualifiedIdentifier})${whiteSpace}*(:)${whiteSpace}*(${identifier})${whiteSpace}*(\\()",
+        "styles": [1, "keyword", 2, "variable", 3, "punctuation", 4, "method", 5, "punctuation"],
+        "state": "methodParams"
+      },
+      {
+        "pattern": "(?<!${identifierChar})(变量|常量)(?!${identifierChar})${whiteSpace}+(${identifier})(?:${whiteSpace}*(${typeSeparator})${whiteSpace}*)?",
+        "styles": [1, "keyword", 2, "variable"],
+        "subStates": [3, "typeSeparator"],
+        "state": "typeDeclare"
+      },
+      {
+        "pattern": "(?<!${identifierChar})(code)(?!${identifierChar})",
+        "styles": [1, "keyword"],
+        "state": "singleLineEmbedCode"
+      },
+      {
+        "pattern": "(@)${whiteSpace}*(code)(?:${whiteSpace}*(\\()([^)]*)(\\)))?",
+        "styles": [1, "punctuation", 2, "keyword", 3, "punctuation", 4, "annotation", 5, "punctuation"],
+        "state": "multiLineEmbedCode"
+      },
+      {
+        "pattern": "(@)${whiteSpace}*(end)",
+        "styles": [1, "punctuation", 2, "keyword"]
+      },
+      {
+        "pattern": "(@)${whiteSpace}*(${identifier})",
+        "styles": [1, "punctuation", 2, "annotation"]
+      },
+      {
+        "pattern": "(\\$)(${identifier})",
+        "styles": [1, "punctuation", 2, "property"]
+      },
+      {
+        "include": "memberAccessRule"
+      },
+      {
+        "pattern": "(${identifier})${whiteSpace}*(<)([^(){};\\r\\n]*)(>)${whiteSpace}*(\\()",
+        "styles": [1, "method", 2, "punctuation", 4, "punctuation", 5, "punctuation"],
+        "subStates": [3, "genericType"],
+        "state": "callParams"
+      },
+      {
+        "pattern": "(${identifier})${whiteSpace}*(\\()",
+        "styles": [1, "method", 2, "punctuation"],
+        "state": "callParams"
+      },
+      {
+        "include": "genericTypeRefRule"
+      },
+      {
+        "useDelimited": ["longString", "doubleString", "singleString"]
+      },
+      {
+        "includes": ["numberLiteralRule", "builtinLiteralRule"]
+      },
+      {
+        "useDelimited": ["blockComment", "lineComment"]
+      },
+      {
+        "pattern": "(?<!${identifierChar})(包名|类|变量|常量|方法|属性读|属性写|属性|定义事件|事件|结束|如果|则|否则|假如|是|循环|退出循环|跳过循环|订阅事件|属于|返回|创建|等待|本对象|父对象|且|或|为)(?!${identifierChar})",
+        "styles": [1, "keyword"]
+      },
+      {
+        "pattern": "<=>|==|!=|<=|>=|&&|\\|\\||\\[\\]=|\\[\\]|->|[.()\\[\\]?@#$%+\\-*/^&|<>=,{};:]",
+        "style": "punctuation"
+      }
+    ],
+    "typeSeparator": [
+      {
+        "include": "typeSeparatorRule"
+      }
+    ],
+    "classHeader": [
+      {
+        "include": "genericTypeRefRule"
+      },
+      {
+        "include": "typeSeparatorRule"
+      },
+      {
+        "includes": ["typeSuffixRule", "classIdentifierRule"]
+      },
+      {
+        "pattern": "[<>,]",
+        "style": "punctuation"
+      },
+      {
+        "onLineEndState": "default"
+      }
+    ],
+    "typeDeclare": [
+      {
+        "include": "genericTypeRefRule"
+      },
+      {
+        "includes": ["typeSuffixRule", "typeIdentifierRule"]
+      },
+      {
+        "pattern": "=",
+        "style": "punctuation",
+        "state": "default"
+      },
+      {
+        "pattern": ",",
+        "style": "punctuation",
+        "state": "default"
+      },
+      {
+        "onLineEndState": "default"
+      }
+    ],
+    "methodParams": [
+      {
+        "pattern": "(${identifier})${whiteSpace}*(${typeSeparator})${whiteSpace}*(${identifier})${whiteSpace}*(<)([^(){};\\r\\n]*)(>)",
+        "styles": [1, "variable", 3, "class", 4, "punctuation", 6, "punctuation"],
+        "subStates": [2, "typeSeparator", 5, "genericType"]
+      },
+      {
+        "pattern": "(${identifier})${whiteSpace}*(${typeSeparator})${whiteSpace}*(${identifier})",
+        "styles": [1, "variable", 3, "class"],
+        "subStates": [2, "typeSeparator"]
+      },
+      {
+        "pattern": "(\\))${whiteSpace}*(${typeSeparator})${whiteSpace}*",
+        "styles": [1, "punctuation"],
+        "subStates": [2, "typeSeparator"],
+        "state": "returnType"
+      },
+      {
+        "pattern": "\\)",
+        "style": "punctuation",
+        "state": "default"
+      },
+      {
+        "include": "memberAccessRule"
+      },
+      {
+        "useDelimited": ["longString", "doubleString", "singleString"]
+      },
+      {
+        "includes": ["numberLiteralRule", "builtinLiteralRule", "typeSuffixRule"]
+      },
+      {
+        "pattern": "(?<!${identifierChar})(本对象|父对象|创建|等待|且|或)(?!${identifierChar})",
+        "styles": [1, "keyword"]
+      },
+      {
+        "pattern": "[,=]",
+        "style": "punctuation"
+      }
+    ],
+    "callParams": [
+      {
+        "pattern": "\\)",
+        "style": "punctuation",
+        "state": "default"
+      },
+      {
+        "include": "memberAccessRule"
+      },
+      {
+        "useDelimited": ["longString", "doubleString", "singleString"]
+      },
+      {
+        "includes": ["numberLiteralRule", "builtinLiteralRule"]
+      },
+      {
+        "pattern": "(?<!${identifierChar})(创建|等待|本对象|父对象|且|或)(?!${identifierChar})",
+        "styles": [1, "keyword"]
+      },
+      {
+        "pattern": "[,=:.()\\[\\]?%+\\-*/^&|<>]",
+        "style": "punctuation"
+      }
+    ],
+    "returnType": [
+      {
+        "include": "genericTypeRefRule"
+      },
+      {
+        "includes": ["typeSuffixRule", "typeIdentifierRule"]
+      },
+      {
+        "pattern": "=",
+        "style": "punctuation",
+        "state": "default"
+      },
+      {
+        "onLineEndState": "default"
+      }
+    ],
+    "genericType": [
+      {
+        "include": "genericTypeRefRule"
+      },
+      {
+        "includes": ["typeSuffixRule", "classIdentifierRule", "numberLiteralRule"]
+      },
+      {
+        "include": "typeSeparatorRule"
+      },
+      {
+        "pattern": "[,=<>]",
+        "style": "punctuation"
+      }
+    ],
+    "typeArraySize": [
+      {
+        "includes": ["numberLiteralRule", "builtinLiteralRule"]
+      },
+      {
+        "pattern": "${identifier}",
+        "style": "variable"
+      },
+      {
+        "pattern": "[.()\\[\\]?%+\\-*/^&|<>=,:]",
+        "style": "punctuation"
+      }
+    ],
+    "stringInner": [
+      {
+        "include": "urlRule"
+      },
+      {
+        "pattern": "\\\\.",
+        "style": "string"
+      }
+    ],
+    "urlOnly": [
+      {
+        "include": "urlRule"
+      }
+    ],
+    "singleLineEmbedCode": [
+      {
+        "include": "embedCodeReferenceRules"
+      },
+      {
+        "importSyntax": "java",
+        "#ifdef": "ANDROID"
+      },
+      {
+        "importSyntax": "cpp",
+        "#ifdef": "WINDOWS"
+      },
+      {
+        "onLineEndState": "default"
+      }
+    ],
+    "multiLineEmbedCode": [
+      {
+        "pattern": "(@)${whiteSpace}*(end)",
+        "styles": [1, "punctuation", 2, "keyword"],
+        "state": "default"
+      },
+      {
+        "include": "embedCodeReferenceRules"
+      },
+      {
+        "importSyntax": "java",
+        "#ifdef": "ANDROID"
+      },
+      {
+        "importSyntax": "cpp",
+        "#ifdef": "WINDOWS"
+      }
+    ],
+    "embeddedRefContent": [
+      {
+        "include": "memberAccessRule"
+      },
+      {
+        "include": "genericTypeRefRule"
+      },
+      {
+        "useDelimited": ["longString", "doubleString", "singleString"]
+      },
+      {
+        "includes": ["typeSuffixRule", "classIdentifierRule", "numberLiteralRule"]
+      },
+      {
+        "pattern": "[.()\\[\\]?%+\\-*/^&|<>=,:]",
+        "style": "punctuation"
+      }
+    ]
+  },
+  "fragments": {
+    "urlRule": [
+      {
+        "pattern": "(?:(?:https?|ftp)://|www\\.)[A-Za-z0-9._~:/?#\\[\\]@!$&()*+,;=%-]*[A-Za-z0-9_~/#@%=+-]",
+        "style": "url"
+      }
+    ],
+    "builtinLiteralRule": [
+      {
+        "pattern": "(?<!${identifierChar})(真|假|空)(?!${identifierChar})",
+        "styles": [1, "builtin"]
+      }
+    ],
+    "classIdentifierRule": [
+      {
+        "pattern": "${identifier}",
+        "style": "class"
+      }
+    ],
+    "typeSeparatorRule": [
+      {
+        "pattern": ":",
+        "style": "punctuation"
+      },
+      {
+        "pattern": "为",
+        "style": "keyword"
+      }
+    ],
+    "genericTypeRefRule": [
+      {
+        "pattern": "(${identifier})${whiteSpace}*(<)([^(){};\\r\\n]*)(>)",
+        "styles": [1, "class", 2, "punctuation", 4, "punctuation"],
+        "subStates": [3, "genericType"]
+      }
+    ],
+    "typeSuffixRule": [
+      {
+        "pattern": "(\\[)([^\\]\\r\\n]*)(\\])",
+        "styles": [1, "punctuation", 3, "punctuation"],
+        "subStates": [2, "typeArraySize"]
+      },
+      {
+        "pattern": "\\?",
+        "style": "punctuation"
+      }
+    ],
+    "typeIdentifierRule": [
+      {
+        "pattern": "${identifier}",
+        "style": "class"
+      }
+    ],
+    "numberLiteralRule": [
+      {
+        "pattern": "\\b0[xX][0-9A-Fa-f_]+[lL]?\\b",
+        "style": "number"
+      },
+      {
+        "pattern": "\\b0[bB][01_]+[lL]?\\b",
+        "style": "number"
+      },
+      {
+        "pattern": "\\b(?:[0-9][0-9_]*\\.?[0-9_]*(?:[eE][+-]?[0-9_]+)?[fFdDlL]?)\\b",
+        "style": "number"
+      }
+    ],
+    "memberAccessRule": [
+      {
+        "pattern": "(?<!${identifierChar})(本对象|父对象)(?!${identifierChar})(\\.)(${identifier})${whiteSpace}*(\\()",
+        "styles": [1, "keyword", 2, "punctuation", 3, "method", 4, "punctuation"],
+        "state": "callParams"
+      },
+      {
+        "pattern": "(?<!${identifierChar})(本对象|父对象)(?!${identifierChar})(\\.)(${identifier})",
+        "styles": [1, "keyword", 2, "punctuation", 3, "property"]
+      },
+      {
+        "pattern": "(${qualifiedIdentifier})(\\.)(${identifier})${whiteSpace}*(\\()",
+        "styles": [1, "variable", 2, "punctuation", 3, "method", 4, "punctuation"],
+        "state": "callParams"
+      },
+      {
+        "pattern": "(${qualifiedIdentifier})(\\.)(${identifier})",
+        "styles": [1, "variable", 2, "punctuation", 3, "property"]
+      }
+    ],
+    "embedCodeReferenceRules": [
+      {
+        "pattern": "${embedCodeRefClass}",
+        "styles": [1, "punctuation", 2, "keyword", 3, "punctuation", 5, "punctuation"],
+        "subStates": [4, "embeddedRefContent"]
+      },
+      {
+        "pattern": "${embedCodeRefBlock}",
+        "styles": [1, "punctuation", 2, "keyword", 3, "punctuation", 5, "punctuation"],
+        "subStates": [4, "embeddedRefContent"]
+      },
+      {
+        "pattern": "${embedCodeRefThis}",
+        "styles": [1, "punctuation", 2, "keyword"]
+      },
+      {
+        "pattern": "${embedCodeRefIdentifier}",
+        "styles": [1, "punctuation", 2, "variable"]
+      }
+    ]
+  }
+}

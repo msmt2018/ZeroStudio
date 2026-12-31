@@ -1,0 +1,372 @@
+{
+  "name": "qsharp",
+  "fileSuffixes": [".qs", ".qsc"],
+  "variables": {
+    "identifier": "[A-Za-z_][A-Za-z0-9_]*",
+    "namespace": "[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)*",
+    "whiteSpace": "[ \\t\\f]",
+    "any": "[\\S\\s]"
+  },
+  "keywords": {
+    "keyword": [
+      "let", "mutable", "set", "use", "borrow", "borrowing", "if", "elif", "else", "for", "in",
+      "return", "fail", "repeat", "until", "fixup", "within", "apply", "is", "body", "adjoint",
+      "controlled", "internal", "open", "import"
+    ],
+    "builtin": ["Adj", "Ctl"],
+    "builtin2": {
+      "style": "builtin",
+      "words": ["true", "false"]
+    },
+    "builtin3": {
+      "style": "builtin",
+      "words": ["Zero", "One", "PauliI", "PauliX", "PauliY", "PauliZ"]
+    },
+    "class": ["Qubit", "Result", "Int", "BigInt", "Double", "Bool", "String", "Unit", "Pauli", "Range"],
+    "callableHeaderKeyword": {
+      "style": "keyword",
+      "words": ["is", "body", "adjoint", "controlled"]
+    },
+    "callableTailKeyword": {
+      "style": "keyword",
+      "words": ["is", "Adj", "Ctl", "body", "adjoint", "controlled"]
+    }
+  },
+  "delimited": [
+    {
+      "name": "docLineComment",
+      "kind": "lineComment",
+      "start": "///",
+      "style": "comment",
+      "innerState": "urlOnly",
+      "skipInScope": false,
+      "skipInBracket": false
+    },
+    {
+      "name": "lineComment",
+      "kind": "lineComment",
+      "start": "//",
+      "style": "comment",
+      "innerState": "urlOnly"
+    },
+    {
+      "name": "doubleString",
+      "kind": "string",
+      "start": "\"",
+      "end": "\"",
+      "escape": "\\",
+      "multiLine": false,
+      "style": "string",
+      "innerState": "urlOnly"
+    }
+  ],
+  "fragments": {
+    "urlRule": [
+      {
+        "pattern": "(?:(?:https?|ftp)://|www\\.)[A-Za-z0-9._~:/?#\\[\\]@!$&()*+,;=%-]*[A-Za-z0-9_~/#@%=+-]",
+        "style": "url"
+      }
+    ],
+    "interpolatedStringStartRule": [
+      {
+        "pattern": "\\$\"",
+        "style": "string",
+        "state": "interpolatedString"
+      }
+    ]
+  },
+  "states": {
+    "default": [
+      {
+        "pattern": "\\b(namespace)\\b${whiteSpace}+(${namespace})",
+        "styles": [1, "keyword", 2, "class"],
+        "state": "namespaceHeader"
+      },
+      {
+        "pattern": "\\b(open|import)\\b${whiteSpace}+(${namespace}(?:\\.\\*)?)",
+        "styles": [1, "keyword", 2, "class"]
+      },
+      {
+        "pattern": "\\b(operation|function)\\b${whiteSpace}+(${identifier})",
+        "styles": [1, "keyword", 2, "method"],
+        "state": "callableHeader"
+      },
+      {
+        "pattern": "\\b(newtype|struct)\\b${whiteSpace}+(${identifier})",
+        "styles": [1, "keyword", 2, "class"],
+        "state": "typeHeader"
+      },
+      {
+        "pattern": "(@)(${identifier}(?:\\.${identifier})*)",
+        "styles": [1, "punctuation", 2, "annotation"]
+      },
+      {
+        "pattern": "\\b(let|mutable|use|borrowing)\\b${whiteSpace}+(\\()([^)]*)(\\))${whiteSpace}*(=)",
+        "styles": [1, "keyword", 2, "punctuation", 4, "punctuation", 5, "punctuation"],
+        "subStates": [3, "bindingTuple"]
+      },
+      {
+        "pattern": "\\b(let|mutable|use|borrowing)\\b${whiteSpace}+(${identifier})${whiteSpace}*(=)",
+        "styles": [1, "keyword", 2, "variable", 3, "punctuation"]
+      },
+      {
+        "useKeywords": ["keyword", "builtin"]
+      },
+      {
+        "pattern": "(')(${identifier})",
+        "styles": [1, "punctuation", 2, "class"]
+      },
+      {
+        "useKeywords": ["builtin2", "builtin3", "class"]
+      },
+      {
+        "pattern": "(${identifier})(\\.)(${identifier})${whiteSpace}*(\\()",
+        "styles": [1, "variable", 2, "punctuation", 3, "method", 4, "punctuation"]
+      },
+      {
+        "pattern": "(${identifier})${whiteSpace}*(\\()",
+        "styles": [1, "method", 2, "punctuation"]
+      },
+      {
+        "pattern": "(${identifier})${whiteSpace}*(:)${whiteSpace}*(${namespace})",
+        "styles": [1, "variable", 2, "punctuation", 3, "class"]
+      },
+      {
+        "pattern": "\\b0[xX][0-9a-fA-F_]+\\b",
+        "style": "number"
+      },
+      {
+        "pattern": "\\b0[bB][01_]+\\b",
+        "style": "number"
+      },
+      {
+        "pattern": "\\b(?:[0-9][0-9_]*\\.?[0-9_]*(?:[eE][+-]?[0-9_]+)?)\\b",
+        "style": "number"
+      },
+      {
+        "include": "interpolatedStringStartRule"
+      },
+      {
+        "useDelimited": ["doubleString", "docLineComment", "lineComment"]
+      },
+      {
+        "pattern": "=>|->|::|==|!=|<=|>=|&&|\\|\\||\\+\\+|--|[.()\\[\\]?!@%^&|+\\-*/<>=,{};:]",
+        "style": "punctuation"
+      }
+    ],
+    "namespaceHeader": [
+      {
+        "pattern": "(${namespace})",
+        "styles": [1, "class"]
+      },
+      {
+        "pattern": "\\{",
+        "style": "punctuation",
+        "state": "default"
+      },
+      {
+        "pattern": "[.]",
+        "style": "punctuation"
+      },
+      {
+        "onLineEndState": "namespaceHeader"
+      }
+    ],
+    "callableHeader": [
+      {
+        "pattern": "\\(",
+        "style": "punctuation",
+        "state": "callableParams"
+      },
+      {
+        "useKeywords": "callableHeaderKeyword"
+      },
+      {
+        "pattern": "(')(${identifier})",
+        "styles": [1, "punctuation", 2, "class"]
+      },
+      {
+        "pattern": "\\{",
+        "style": "punctuation",
+        "state": "default"
+      },
+      {
+        "useKeywords": "builtin"
+      },
+      {
+        "pattern": "(${namespace})",
+        "styles": [1, "class"]
+      },
+      {
+        "pattern": "[=:;,+]",
+        "style": "punctuation"
+      },
+      {
+        "onLineEndState": "callableHeader"
+      }
+    ],
+    "typeHeader": [
+      {
+        "pattern": "\\{",
+        "style": "punctuation",
+        "state": "structFields"
+      },
+      {
+        "pattern": ";",
+        "style": "punctuation",
+        "state": "default"
+      },
+      {
+        "pattern": "(')(${identifier})",
+        "styles": [1, "punctuation", 2, "class"]
+      },
+      {
+        "useKeywords": "class"
+      },
+      {
+        "pattern": "(${namespace})",
+        "styles": [1, "class"]
+      },
+      {
+        "pattern": "[=,:\\[\\]()]",
+        "style": "punctuation"
+      },
+      {
+        "onLineEndState": "typeHeader"
+      }
+    ],
+    "callableParams": [
+      {
+        "pattern": "\\)",
+        "style": "punctuation",
+        "state": "callableTail"
+      },
+      {
+        "pattern": "(${identifier})${whiteSpace}*(:)${whiteSpace}*(${namespace})",
+        "styles": [1, "variable", 2, "punctuation", 3, "class"]
+      },
+      {
+        "pattern": "(${identifier})${whiteSpace}*(:)${whiteSpace}*(${identifier})",
+        "styles": [1, "variable", 2, "punctuation", 3, "class"]
+      },
+      {
+        "pattern": "(')(${identifier})",
+        "styles": [1, "punctuation", 2, "class"]
+      },
+      {
+        "useKeywords": "class"
+      },
+      {
+        "pattern": "(${identifier})",
+        "style": "variable"
+      },
+      {
+        "pattern": "[,\\[\\]()]",
+        "style": "punctuation"
+      },
+      {
+        "onLineEndState": "callableParams"
+      }
+    ],
+    "bindingTuple": [
+      {
+        "pattern": "(${identifier})",
+        "styles": [1, "variable"]
+      },
+      {
+        "pattern": "[,\\[\\]()]",
+        "style": "punctuation"
+      }
+    ],
+    "callableTail": [
+      {
+        "pattern": "\\{",
+        "style": "punctuation",
+        "state": "default"
+      },
+      {
+        "useKeywords": ["callableTailKeyword", "class"]
+      },
+      {
+        "pattern": "[=:+;,]",
+        "style": "punctuation"
+      },
+      {
+        "onLineEndState": "callableTail"
+      }
+    ],
+    "structFields": [
+      {
+        "pattern": "\\}",
+        "style": "punctuation",
+        "state": "default"
+      },
+      {
+        "pattern": "(${identifier})${whiteSpace}*(:)",
+        "styles": [1, "property", 2, "punctuation"]
+      },
+      {
+        "pattern": "(')(${identifier})",
+        "styles": [1, "punctuation", 2, "class"]
+      },
+      {
+        "useKeywords": "class"
+      },
+      {
+        "pattern": "(${namespace})",
+        "styles": [1, "class"]
+      },
+      {
+        "pattern": "[=,;:\\[\\]()]",
+        "style": "punctuation"
+      },
+      {
+        "onLineEndState": "structFields"
+      }
+    ],
+    "interpolatedString": [
+      {
+        "pattern": "\"",
+        "style": "string",
+        "state": "default"
+      },
+      {
+        "pattern": "\\{[^}]*\\}",
+        "style": "annotation"
+      },
+      {
+        "include": "urlRule"
+      },
+      {
+        "pattern": "\\\\.",
+        "style": "string"
+      },
+      {
+        "pattern": "${any}",
+        "style": "string"
+      }
+    ],
+    "urlOnly": [
+      {
+        "include": "urlRule"
+      }
+    ]
+  },
+  "scopeRules": {
+    "skips": [
+      { "kind": "blockComment", "start": "/*", "end": "*/" },
+      { "kind": "string", "start": "'", "end": "'", "escape": "\\" },
+      { "kind": "string", "start": "`", "end": "`", "multiLine": true }
+    ],
+    "rules": [
+      { "kind": "delimiter", "start": "{", "end": "}" }
+    ]
+  },
+  "bracketRules": {
+    "pairs": [
+      { "start": "(", "end": ")" },
+      { "start": "[", "end": "]" },
+      { "start": "{", "end": "}" }
+    ]
+  }
+}

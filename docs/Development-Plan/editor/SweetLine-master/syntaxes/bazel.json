@@ -1,0 +1,198 @@
+{
+  "name": "bazel",
+  "fileNames": ["BUILD", "BUILD.bazel", "WORKSPACE", "WORKSPACE.bazel", "MODULE.bazel", "REPO.bazel"],
+  "variables": {
+    "identifier": "[A-Za-z_][A-Za-z0-9_]*",
+    "whiteSpace": "[ \\t\\f]",
+    "any": "[\\S\\s]"
+  },
+  "keywords": {
+    "keyword": ["package", "exports_files", "glob", "select", "depset", "struct", "fail", "print", "len"],
+    "keyword2": {
+      "style": "keyword",
+      "words": ["if", "for", "in", "return", "break", "continue", "pass", "and", "or", "not", "lambda"]
+    },
+    "builtin": ["True", "False", "None"]
+  },
+  "delimited": [
+    {
+      "name": "lineComment",
+      "kind": "lineComment",
+      "start": "#",
+      "style": "comment",
+      "innerState": "urlOnly"
+    },
+    {
+      "name": "doubleString",
+      "kind": "string",
+      "start": "\"",
+      "end": "\"",
+      "escape": "\\",
+      "multiLine": false,
+      "style": "string",
+      "innerState": "urlOnly"
+    },
+    {
+      "name": "singleString",
+      "kind": "string",
+      "start": "'",
+      "end": "'",
+      "escape": "\\",
+      "multiLine": false,
+      "style": "string",
+      "innerState": "urlOnly"
+    }
+  ],
+  "fragments": {
+    "urlRule": [
+      {
+        "pattern": "(?:(?:https?|ftp)://|www\\.)[A-Za-z0-9._~:/?#\\[\\]@!$&()*+,;=%-]*[A-Za-z0-9_~/#@%=+-]",
+        "style": "url"
+      }
+    ],
+    "tripleDoubleQuotedStringRule": [
+      {
+        "pattern": "\"\"\"",
+        "style": "string",
+        "state": "tripleDoubleString"
+      }
+    ],
+    "tripleSingleQuotedStringRule": [
+      {
+        "pattern": "'''",
+        "style": "string",
+        "state": "tripleSingleString"
+      }
+    ]
+  },
+  "states": {
+    "default": [
+      {
+        "pattern": "\\b(load)\\b${whiteSpace}*(\\()([^)]*)(\\))",
+        "styles": [1, "keyword", 2, "punctuation", 4, "punctuation"],
+        "subStates": [3, "loadArgs"]
+      },
+      {
+        "useKeywords": ["keyword", "keyword2", "builtin"]
+      },
+      {
+        "pattern": "(${identifier})(\\.)(${identifier})${whiteSpace}*(\\()",
+        "styles": [1, "variable", 2, "punctuation", 3, "method", 4, "punctuation"]
+      },
+      {
+        "pattern": "(${identifier})(\\.)(${identifier})",
+        "styles": [1, "variable", 2, "punctuation", 3, "variable"]
+      },
+      {
+        "pattern": "(${identifier})${whiteSpace}*(\\()",
+        "styles": [1, "method", 2, "punctuation"]
+      },
+      {
+        "pattern": "(${identifier})${whiteSpace}*(=)",
+        "styles": [1, "property", 2, "punctuation"]
+      },
+      {
+        "pattern": "(${identifier})${whiteSpace}*(:)${whiteSpace}*(${identifier})",
+        "styles": [1, "variable", 2, "punctuation", 3, "class"]
+      },
+      {
+        "pattern": "\\b0[xX][0-9a-fA-F_]+\\b",
+        "style": "number"
+      },
+      {
+        "pattern": "\\b0[bB][01_]+\\b",
+        "style": "number"
+      },
+      {
+        "pattern": "\\b(?:[0-9][0-9_]*\\.?[0-9_]*(?:[eE][+-]?[0-9_]+)?)\\b",
+        "style": "number"
+      },
+      {
+        "include": "tripleDoubleQuotedStringRule"
+      },
+      {
+        "include": "tripleSingleQuotedStringRule"
+      },
+      {
+        "useDelimited": ["doubleString", "singleString", "lineComment"]
+      },
+      {
+        "pattern": "[+\\-*/%=&|^~<>!?:.,;()\\[\\]{}]",
+        "style": "punctuation"
+      }
+    ],
+    "loadArgs": [
+      {
+        "pattern": "(${identifier})${whiteSpace}*(=)${whiteSpace}*",
+        "styles": [1, "annotation", 2, "punctuation"]
+      },
+      {
+        "useDelimited": ["doubleString", "singleString"]
+      },
+      {
+        "pattern": ",",
+        "style": "punctuation"
+      },
+      {
+        "onLineEndState": "default"
+      }
+    ],
+    "tripleDoubleString": [
+      {
+        "pattern": "\"\"\"",
+        "style": "string",
+        "state": "default"
+      },
+      {
+        "include": "urlRule"
+      },
+      {
+        "pattern": "\\\\.",
+        "style": "string"
+      },
+      {
+        "pattern": "${any}",
+        "style": "string"
+      }
+    ],
+    "tripleSingleString": [
+      {
+        "pattern": "'''",
+        "style": "string",
+        "state": "default"
+      },
+      {
+        "include": "urlRule"
+      },
+      {
+        "pattern": "\\\\.",
+        "style": "string"
+      },
+      {
+        "pattern": "${any}",
+        "style": "string"
+      }
+    ],
+    "urlOnly": [
+      {
+        "include": "urlRule"
+      }
+    ]
+  },
+  "scopeRules": {
+    "skips": [
+      { "kind": "string", "start": "\"\"\"", "end": "\"\"\"", "multiLine": true },
+      { "kind": "string", "start": "'''", "end": "'''", "multiLine": true }
+    ],
+    "rules": [
+      { "kind": "indentStart", "start": ":" }
+    ]
+  },
+  "bracketRules": {
+    "pairs": [
+      { "start": "(", "end": ")" },
+      { "start": "[", "end": "]" },
+      { "start": "{", "end": "}" }
+    ]
+  }
+}

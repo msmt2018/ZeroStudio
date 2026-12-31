@@ -1,0 +1,12 @@
+{
+  "module": {
+    "name": "sweeteditor",
+    "type": "har",
+    "description": "$string:module_desc",
+    "deviceTypes": [
+      "phone",
+      "2in1"
+    ],
+    "installationFree": false
+  }
+}

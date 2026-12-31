@@ -1,0 +1,181 @@
+{
+  "name": "batch",
+  "fileSuffixes": [".bat", ".cmd"],
+  "variables": {
+    "identifier": "[a-zA-Z_][a-zA-Z0-9_]*",
+    "whiteSpace": "[ \\t\\f]",
+    "any": "[\\S\\s]"
+  },
+  "keywords": {
+    "keyword": {
+      "style": "keyword",
+      "caseInsensitive": true,
+      "words": [
+        "echo", "set", "call", "exit", "goto", "if", "else", "not", "exist", "defined",
+        "errorlevel"
+      ]
+    },
+    "keyword2": {
+      "style": "keyword",
+      "caseInsensitive": true,
+      "words": ["for", "in", "do", "shift", "choice"]
+    },
+    "keyword3": {
+      "style": "keyword",
+      "caseInsensitive": true,
+      "words": [
+        "copy", "xcopy", "move", "del", "erase", "ren", "rename", "mkdir", "md", "rmdir", "rd",
+        "type", "find", "findstr", "more", "attrib"
+      ]
+    },
+    "keyword4": {
+      "style": "keyword",
+      "caseInsensitive": true,
+      "words": ["cd", "chdir", "dir", "pushd", "popd"]
+    },
+    "keyword5": {
+      "style": "keyword",
+      "caseInsensitive": true,
+      "words": [
+        "cls", "color", "date", "time", "ver", "vol", "path", "prompt", "start", "cmd", "pause",
+        "timeout"
+      ]
+    },
+    "keyword6": {
+      "style": "keyword",
+      "caseInsensitive": true,
+      "words": ["tasklist", "taskkill", "ping", "telnet", "ipconfig", "netstat", "reg", "regedit"]
+    },
+    "keyword7": {
+      "style": "keyword",
+      "caseInsensitive": true,
+      "words": ["setlocal", "endlocal", "assoc", "ftype", "mklink", "shutdown"]
+    },
+    "punctuation": {
+      "style": "punctuation",
+      "caseInsensitive": true,
+      "words": ["EQU", "NEQ", "LSS", "LEQ", "GTR", "GEQ"]
+    }
+  },
+  "fragments": {
+    "lineCommentRule": [
+      {
+        "pattern": "(?m)^(\\s*)(::)(.*)",
+        "styles": [2, "comment", 3, "comment"],
+        "subStates": [3, "lineCommentContent"]
+      },
+      {
+        "pattern": "(?im)^(\\s*)(rem)(?=\\s|$)(.*)",
+        "styles": [2, "comment", 3, "comment"],
+        "subStates": [3, "lineCommentContent"]
+      }
+    ],
+    "doubleQuotedStringRule": [
+      {
+        "pattern": "(\")((?:[^\"]|\"\")*)(\")",
+        "styles": [1, "string", 3, "string"],
+        "subStates": [2, "stringContent"]
+      }
+    ]
+  },
+  "states": {
+    "default": [
+      {
+        "useKeywords": ["keyword", "keyword2", "keyword3", "keyword4", "keyword5", "keyword6", "keyword7"]
+      },
+      {
+        "pattern": "(?i)(goto)\\s+(:?)(${identifier})",
+        "styles": [1, "keyword", 2, "punctuation", 3, "method"]
+      },
+      {
+        "pattern": "(?m)^\\s*(:)(${identifier})",
+        "styles": [1, "punctuation", 2, "method"]
+      },
+      {
+        "pattern": "(%)(~[fpdnxsatz]*[0-9])",
+        "styles": [1, "punctuation", 2, "variable"]
+      },
+      {
+        "pattern": "(%)([0-9*])",
+        "styles": [1, "punctuation", 2, "variable"]
+      },
+      {
+        "pattern": "(%)([\\w:,~\\-=]+)(%)",
+        "styles": [1, "punctuation", 2, "variable", 3, "punctuation"]
+      },
+      {
+        "pattern": "(!)(${identifier})(!)",
+        "styles": [1, "punctuation", 2, "variable", 3, "punctuation"]
+      },
+      {
+        "pattern": "(%%)(${identifier})",
+        "styles": [1, "punctuation", 2, "variable"]
+      },
+      {
+        "pattern": "(%)(${identifier})",
+        "styles": [1, "punctuation", 2, "variable"]
+      },
+      {
+        "useKeywords": "punctuation"
+      },
+      {
+        "pattern": "==",
+        "style": "punctuation"
+      },
+      {
+        "pattern": "@",
+        "style": "annotation"
+      },
+      {
+        "pattern": "[<>|&]+",
+        "style": "punctuation"
+      },
+      {
+        "pattern": "\\b[0-9]+\\b",
+        "style": "number"
+      },
+      {
+        "pattern": "[a-zA-Z]:[\\\\\\/][\\w\\-\\u0080-\\uffff#$.,\\\\\\/]*",
+        "style": "string"
+      },
+      {
+        "include": "doubleQuotedStringRule"
+      },
+      {
+        "include": "lineCommentRule"
+      },
+      {
+        "pattern": "[()\\[\\]{}]",
+        "style": "punctuation"
+      }
+    ],
+    "stringContent": [
+      {
+        "pattern": "(\\^.)",
+        "styles": [1, "string"]
+      },
+      {
+        "pattern": "(%)([\\w:,~\\-=]+)(%)",
+        "styles": [1, "punctuation", 2, "variable", 3, "punctuation"]
+      },
+      {
+        "pattern": "(!)(${identifier})(!)",
+        "styles": [1, "punctuation", 2, "variable", 3, "punctuation"]
+      },
+      {
+        "pattern": "(%%)(${identifier})",
+        "styles": [1, "punctuation", 2, "variable"]
+      },
+      {
+        "pattern": "${any}",
+        "style": "string"
+      }
+    ],
+    "lineCommentContent": [
+      {
+        "pattern": "${any}",
+        "style": "comment"
+      }
+    ]
+  }
+}

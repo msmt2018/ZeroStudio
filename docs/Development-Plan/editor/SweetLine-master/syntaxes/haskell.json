@@ -1,0 +1,262 @@
+{
+  "name": "haskell",
+  "fileNames": ["Setup.hs"],
+  "fileSuffixes": [".hs", ".hs-boot"],
+  "variables": {
+    "identifier": "[a-z_][A-Za-z0-9_']*",
+    "constructor": "[A-Z][A-Za-z0-9_']*",
+    "moduleName": "${constructor}(?:\\.${constructor})*",
+    "operator": "[!#$%&*+./<=>?@^|:\\-~]+",
+    "whiteSpace": "[ \\t\\f]",
+    "any": "[\\S\\s]"
+  },
+  "keywords": {
+    "keyword": [
+      "case", "of", "if", "then", "else", "let", "in", "do", "where", "qualified", "as",
+      "hiding", "safe", "unsafe", "foreign", "default", "infix", "infixl", "infixr", "forall",
+      "mdo", "rec", "pattern", "family", "role"
+    ],
+    "pragmaKeyword": {
+      "style": "keyword",
+      "words": [
+        "LANGUAGE", "OPTIONS_GHC", "INLINE", "INLINABLE", "NOINLINE", "RULES", "ANN",
+        "DEPRECATED", "WARNING", "MINIMAL", "UNPACK", "NOUNPACK", "SPECIALISE", "SPECIALIZE",
+        "LINE"
+      ]
+    }
+  },
+  "delimited": [
+    {
+      "name": "lineComment",
+      "kind": "lineComment",
+      "start": "--",
+      "style": "comment",
+      "innerState": "urlOnly"
+    },
+    {
+      "name": "doubleString",
+      "kind": "string",
+      "start": "\"",
+      "end": "\"",
+      "escape": "\\",
+      "multiLine": false,
+      "style": "string",
+      "innerState": "urlOnly"
+    }
+  ],
+  "fragments": {
+    "urlRule": [
+      {
+        "pattern": "(?:(?:https?|ftp)://|www\\.)[A-Za-z0-9._~:/?#\\[\\]@!$&()*+,;=%-]*[A-Za-z0-9_~/#@%=+-]",
+        "style": "url"
+      }
+    ],
+    "blockCommentStartRule": [
+      {
+        "pattern": "\\{-",
+        "style": "comment",
+        "push": "blockComment"
+      }
+    ],
+    "pragmaStartRule": [
+      {
+        "pattern": "\\{-#",
+        "style": "annotation",
+        "state": "pragma"
+      }
+    ],
+    "charLiteralRule": [
+      {
+        "pattern": "(')((?:[^'\\\\]|\\\\.)*)(')",
+        "styles": [1, "string", 3, "string"],
+        "subStates": [2, "charContent"]
+      }
+    ],
+    "stringEscapeRule": [
+      {
+        "pattern": "\\\\.",
+        "style": "string"
+      }
+    ],
+    "recordFieldRule": [
+      {
+        "pattern": "(\\{)${whiteSpace}*(${identifier})${whiteSpace}*(::|=)",
+        "styles": [1, "punctuation", 2, "property", 3, "punctuation"]
+      },
+      {
+        "pattern": "(,)${whiteSpace}*(${identifier})${whiteSpace}*(::|=)",
+        "styles": [1, "punctuation", 2, "property", 3, "punctuation"]
+      }
+    ]
+  },
+  "states": {
+    "default": [
+      {
+        "include": "pragmaStartRule"
+      },
+      {
+        "include": "blockCommentStartRule"
+      },
+      {
+        "useDelimited": "lineComment"
+      },
+      {
+        "pattern": "\\b(module)\\b${whiteSpace}+(${moduleName})${whiteSpace}+(where)\\b",
+        "styles": [1, "keyword", 2, "class", 3, "keyword"]
+      },
+      {
+        "pattern": "\\b(import)${whiteSpace}+(qualified)${whiteSpace}+(${moduleName})${whiteSpace}+(as)${whiteSpace}+(${constructor})",
+        "styles": [1, "keyword", 2, "keyword", 3, "class", 4, "keyword", 5, "class"]
+      },
+      {
+        "pattern": "\\b(import)${whiteSpace}+(qualified)${whiteSpace}+(${moduleName})",
+        "styles": [1, "keyword", 2, "keyword", 3, "class"]
+      },
+      {
+        "pattern": "\\b(import)${whiteSpace}+(${moduleName})",
+        "styles": [1, "keyword", 2, "class"]
+      },
+      {
+        "pattern": "^${whiteSpace}*(infixl|infixr|infix)${whiteSpace}+([0-9]+)${whiteSpace}+(${operator})",
+        "styles": [1, "keyword", 2, "number", 3, "method"]
+      },
+      {
+        "pattern": "\\b(data|newtype|type)\\b${whiteSpace}+(${constructor})(?:${whiteSpace}+(${identifier}))?",
+        "styles": [1, "keyword", 2, "class", 3, "variable"]
+      },
+      {
+        "pattern": "\\b(class)\\b${whiteSpace}+(${constructor})(?:${whiteSpace}+(${identifier}))?",
+        "styles": [1, "keyword", 2, "class", 3, "variable"]
+      },
+      {
+        "pattern": "\\b(instance)\\b${whiteSpace}+(${constructor})(?:${whiteSpace}+(${constructor}))?",
+        "styles": [1, "keyword", 2, "class", 3, "class"]
+      },
+      {
+        "pattern": "\\bderiving\\b",
+        "style": "keyword"
+      },
+      {
+        "pattern": "^${whiteSpace}*(\\()(${operator})(\\))${whiteSpace}+(${identifier})",
+        "styles": [1, "punctuation", 2, "method", 3, "punctuation", 4, "variable"]
+      },
+      {
+        "pattern": "^${whiteSpace}*(${identifier})${whiteSpace}+(${constructor})",
+        "styles": [1, "method", 2, "class"]
+      },
+      {
+        "pattern": "^${whiteSpace}*(${identifier})${whiteSpace}+(${identifier})",
+        "styles": [1, "method", 2, "variable"]
+      },
+      {
+        "pattern": "(?<![A-Za-z0-9_'])${identifier}(?=${whiteSpace}*::)",
+        "style": "method"
+      },
+      {
+        "pattern": "(?<![A-Za-z0-9_'])(\\()(${operator})(\\))(?=${whiteSpace}*::)",
+        "styles": [1, "punctuation", 2, "method", 3, "punctuation"]
+      },
+      {
+        "include": "recordFieldRule"
+      },
+      {
+        "useKeywords": "keyword"
+      },
+      {
+        "pattern": "\\b(?:True|False|Nothing|Just|Left|Right|LT|EQ|GT|IO|Int|Integer|Float|Double|Char|Bool|String|Ordering|Maybe|Either|show|read|length|null|map|not|otherwise|error|id|const|seq|fmap|pure|return|maybe|either|foldl'|foldr|filter|take|drop|head|tail|fst|snd|zip|unzip|concat|lines|words|putStr|putStrLn|getLine|print)\\b",
+        "style": "builtin"
+      },
+      {
+        "pattern": "(${moduleName})(\\.)(${constructor})",
+        "styles": [1, "class", 2, "punctuation", 3, "class"]
+      },
+      {
+        "pattern": "(${moduleName})(\\.)(${identifier})",
+        "styles": [1, "class", 2, "punctuation", 3, "method"]
+      },
+      {
+        "pattern": "\\b${constructor}\\b",
+        "style": "class"
+      },
+      {
+        "pattern": "\\b${identifier}\\b",
+        "style": "variable"
+      },
+      {
+        "pattern": "\\b0[xX][0-9A-Fa-f_]+\\b",
+        "style": "number"
+      },
+      {
+        "pattern": "\\b0[oO][0-7_]+\\b",
+        "style": "number"
+      },
+      {
+        "pattern": "\\b(?:[0-9][0-9_]*\\.[0-9_]+(?:[eE][+-]?[0-9_]+)?|[0-9][0-9_]*(?:[eE][+-]?[0-9_]+)?)\\b",
+        "style": "number"
+      },
+      {
+        "useDelimited": "doubleString"
+      },
+      {
+        "include": "charLiteralRule"
+      },
+      {
+        "pattern": "->|<-|=>|::|\\.\\.|[()\\[\\]{};,]|[!#$%&*+./<=>?@^|:\\-~]+|\\\\",
+        "style": "punctuation"
+      }
+    ],
+    "pragma": [
+      {
+        "pattern": "#-\\}",
+        "style": "annotation",
+        "state": "default"
+      },
+      {
+        "useKeywords": "pragmaKeyword"
+      },
+      {
+        "include": "urlRule"
+      },
+      {
+        "pattern": "${any}",
+        "style": "annotation"
+      },
+      {
+        "onLineEndState": "pragma"
+      }
+    ],
+    "blockComment": [
+      {
+        "pattern": "\\{-",
+        "style": "comment",
+        "push": "blockComment"
+      },
+      {
+        "pattern": "-\\}",
+        "style": "comment",
+        "pop": true
+      },
+      {
+        "include": "urlRule"
+      },
+      {
+        "pattern": "${any}",
+        "style": "comment"
+      }
+    ],
+    "charContent": [
+      {
+        "include": "stringEscapeRule"
+      },
+      {
+        "pattern": "${any}",
+        "style": "string"
+      }
+    ],
+    "urlOnly": [
+      {
+        "include": "urlRule"
+      }
+    ]
+  }
+}

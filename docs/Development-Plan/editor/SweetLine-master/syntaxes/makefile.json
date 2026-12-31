@@ -1,0 +1,183 @@
+{
+  "name": "makefile",
+  "fileNames": ["Makefile", "makefile", "GNUmakefile", "BSDmakefile"],
+  "fileSuffixes": [".mk", ".make", ".mak"],
+  "variables": {
+    "whiteSpace": "[ \\t\\f]",
+    "any": "[\\S\\s]",
+    "ident": "[A-Za-z_][A-Za-z0-9_./-]*"
+  },
+  "keywords": {
+    "keyword": [
+      "if", "then", "else", "fi", "for", "do", "done", "case", "esac", "while", "until",
+      "function"
+    ],
+    "builtin": [
+      "true", "false", "echo", "printf", "cd", "cp", "mv", "rm", "mkdir", "cat", "grep", "sed",
+      "awk", "find", "sort", "uniq", "wc", "cut", "tr", "tee", "chmod", "chown", "curl", "wget",
+      "git", "docker", "make", "cmake"
+    ]
+  },
+  "delimited": [
+    {
+      "name": "lineComment",
+      "kind": "lineComment",
+      "start": "#",
+      "style": "comment",
+      "innerState": "urlOnly"
+    },
+    {
+      "name": "singleString",
+      "kind": "string",
+      "start": "'",
+      "end": "'",
+      "multiLine": true,
+      "style": "string",
+      "innerState": "urlOnly"
+    }
+  ],
+  "fragments": {
+    "urlRule": [
+      {
+        "pattern": "(?:(?:https?|ftp)://|www\\.)[A-Za-z0-9._~:/?#\\[\\]@!$&()*+,;=%-]*[A-Za-z0-9_~/#@%=+-]",
+        "style": "url"
+      }
+    ],
+    "braceVariableRule": [
+      {
+        "pattern": "(\\$\\{)([^}]+)(\\})",
+        "styles": [1, "punctuation", 2, "variable", 3, "punctuation"]
+      }
+    ],
+    "parenFunctionRule": [
+      {
+        "pattern": "(\\$\\()([A-Za-z_][A-Za-z0-9_-]*)(?=${whiteSpace})",
+        "styles": [1, "punctuation", 2, "method"]
+      }
+    ],
+    "parenVariableRule": [
+      {
+        "pattern": "(\\$\\()([^)\\s]+)(\\))",
+        "styles": [1, "punctuation", 2, "variable", 3, "punctuation"]
+      }
+    ],
+    "autoVariableRule": [
+      {
+        "pattern": "(\\$)([@%<?^+*|])",
+        "styles": [1, "punctuation", 2, "variable"]
+      }
+    ]
+  },
+  "states": {
+    "default": [
+      {
+        "pattern": "^${whiteSpace}*(ifeq|ifneq|ifdef|ifndef|else|endif|include|-include|sinclude|define|endef|override|export|unexport|private|vpath)\\b",
+        "style": "keyword"
+      },
+      {
+        "pattern": "^${whiteSpace}*(${ident})${whiteSpace}*(::=|:=|\\+=|\\?=|!=|=)",
+        "styles": [1, "variable", 2, "punctuation"]
+      },
+      {
+        "pattern": "^([^\\t#:=][^:=#]*?)(::|:)",
+        "styles": [1, "selector", 2, "punctuation"]
+      },
+      {
+        "pattern": "\\b(\\.PHONY|\\.SUFFIXES|\\.DEFAULT|\\.PRECIOUS|\\.INTERMEDIATE|\\.SECONDARY|\\.SECONDEXPANSION|\\.DELETE_ON_ERROR|\\.IGNORE|\\.LOW_RESOLUTION_TIME|\\.SILENT|\\.EXPORT_ALL_VARIABLES|\\.NOTPARALLEL|\\.ONESHELL|\\.POSIX)\\b",
+        "style": "annotation"
+      },
+      {
+        "pattern": "^(\\t)([@+-]?)([A-Za-z_./-]+)",
+        "styles": [1, "punctuation", 2, "punctuation", 3, "method"],
+        "state": "recipe"
+      },
+      {
+        "pattern": "\"",
+        "style": "string",
+        "state": "doubleString"
+      },
+      {
+        "useDelimited": ["singleString", "lineComment"]
+      },
+      {
+        "includes": ["braceVariableRule", "parenFunctionRule", "parenVariableRule", "autoVariableRule", "urlRule"]
+      },
+      {
+        "pattern": "[-+]?(?:0[xX][0-9A-Fa-f]+|\\d+\\.\\d+|\\d+)",
+        "style": "number"
+      },
+      {
+        "pattern": "[()=:,]",
+        "style": "punctuation"
+      }
+    ],
+    "recipe": [
+      {
+        "pattern": "\"",
+        "style": "string",
+        "state": "recipeDoubleString"
+      },
+      {
+        "useDelimited": ["singleString", "lineComment"]
+      },
+      {
+        "useKeywords": ["keyword", "builtin"]
+      },
+      {
+        "includes": ["braceVariableRule", "parenFunctionRule", "parenVariableRule", "autoVariableRule", "urlRule"]
+      },
+      {
+        "pattern": "[-+]?(?:0[xX][0-9A-Fa-f]+|\\d+\\.\\d+|\\d+)",
+        "style": "number"
+      },
+      {
+        "pattern": "[|&;()\\[\\]{}><!=+\\-*/%~^:,]",
+        "style": "punctuation"
+      },
+      {
+        "onLineEndState": "default"
+      }
+    ],
+    "doubleString": [
+      {
+        "pattern": "\"",
+        "style": "string",
+        "state": "default"
+      },
+      {
+        "includes": ["braceVariableRule", "parenFunctionRule", "parenVariableRule", "autoVariableRule", "urlRule"]
+      },
+      {
+        "pattern": "\\\\.",
+        "style": "string"
+      },
+      {
+        "pattern": "${any}",
+        "style": "string"
+      }
+    ],
+    "recipeDoubleString": [
+      {
+        "pattern": "\"",
+        "style": "string",
+        "state": "recipe"
+      },
+      {
+        "includes": ["braceVariableRule", "parenFunctionRule", "parenVariableRule", "autoVariableRule", "urlRule"]
+      },
+      {
+        "pattern": "\\\\.",
+        "style": "string"
+      },
+      {
+        "pattern": "${any}",
+        "style": "string"
+      }
+    ],
+    "urlOnly": [
+      {
+        "include": "urlRule"
+      }
+    ]
+  }
+}

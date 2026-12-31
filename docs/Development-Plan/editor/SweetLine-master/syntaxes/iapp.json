@@ -1,0 +1,145 @@
+{
+  "name": "iapp",
+  "fileSuffixes": [".iyu", ".myu"],
+  "variables": {
+    "identifierStart": "[\\p{Han}\\w_$]+",
+    "identifierPart": "[\\p{Han}\\w_$0-9]*",
+    "identifier": "${identifierStart}${identifierPart}",
+    "whiteSpace": "[ \\t\\f]",
+    "any": "[\\S\\s]"
+  },
+  "keywords": {
+    "builtin": [
+      "tw", "syso", "t", "fd", "fe", "fs", "fr", "fra", "fw", "fc", "fl", "ft", "fdir", "fuz",
+      "fuzs", "fo"
+    ],
+    "builtin2": {
+      "style": "builtin",
+      "words": ["sr", "sj", "sl", "siof", "slof", "ssg", "slg", "strim", "slower", "supper"]
+    },
+    "builtin3": {
+      "style": "builtin",
+      "words": [
+        "stop", "hs", "hd", "huf", "hw", "ug", "us", "uigo", "utw", "end", "sran", "fa", "sgsz",
+        "sgszl", "fj", "bfm", "ula", "uls", "usms", "ucall"
+      ]
+    },
+    "builtin4": {
+      "style": "builtin",
+      "words": [
+        "time", "fi", "swh", "stobm", "uycl", "ushsp", "bfv", "endcode", "esl", "inroot", "ftz",
+        "uapp", "uapplist", "uapplistgo", "ucapp", "uninapp", "uwifilist", "uwifigo", "ucwifi",
+        "ukgwifi", "uiswifi"
+      ]
+    },
+    "builtin5": {
+      "style": "builtin",
+      "words": [
+        "apksigner", "nvw", "ssj", "urvw", "sbp", "bfs", "sdeg", "fsc", "ssc", "sfc", "tot",
+        "tzz", "tsf", "tfz", "sxb", "shb", "tcc", "sjxx", "usjxm", "ufnsui"
+      ]
+    },
+    "builtin6": {
+      "style": "builtin",
+      "words": [
+        "gdr", "gse", "gseset", "gcppm", "gcxy", "gcxyadd", "gcxysub", "gcxyget", "gcsize",
+        "gcsizeget", "gcxxyy", "gcxxyyget", "gcxxyyin", "gcmap", "gcmapadd", "gcadd", "gcmapget",
+        "gcmapset"
+      ]
+    },
+    "builtin7": {
+      "style": "builtin",
+      "words": [
+        "gclayer", "gclayercon", "gcimg", "gcs", "gcsget", "gcsset", "gcsin", "gcatn",
+        "gcatnadd", "gcsde", "gcsdeset", "gcame", "gcsqe", "gcsan", "gccfnd", "gccsft", "gccsfb",
+        "gccxzt", "gccxzb"
+      ]
+    },
+    "builtin8": {
+      "style": "builtin",
+      "words": [
+        "gccqxt", "gccqxb", "gcctyt", "gcctyb", "gccydt", "gccydb", "gccbrt", "gccbrb",
+        "gccjbcx", "gccjbxs", "gccscbht", "gccscbhb", "gccss", "gccyc", "gccqmxz", "gccgs",
+        "gccftlks", "gccftljs", "gccftl"
+      ]
+    },
+    "builtin9": {
+      "style": "builtin",
+      "words": [
+        "gcchlks", "gcchljs", "gcchl", "gcctxks", "gcctxjs", "gcctx", "gcchmks", "gcchmjs",
+        "gcchm", "gcckmks", "gcckmjs", "gcckm", "gccsdjb", "gcccf", "gcccgyj", "gccfz", "gcckj",
+        "gct", "gctget", "gctset"
+      ]
+    },
+    "builtin10": {
+      "style": "builtin",
+      "words": [
+        "gcyfgdh", "gcyxnyg", "gcyxnan", "gcysbkzdx", "slt", "sltget", "sltset", "aGid", "aGxy",
+        "bGid", "bGxy", "cGid", "cGxy"
+      ]
+    },
+    "keyword": ["null", "f", "else", "w", "for", "fn", "end", "break"]
+  },
+  "delimited": [
+    {
+      "name": "doubleString",
+      "kind": "string",
+      "start": "\"",
+      "end": "\"",
+      "escape": "\\",
+      "multiLine": false,
+      "style": "string"
+    },
+    {
+      "name": "lineComment",
+      "kind": "lineComment",
+      "start": "//",
+      "style": "comment"
+    }
+  ],
+  "states": {
+    "default": [
+      {
+        "pattern": "(fn)${whiteSpace}+(${identifier})(\\.)(${identifier})",
+        "styles": [1, "keyword", 2, "class", 3, "punctuation", 4, "method"]
+      },
+      {
+        "pattern": "(fn)${whiteSpace}+(${identifier})",
+        "styles": [1, "keyword", 2, "method"]
+      },
+      {
+        "pattern": "(s|ss|sss)${whiteSpace}+(${identifier})${whiteSpace}*(=)",
+        "styles": [1, "keyword", 2, "variable", 3, "punctuation"]
+      },
+      {
+        "pattern": "(s|ss|sss)${whiteSpace}+(${identifier})",
+        "styles": [1, "keyword", 2, "variable"]
+      },
+      {
+        "pattern": "(ss|s\\+|s\\-|s\\*|s\\/|s\\%)${whiteSpace}*(\\()",
+        "styles": [1, "builtin", 2, "punctuation"]
+      },
+      {
+        "useKeywords": ["builtin", "builtin2", "builtin3", "builtin4", "builtin5", "builtin6", "builtin7", "builtin8", "builtin9", "builtin10", "keyword"]
+      },
+      {
+        "useDelimited": "doubleString"
+      },
+      {
+        "pattern": "\\b0[xX][0-9a-fA-F]+\\b",
+        "style": "number"
+      },
+      {
+        "pattern": "\\b(?:[0-9]+\\.?[0-9]*(?:[eE][+-]?[0-9]+)?)\\b",
+        "style": "number"
+      },
+      {
+        "useDelimited": "lineComment"
+      },
+      {
+        "pattern": "[.()\\[\\]?!@%^&|+\\-*/<>=,{};:~]",
+        "style": "punctuation"
+      }
+    ]
+  }
+}

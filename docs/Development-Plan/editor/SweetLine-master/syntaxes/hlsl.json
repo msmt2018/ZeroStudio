@@ -1,0 +1,281 @@
+{
+  "name": "hlsl",
+  "fileSuffixes": [".hlsl", ".fx", ".fxh", ".vsh", ".psh", ".hsh", ".dsh"],
+  "variables": {
+    "identifier": "[a-zA-Z_][a-zA-Z0-9_]*",
+    "whiteSpace": "[ \\t\\f]",
+    "any": "[\\S\\s]"
+  },
+  "keywords": {
+    "keyword": [
+      "break", "case", "continue", "default", "do", "else", "for", "if", "return", "switch",
+      "while", "struct", "discard", "clip"
+    ],
+    "keyword2": {
+      "style": "keyword",
+      "words": [
+        "const", "static", "inline", "in", "out", "inout", "extern", "uniform", "volatile",
+        "shared", "groupshared", "precise", "nointerpolation", "linear", "centroid", "sample",
+        "row_major", "column_major", "pack_matrix", "flatten", "branch", "loop", "unroll",
+        "fastopt", "allow_uav_condition", "domain", "partitioning", "outputtopology",
+        "outputcontrolpoints", "patchconstantfunc", "maxvertexcount", "maxtessfactor",
+        "instance", "earlydepthstencil"
+      ]
+    },
+    "builtin": [
+      "void", "bool", "int", "uint", "dword", "half", "float", "double", "min10float",
+      "min16float", "min12int", "min16int", "min16uint", "int64_t", "uint64_t"
+    ],
+    "builtin2": {
+      "style": "builtin",
+      "words": [
+        "Texture1D", "Texture1DArray", "Texture1DMS", "Texture1DMSArray", "Texture2D",
+        "Texture2DArray", "Texture2DMS", "Texture2DMSArray", "Texture3D", "TextureCube",
+        "TextureCubeArray", "RWTexture1D", "RWTexture1DArray", "RWTexture2D", "RWTexture2DArray",
+        "RWTexture2DMS", "RWTexture2DMSArray", "RWTexture3D", "RasterizerOrderedTexture1D",
+        "RasterizerOrderedTexture1DArray", "RasterizerOrderedTexture2D",
+        "RasterizerOrderedTexture2DArray", "RasterizerOrderedTexture3D"
+      ]
+    },
+    "builtin3": {
+      "style": "builtin",
+      "words": [
+        "Buffer", "StructuredBuffer", "AppendStructuredBuffer", "ConsumeStructuredBuffer",
+        "ByteAddressBuffer", "RWBuffer", "RWStructuredBuffer", "RWByteAddressBuffer",
+        "RasterizerOrderedBuffer", "RasterizerOrderedStructuredBuffer",
+        "RasterizerOrderedByteAddressBuffer", "ConstantBuffer"
+      ]
+    },
+    "builtin4": {
+      "style": "builtin",
+      "words": [
+        "PointStream", "LineStream", "TriangleStream", "InputPatch", "OutputPatch",
+        "RaytracingAccelerationStructure"
+      ]
+    },
+    "builtin5": {
+      "style": "builtin",
+      "words": [
+        "sampler", "sampler1D", "sampler2D", "sampler3D", "samplerCUBE", "SamplerState",
+        "SamplerComparisonState"
+      ]
+    },
+    "keyword3": {
+      "style": "keyword",
+      "words": ["cbuffer", "tbuffer", "technique", "technique10", "technique11", "pass"]
+    },
+    "method": [
+      "abs", "acos", "all", "any", "asin", "atan", "atan2", "ceil", "clamp", "clip", "cos",
+      "cosh", "cross", "ddx", "ddx_coarse", "ddx_fine", "ddy", "ddy_coarse", "ddy_fine",
+      "degrees", "determinant", "distance", "dot", "dst", "exp", "exp2", "faceforward",
+      "firstbithigh", "firstbitlow", "floor", "fma", "fmod", "frac", "frexp", "fwidth",
+      "isfinite", "isinf", "isnan", "ldexp", "length", "lerp", "lit", "log", "log10", "log2",
+      "mad", "max", "min", "modf", "msad4", "mul", "normalize", "pow", "radians", "rcp",
+      "reflect", "refract", "reversebits", "round", "rsqrt", "saturate", "sign", "sin", "sincos",
+      "smoothstep", "sqrt", "step", "tan", "tanh", "transpose", "trunc", "countbits",
+      "EvaluateAttributeAtCentroid", "EvaluateAttributeAtSample", "EvaluateAttributeSnapped",
+      "Process2DQuadTessFactorsAvg", "Process2DQuadTessFactorsMax",
+      "Process2DQuadTessFactorsMin", "ProcessIsolineTessFactors", "ProcessQuadTessFactorsAvg",
+      "ProcessQuadTessFactorsMax", "ProcessQuadTessFactorsMin", "ProcessTriTessFactorsAvg",
+      "ProcessTriTessFactorsMax", "ProcessTriTessFactorsMin"
+    ],
+    "method2": {
+      "style": "method",
+      "words": [
+        "InterlockedAdd", "InterlockedAnd", "InterlockedCompareExchange",
+        "InterlockedCompareStore", "InterlockedExchange", "InterlockedMax", "InterlockedMin",
+        "InterlockedOr", "InterlockedXor", "AllMemoryBarrier", "AllMemoryBarrierWithGroupSync",
+        "DeviceMemoryBarrier", "DeviceMemoryBarrierWithGroupSync", "GroupMemoryBarrier",
+        "GroupMemoryBarrierWithGroupSync"
+      ]
+    },
+    "method3": {
+      "style": "method",
+      "words": [
+        "CalculateLevelOfDetail", "CalculateLevelOfDetailUnclamped", "Gather", "GatherRed",
+        "GatherGreen", "GatherBlue", "GatherAlpha", "GetDimensions", "GetSamplePosition", "Load",
+        "Sample", "SampleBias", "SampleCmp", "SampleCmpLevelZero", "SampleGrad", "SampleLevel",
+        "Append", "Consume", "IncrementCounter", "DecrementCounter", "RestartStrip"
+      ]
+    },
+    "builtin6": {
+      "style": "builtin",
+      "words": ["true", "false", "NULL"]
+    }
+  },
+  "delimited": [
+    {
+      "name": "lineComment",
+      "kind": "lineComment",
+      "start": "//",
+      "style": "comment"
+    },
+    {
+      "name": "doubleString",
+      "kind": "string",
+      "start": "\"",
+      "end": "\"",
+      "escape": "\\",
+      "multiLine": false,
+      "style": "string"
+    },
+    {
+      "name": "blockComment",
+      "kind": "blockComment",
+      "start": "/*",
+      "end": "*/",
+      "multiLine": true,
+      "style": "comment"
+    }
+  ],
+  "states": {
+    "default": [
+      {
+        "useDelimited": ["blockComment", "lineComment"]
+      },
+      {
+        "pattern": "(?m)^[ \\t]*(#)([ \\t]*)(include)\\b(\\s*)(<[^>]+>|\"(?:[^\"\\\\]|\\\\.)*\")",
+        "styles": [1, "preprocessor", 2, "punctuation", 3, "preprocessor", 4, "punctuation", 5, "string"]
+      },
+      {
+        "pattern": "(?m)^[ \\t]*(#)([ \\t]*)(define)\\b(\\s+)(${identifier})(\\s*)(\\()",
+        "styles": [1, "preprocessor", 2, "punctuation", 3, "preprocessor", 4, "punctuation", 5, "macro", 6, "punctuation", 7, "punctuation"]
+      },
+      {
+        "pattern": "(?m)^[ \\t]*(#)([ \\t]*)(define)\\b(\\s+)(${identifier})",
+        "styles": [1, "preprocessor", 2, "punctuation", 3, "preprocessor", 4, "punctuation", 5, "macro"]
+      },
+      {
+        "pattern": "(?m)^[ \\t]*(#)([ \\t]*)(undef|if|ifdef|ifndef|elif|else|endif|pragma|line|error|warning)\\b(.*)",
+        "styles": [1, "preprocessor", 2, "punctuation", 3, "preprocessor", 4, "preprocessor"]
+      },
+      {
+        "pattern": "(?m)^[ \\t]*(#)[ \\t]*\\S+",
+        "styles": [1, "preprocessor"]
+      },
+      {
+        "pattern": "\\b([A-Z][A-Z0-9_]{2,})\\b",
+        "styles": [1, "macro"]
+      },
+      {
+        "pattern": "\\b(struct)\\b([ \\t]+)(${identifier})([ \\t]*)(\\{)",
+        "styles": [1, "keyword", 2, "punctuation", 3, "class", 4, "punctuation", 5, "punctuation"]
+      },
+      {
+        "pattern": "\\b(struct)\\b([ \\t]+)(${identifier})\\b",
+        "styles": [1, "keyword", 2, "punctuation", 3, "class"]
+      },
+      {
+        "pattern": "\\b(cbuffer|tbuffer)\\b([ \\t]+)(${identifier})\\b",
+        "styles": [1, "keyword", 2, "punctuation", 3, "class"]
+      },
+      {
+        "useKeywords": ["keyword", "keyword2", "builtin"]
+      },
+      {
+        "pattern": "\\b(bool[1-4]|int[1-4]|uint[1-4]|dword[1-4]|half[1-4]|float[1-4]|double[1-4]|min16float[1-4]|min12int[1-4]|min16int[1-4]|min16uint[1-4])\\b",
+        "styles": [1, "builtin"]
+      },
+      {
+        "pattern": "\\b(bool[1-4]x[1-4]|int[1-4]x[1-4]|uint[1-4]x[1-4]|half[1-4]x[1-4]|float[1-4]x[1-4]|double[1-4]x[1-4]|min16float[1-4]x[1-4]|matrix)\\b",
+        "styles": [1, "builtin"]
+      },
+      {
+        "useKeywords": ["builtin2", "builtin3", "builtin4", "builtin5"]
+      },
+      {
+        "pattern": "\\b([A-Z][A-Za-z0-9_]*)\\b([ \\t]+)(${identifier})([ \\t]*)(\\()",
+        "styles": [1, "class", 2, "punctuation", 3, "method", 4, "punctuation", 5, "punctuation"]
+      },
+      {
+        "pattern": "\\b([A-Z][A-Za-z0-9_]*)\\b([ \\t]+)(${identifier})\\b",
+        "styles": [1, "class", 2, "punctuation", 3, "variable"]
+      },
+      {
+        "useKeywords": "keyword3"
+      },
+      {
+        "pattern": "\\b(register|packoffset)\\b(\\s*)(\\()([A-Za-z][A-Za-z0-9_]*(?:\\.[xyzwrgba]+)?)(\\s*)(\\))",
+        "styles": [1, "keyword", 2, "punctuation", 3, "punctuation", 4, "annotation", 5, "punctuation", 6, "punctuation"]
+      },
+      {
+        "pattern": "(\\[)(\\s*)(${identifier})(\\s*)(\\()",
+        "styles": [1, "punctuation", 2, "punctuation", 3, "annotation", 4, "punctuation", 5, "punctuation"]
+      },
+      {
+        "pattern": "(\\[)(\\s*)(${identifier})(\\s*)(\\])",
+        "styles": [1, "punctuation", 2, "punctuation", 3, "annotation", 4, "punctuation", 5, "punctuation"]
+      },
+      {
+        "pattern": "(:)(\\s*)(SV_[A-Za-z0-9_]+|[A-Z][A-Z0-9_]*)",
+        "styles": [1, "punctuation", 2, "punctuation", 3, "annotation"]
+      },
+      {
+        "pattern": "\\b(SV_[A-Za-z0-9_]+)\\b",
+        "styles": [1, "annotation"]
+      },
+      {
+        "pattern": "(\\.)([xyzwrgba]{1,4}|[stpq]{1,4})\\b",
+        "styles": [1, "punctuation", 2, "property"]
+      },
+      {
+        "pattern": "(\\.)([A-Za-z_][A-Za-z0-9_]*)(?!\\s*\\()",
+        "styles": [1, "punctuation", 2, "property"]
+      },
+      {
+        "useKeywords": ["method", "method2", "method3", "builtin6"]
+      },
+      {
+        "pattern": "(${identifier})(\\()",
+        "styles": [1, "method", 2, "punctuation"]
+      },
+      {
+        "pattern": "\\b0[xX][0-9a-fA-F]+(?:\\.[0-9a-fA-F]*)?(?:[pP][+-]?[0-9]+)?[uU]?\\b",
+        "style": "number"
+      },
+      {
+        "pattern": "\\b0[bB][01]+[uU]?\\b",
+        "style": "number"
+      },
+      {
+        "pattern": "(?:\\b[0-9]+\\.[0-9]*|\\B\\.[0-9]+|\\b[0-9]+(?:[eE][+-]?[0-9]+))(?:[fFhH])?\\b",
+        "style": "number"
+      },
+      {
+        "pattern": "\\b[0-9]+[uU]?\\b",
+        "style": "number"
+      },
+      {
+        "useDelimited": "doubleString"
+      },
+      {
+        "pattern": "\\b${identifier}\\b",
+        "style": "variable"
+      },
+      {
+        "pattern": "[()\\[\\]{};,.]",
+        "style": "punctuation"
+      },
+      {
+        "pattern": "<<=|>>=|\\+\\+|--|<<|>>|<=|>=|==|!=|&&|\\|\\||\\+=|-=|\\*=|/=|%=|&=|\\|=|\\^=|[+\\-*/%&|^!<>?=:~]",
+        "style": "punctuation"
+      }
+    ]
+  },
+  "scopeRules": {
+    "skips": [
+      { "kind": "string", "start": "'", "end": "'", "escape": "\\" },
+      { "kind": "string", "start": "`", "end": "`", "multiLine": true }
+    ],
+    "rules": [
+      { "kind": "delimiter", "start": "{", "end": "}" }
+    ]
+  },
+  "bracketRules": {
+    "pairs": [
+      { "start": "(", "end": ")" },
+      { "start": "[", "end": "]" },
+      { "start": "{", "end": "}" }
+    ]
+  }
+}

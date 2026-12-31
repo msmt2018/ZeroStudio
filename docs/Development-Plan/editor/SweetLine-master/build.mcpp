@@ -1,0 +1,50 @@
+import std;
+import mcpp;
+
+namespace {
+
+bool isMsvcStyleDriver(std::string_view cxx_tool) {
+  if (cxx_tool.empty()) {
+    return false;
+  }
+  const auto slash = cxx_tool.find_last_of("/\\");
+  std::string name(slash == std::string_view::npos ? cxx_tool : cxx_tool.substr(slash + 1));
+  for (char& ch : name) {
+    if (ch >= 'A' && ch <= 'Z') {
+      ch = static_cast<char>(ch - 'A' + 'a');
+    }
+  }
+  return name == "cl" || name == "cl.exe" || name == "clang-cl" || name == "clang-cl.exe";
+}
+
+} // namespace
+
+int main() {
+  const std::string_view os = mcpp::target_os();
+  const std::string_view env = mcpp::target_env();
+  const std::string_view arch = mcpp::target_arch();
+
+  if (os == "windows") {
+    mcpp::define("WINDOWS");
+    mcpp::define("NOMINMAX=1");
+    mcpp::define("_CRT_SECURE_NO_WARNINGS");
+    mcpp::define("SWEETLINE_STATIC=1");
+    if (isMsvcStyleDriver(mcpp::tool("cxx"))) {
+      mcpp::cxxflag("/Zc:__cplusplus");
+      mcpp::cxxflag("/utf-8");
+    }
+  } else if (os == "macos" || os == "ios") {
+    mcpp::define(os == "ios" ? "IOS" : "OSX");
+    mcpp::link_lib("iconv");
+  } else if (os == "linux") {
+    if (env == "android") {
+      mcpp::define("ANDROID");
+    } else {
+      mcpp::define("LINUX");
+    }
+  } else if (os == "emscripten" || arch == "wasm32") {
+    mcpp::define("WASM");
+  }
+
+  return 0;
+}

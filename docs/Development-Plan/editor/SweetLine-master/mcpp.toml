@@ -1,0 +1,25 @@
+[package]
+namespace     = "scave"
+name          = "sweetline"
+version       = "2.0.1"
+standard      = "c++23"
+license       = "MIT"
+license_files = ["LICENSE"]
+repo          = "https://github.com/FinalScave/SweetLine"
+description   = "High-performance incremental syntax highlighting, indent guide, and bracket pair engine"
+
+[dependencies]
+compat.oniguruma     = { version = "6.9.10", visibility = "private" }
+compat.nlohmann-json = { version = "3.12.0", visibility = "private" }
+compat.utfcpp        = { version = "5.0.0", visibility = "private" }
+
+[targets.sweetline]
+kind = "lib"
+
+[lib]
+path = "modules/sweetline.cppm"
+
+[build]
+sources              = ["src/*.cpp", "modules/sweetline.cppm"]
+include_dirs         = ["include", "src"]
+private_include_dirs = ["src"]

@@ -1,0 +1,916 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - '[0-9]*.[0-9]*.[0-9]*'
+      - 'v[0-9]*.[0-9]*.[0-9]*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release version (e.g. 2.0.0)
+        required: true
+        type: string
+      targets:
+        description: Targets to publish ("all" or comma-separated subset of native,android,java22,kmp,nuget,flutter,apple)
+        required: false
+        type: string
+        default: all
+      dry_run:
+        description: Package and verify everything without uploading to registries
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Prepare & Validate Versions
+    runs-on: ubuntu-22.04
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      tag_name: ${{ steps.meta.outputs.tag_name }}
+      dry_run: ${{ steps.meta.outputs.dry_run }}
+      needs_native: ${{ steps.meta.outputs.needs_native }}
+      run_native: ${{ steps.meta.outputs.run_native }}
+      run_android: ${{ steps.meta.outputs.run_android }}
+      run_java22: ${{ steps.meta.outputs.run_java22 }}
+      run_kmp: ${{ steps.meta.outputs.run_kmp }}
+      run_nuget: ${{ steps.meta.outputs.run_nuget }}
+      run_flutter: ${{ steps.meta.outputs.run_flutter }}
+      run_apple: ${{ steps.meta.outputs.run_apple }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve release metadata and validate package versions
+        id: meta
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ github.event.inputs.version }}
+          INPUT_TARGETS: ${{ github.event.inputs.targets }}
+          INPUT_DRY_RUN: ${{ github.event.inputs.dry_run }}
+        run: |
+          set -euo pipefail
+
+          if [ "$EVENT_NAME" = "push" ]; then
+            TAG_NAME="$REF_NAME"
+            VERSION="${TAG_NAME#v}"
+            TARGETS="all"
+            DRY_RUN="false"
+          else
+            RAW_VER="$(echo "$INPUT_VERSION" | tr -d '[:space:]')"
+            VERSION="${RAW_VER#v}"
+            TAG_NAME="$RAW_VER"
+            TARGETS="${INPUT_TARGETS:-all}"
+            DRY_RUN="${INPUT_DRY_RUN:-false}"
+          fi
+
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$ ]]; then
+            echo "Invalid semantic version: '$VERSION'" >&2
+            exit 1
+          fi
+
+          run_native="false"
+          run_android="false"
+          run_java22="false"
+          run_kmp="false"
+          run_nuget="false"
+          run_flutter="false"
+          run_apple="false"
+
+          TARGETS_NORM="$(echo "$TARGETS" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')"
+          if [ "$TARGETS_NORM" = "all" ]; then
+            run_native="true"
+            run_android="true"
+            run_java22="true"
+            run_kmp="true"
+            run_nuget="true"
+            run_flutter="true"
+            run_apple="true"
+          else
+            IFS=',' read -r -a list <<< "$TARGETS"
+            for raw in "${list[@]}"; do
+              t="$(echo "$raw" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')"
+              [ -z "$t" ] && continue
+              case "$t" in
+                native) run_native="true" ;;
+                android) run_android="true" ;;
+                java22) run_java22="true" ;;
+                kmp) run_kmp="true" ;;
+                nuget) run_nuget="true" ;;
+                flutter) run_flutter="true" ;;
+                apple) run_apple="true" ;;
+                *)
+                  echo "Unsupported release target: '$t' (supported: native,android,java22,kmp,nuget,flutter,apple)" >&2
+                  exit 1
+                  ;;
+              esac
+            done
+          fi
+
+          check_version() {
+            local label="$1"
+            local actual
+            actual="$(printf '%s' "$2" | tr -d '\r')"
+            if [ "$actual" != "$VERSION" ]; then
+              echo "Version mismatch for $label: expected $VERSION, found '$actual'" >&2
+              exit 1
+            fi
+            echo "[OK] $label version = $actual"
+          }
+
+          if [ "$run_android" = "true" ]; then
+            v="$(sed -nE "s/^[[:space:]]*version[[:space:]]*=[[:space:]]*[\"']([^\"']+)[\"'][[:space:]]*$/\1/p" platform/Android/sweetline/build.gradle | head -n 1)"
+            check_version "Android (com.qiplat:sweetline)" "$v"
+          fi
+          if [ "$run_java22" = "true" ]; then
+            v="$(sed -nE "s/^[[:space:]]*version[[:space:]]*=[[:space:]]*[\"']([^\"']+)[\"'][[:space:]]*$/\1/p" platform/Java22/sweetline/build.gradle | head -n 1)"
+            check_version "Java22 (com.qiplat:sweetline-ffm)" "$v"
+          fi
+          if [ "$run_kmp" = "true" ]; then
+            v="$(sed -nE 's/^[[:space:]]*version[[:space:]]*=[[:space:]]*"([^"]+)"[[:space:]]*$/\1/p' platform/KMP/sweetline/build.gradle.kts | head -n 1)"
+            check_version "KMP (com.qiplat:sweetline-kmp)" "$v"
+          fi
+          if [ "$run_nuget" = "true" ]; then
+            v="$(sed -nE 's/.*<Version>([^<]+)<\/Version>.*/\1/p' platform/CSharp/SweetLine/SweetLine.csproj | head -n 1)"
+            check_version "NuGet (SweetLine)" "$v"
+          fi
+          if [ "$run_flutter" = "true" ]; then
+            v="$(sed -nE 's/^[[:space:]]*version:[[:space:]]*([^[:space:]#]+)[[:space:]]*$/\1/p' platform/Flutter/sweetline/pubspec.yaml | head -n 1)"
+            check_version "Flutter (sweetline)" "$v"
+          fi
+
+          needs_native="false"
+          if [ "$run_native" = "true" ] || [ "$run_java22" = "true" ] || [ "$run_kmp" = "true" ] || [ "$run_nuget" = "true" ] || [ "$run_flutter" = "true" ] || [ "$run_apple" = "true" ]; then
+            needs_native="true"
+          fi
+
+          {
+            echo "version=$VERSION"
+            echo "tag_name=$TAG_NAME"
+            echo "dry_run=$DRY_RUN"
+            echo "needs_native=$needs_native"
+            echo "run_native=$run_native"
+            echo "run_android=$run_android"
+            echo "run_java22=$run_java22"
+            echo "run_kmp=$run_kmp"
+            echo "run_nuget=$run_nuget"
+            echo "run_flutter=$run_flutter"
+            echo "run_apple=$run_apple"
+          } >> "$GITHUB_OUTPUT"
+
+  test-core:
+    name: Core C++17 Tests
+    runs-on: ubuntu-22.04
+    needs: [prepare]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build and run Catch2 unit tests
+        run: |
+          cmake -S . -B build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DSWEETLINE_BUILD_TESTS=ON \
+            -DSWEETLINE_BUILD_SHARED=ON \
+            -DSWEETLINE_BUILD_STATIC=OFF
+          cmake --build build --config Release --parallel
+          ctest --test-dir build -C Release --output-on-failure
+
+  build-native:
+    needs: [prepare, test-core]
+    if: needs.prepare.outputs.needs_native == 'true'
+    uses: ./.github/workflows/_build-native.yml
+    with:
+      artifact_name: release-prebuilt-${{ needs.prepare.outputs.version }}
+      retention_days: 7
+      include_static_sdk: true
+
+  publish-native:
+    name: Publish GitHub Release (Native SDK)
+    runs-on: ubuntu-22.04
+    needs: [prepare, build-native]
+    if: needs.prepare.outputs.run_native == 'true'
+    environment: CI
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download verified prebuilt artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: release-prebuilt-${{ needs.prepare.outputs.version }}
+          path: ci-prebuilt
+
+      - name: Overlay CI-built binaries onto prebuilt/ (preserving prebuilt/ohos)
+        run: |
+          for plat in windows linux macos ios android; do
+            mkdir -p "prebuilt/$plat"
+            rsync -a --delete "ci-prebuilt/$plat/" "prebuilt/$plat/"
+          done
+          mkdir -p prebuilt/wasm
+          rsync -a --delete --exclude='sweetline.d.ts' "ci-prebuilt/wasm/" "prebuilt/wasm/"
+
+      - name: Package Native SDK archive
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          & scripts/package-artifacts.ps1 `
+            -Version $env:VERSION `
+            -OutputDir build/release/native `
+            -RequireStaticSdk `
+            -Force
+
+      - name: Upload Native SDK archive artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sweetline-native-v${{ needs.prepare.outputs.version }}
+          path: build/release/native
+          retention-days: 14
+
+      - name: Create or update GitHub Release
+        if: needs.prepare.outputs.dry_run != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          TAG_NAME: ${{ needs.prepare.outputs.tag_name }}
+        run: |
+          ASSET="build/release/native/sweetline-native-v${VERSION}.zip"
+          NOTES="build/release/native/release-notes-v${VERSION}.md"
+
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            echo "Release $TAG_NAME already exists; uploading asset with --clobber."
+            gh release upload "$TAG_NAME" "$ASSET" --clobber
+          else
+            gh release create "$TAG_NAME" "$ASSET" \
+              --title "SweetLine v${VERSION}" \
+              --notes-file "$NOTES" \
+              --target "$GITHUB_SHA"
+          fi
+
+  publish-maven-android:
+    name: Publish Maven Central (Android)
+    runs-on: ubuntu-22.04
+    needs: [prepare, test-core]
+    if: needs.prepare.outputs.run_android == 'true'
+    environment: CI
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check if already published on Maven Central
+        id: check
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          code="$(curl -sS -o /tmp/meta.xml -w '%{http_code}' https://repo.maven.apache.org/maven2/com/qiplat/sweetline/maven-metadata.xml || true)"
+          if [ "$code" = "200" ] && grep -Fq "<version>${VERSION}</version>" /tmp/meta.xml; then
+            echo "com.qiplat:sweetline:${VERSION} is already published on Maven Central. Skipping."
+            echo "already_published=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "already_published=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup JDK 17
+        if: steps.check.outputs.already_published != 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android SDK 34, NDK 28.2.13676358 & CMake
+        if: steps.check.outputs.already_published != 'true'
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-34" \
+            "build-tools;34.0.0" \
+            "ndk;28.2.13676358" \
+            "cmake;3.22.1"
+
+      - name: Setup Gradle
+        if: steps.check.outputs.already_published != 'true'
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-home-cache-cleanup: true
+
+      - name: Build & verify Android package
+        if: steps.check.outputs.already_published != 'true'
+        working-directory: platform/Android
+        env:
+          DRY_RUN: ${{ needs.prepare.outputs.dry_run }}
+          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_IN_MEMORY_KEY }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_IN_MEMORY_KEY_PASSWORD }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyId: ${{ secrets.SIGNING_IN_MEMORY_KEY_ID }}
+        run: |
+          for var in \
+            ORG_GRADLE_PROJECT_mavenCentralUsername \
+            ORG_GRADLE_PROJECT_mavenCentralPassword \
+            ORG_GRADLE_PROJECT_signingInMemoryKey \
+            ORG_GRADLE_PROJECT_signingInMemoryKeyPassword \
+            ORG_GRADLE_PROJECT_signingInMemoryKeyId; do
+            if [ -z "${!var:-}" ]; then
+              unset "$var"
+            fi
+          done
+          chmod +x ./gradlew
+          if [ "$DRY_RUN" != "true" ] && [ -z "${ORG_GRADLE_PROJECT_signingInMemoryKey:-}" ]; then
+            echo "::error::SIGNING_IN_MEMORY_KEY secret is not configured in the 'CI' environment (or repository secrets). Configure it before publishing, or re-run with dry_run=true."
+            exit 1
+          fi
+          if [ "$DRY_RUN" = "true" ] && [ -z "${ORG_GRADLE_PROJECT_signingInMemoryKey:-}" ]; then
+            echo "Dry-run without SIGNING_IN_MEMORY_KEY: running assembleRelease only."
+            ./gradlew :sweetline:assembleRelease --console=plain
+          else
+            ./gradlew :sweetline:assembleRelease :sweetline:generateBundle --console=plain
+          fi
+
+      - name: Publish Android AAR to Maven Central
+        if: steps.check.outputs.already_published != 'true' && needs.prepare.outputs.dry_run != 'true'
+        working-directory: platform/Android
+        env:
+          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_IN_MEMORY_KEY }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_IN_MEMORY_KEY_PASSWORD }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyId: ${{ secrets.SIGNING_IN_MEMORY_KEY_ID }}
+        run: |
+          for v in ORG_GRADLE_PROJECT_mavenCentralUsername ORG_GRADLE_PROJECT_mavenCentralPassword ORG_GRADLE_PROJECT_signingInMemoryKey; do
+            if [ -z "${!v:-}" ]; then
+              echo "::error::Required Maven/PGP secret for $v is not configured."
+              exit 1
+            fi
+          done
+          for var in ORG_GRADLE_PROJECT_signingInMemoryKeyPassword ORG_GRADLE_PROJECT_signingInMemoryKeyId; do
+            if [ -z "${!var:-}" ]; then
+              unset "$var"
+            fi
+          done
+          ./gradlew :sweetline:publishToCentralPortal --console=plain
+
+  publish-maven-java22:
+    name: Publish Maven Central (Java 22 FFM)
+    runs-on: ubuntu-22.04
+    # Serialized after Android to avoid concurrent Sonatype Central Portal deployments in com.qiplat
+    needs: [prepare, build-native, publish-maven-android]
+    if: always() && needs.prepare.result == 'success' && needs.build-native.result == 'success' && needs.publish-maven-android.result != 'cancelled' && needs.prepare.outputs.run_java22 == 'true'
+    environment: CI
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check if already published on Maven Central
+        id: check
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          code="$(curl -sS -o /tmp/meta.xml -w '%{http_code}' https://repo.maven.apache.org/maven2/com/qiplat/sweetline-ffm/maven-metadata.xml || true)"
+          if [ "$code" = "200" ] && grep -Fq "<version>${VERSION}</version>" /tmp/meta.xml; then
+            echo "com.qiplat:sweetline-ffm:${VERSION} is already published on Maven Central. Skipping."
+            echo "already_published=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "already_published=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Download verified prebuilt artifacts
+        if: steps.check.outputs.already_published != 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: release-prebuilt-${{ needs.prepare.outputs.version }}
+          path: ci-prebuilt
+
+      - name: Overlay desktop prebuilts
+        if: steps.check.outputs.already_published != 'true'
+        run: |
+          for plat in windows linux macos; do
+            mkdir -p "prebuilt/$plat"
+            rsync -a --delete "ci-prebuilt/$plat/" "prebuilt/$plat/"
+          done
+
+      - name: Setup JDK 22
+        if: steps.check.outputs.already_published != 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '22'
+
+      - name: Setup Gradle
+        if: steps.check.outputs.already_published != 'true'
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-home-cache-cleanup: true
+
+      - name: Build & verify Java 22 FFM package
+        if: steps.check.outputs.already_published != 'true'
+        working-directory: platform/Java22
+        env:
+          DRY_RUN: ${{ needs.prepare.outputs.dry_run }}
+          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_IN_MEMORY_KEY }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_IN_MEMORY_KEY_PASSWORD }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyId: ${{ secrets.SIGNING_IN_MEMORY_KEY_ID }}
+        run: |
+          for var in \
+            ORG_GRADLE_PROJECT_mavenCentralUsername \
+            ORG_GRADLE_PROJECT_mavenCentralPassword \
+            ORG_GRADLE_PROJECT_signingInMemoryKey \
+            ORG_GRADLE_PROJECT_signingInMemoryKeyPassword \
+            ORG_GRADLE_PROJECT_signingInMemoryKeyId; do
+            if [ -z "${!var:-}" ]; then
+              unset "$var"
+            fi
+          done
+          chmod +x ./gradlew
+          if [ "$DRY_RUN" != "true" ] && [ -z "${ORG_GRADLE_PROJECT_signingInMemoryKey:-}" ]; then
+            echo "::error::SIGNING_IN_MEMORY_KEY secret is not configured in the 'CI' environment (or repository secrets). Configure it before publishing, or re-run with dry_run=true."
+            exit 1
+          fi
+          if [ "$DRY_RUN" = "true" ] && [ -z "${ORG_GRADLE_PROJECT_signingInMemoryKey:-}" ]; then
+            echo "Dry-run without SIGNING_IN_MEMORY_KEY: running jar build only."
+            ./gradlew :sweetline:jar --console=plain
+          else
+            ./gradlew :sweetline:generateBundle --console=plain
+          fi
+
+      - name: Publish Java 22 FFM JAR to Maven Central
+        if: steps.check.outputs.already_published != 'true' && needs.prepare.outputs.dry_run != 'true'
+        working-directory: platform/Java22
+        env:
+          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_IN_MEMORY_KEY }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_IN_MEMORY_KEY_PASSWORD }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyId: ${{ secrets.SIGNING_IN_MEMORY_KEY_ID }}
+        run: |
+          for v in ORG_GRADLE_PROJECT_mavenCentralUsername ORG_GRADLE_PROJECT_mavenCentralPassword ORG_GRADLE_PROJECT_signingInMemoryKey; do
+            if [ -z "${!v:-}" ]; then
+              echo "::error::Required Maven/PGP secret for $v is not configured."
+              exit 1
+            fi
+          done
+          for var in ORG_GRADLE_PROJECT_signingInMemoryKeyPassword ORG_GRADLE_PROJECT_signingInMemoryKeyId; do
+            if [ -z "${!var:-}" ]; then
+              unset "$var"
+            fi
+          done
+          ./gradlew :sweetline:publishToCentralPortal --console=plain
+
+  publish-maven-kmp:
+    name: Publish Maven Central (KMP)
+    runs-on: macos-15
+    # Serialized after Java 22 to avoid concurrent Sonatype Central Portal deployments in com.qiplat
+    needs: [prepare, build-native, publish-maven-java22]
+    if: always() && needs.prepare.result == 'success' && needs.build-native.result == 'success' && needs.publish-maven-java22.result != 'cancelled' && needs.prepare.outputs.run_kmp == 'true'
+    environment: CI
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check if already published on Maven Central
+        id: check
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          code="$(curl -sS -o /tmp/meta.xml -w '%{http_code}' https://repo.maven.apache.org/maven2/com/qiplat/sweetline-kmp/maven-metadata.xml || true)"
+          if [ "$code" = "200" ] && grep -Fq "<version>${VERSION}</version>" /tmp/meta.xml; then
+            echo "com.qiplat:sweetline-kmp:${VERSION} is already published on Maven Central. Skipping."
+            echo "already_published=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "already_published=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Download verified prebuilt artifacts
+        if: steps.check.outputs.already_published != 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: release-prebuilt-${{ needs.prepare.outputs.version }}
+          path: ci-prebuilt
+
+      - name: Overlay desktop & iOS prebuilts
+        if: steps.check.outputs.already_published != 'true'
+        run: |
+          for plat in windows linux macos ios; do
+            mkdir -p "prebuilt/$plat"
+            rsync -a --delete "ci-prebuilt/$plat/" "prebuilt/$plat/"
+          done
+
+      - name: Setup JDK 22
+        if: steps.check.outputs.already_published != 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '22'
+
+      - name: Install Android SDK 36, NDK 28.2.13676358 & CMake
+        if: steps.check.outputs.already_published != 'true'
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-36" \
+            "build-tools;36.0.0" \
+            "ndk;28.2.13676358" \
+            "cmake;3.22.1"
+
+      - name: Setup Gradle
+        if: steps.check.outputs.already_published != 'true'
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-home-cache-cleanup: true
+
+      - name: Build, test & verify KMP package
+        if: steps.check.outputs.already_published != 'true'
+        working-directory: platform/KMP
+        env:
+          DRY_RUN: ${{ needs.prepare.outputs.dry_run }}
+          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_IN_MEMORY_KEY }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_IN_MEMORY_KEY_PASSWORD }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyId: ${{ secrets.SIGNING_IN_MEMORY_KEY_ID }}
+        run: |
+          for var in \
+            ORG_GRADLE_PROJECT_mavenCentralUsername \
+            ORG_GRADLE_PROJECT_mavenCentralPassword \
+            ORG_GRADLE_PROJECT_signingInMemoryKey \
+            ORG_GRADLE_PROJECT_signingInMemoryKeyPassword \
+            ORG_GRADLE_PROJECT_signingInMemoryKeyId; do
+            if [ -z "${!var:-}" ]; then
+              unset "$var"
+            fi
+          done
+          chmod +x ./gradlew
+          if [ "$DRY_RUN" != "true" ] && [ -z "${ORG_GRADLE_PROJECT_signingInMemoryKey:-}" ]; then
+            echo "::error::SIGNING_IN_MEMORY_KEY secret is not configured in the 'CI' environment (or repository secrets). Configure it before publishing, or re-run with dry_run=true."
+            exit 1
+          fi
+          run_gradle_with_retry() {
+            local attempt
+            for attempt in 1 2 3; do
+              if "$@"; then
+                return 0
+              fi
+              if [ "$attempt" -lt 3 ]; then
+                echo "Gradle command failed on attempt ${attempt} (possibly transient Maven Central 429); retrying in $((attempt * 15))s..."
+                sleep $((attempt * 15))
+              fi
+            done
+            return 1
+          }
+          if [ "$DRY_RUN" = "true" ] && [ -z "${ORG_GRADLE_PROJECT_signingInMemoryKey:-}" ]; then
+            echo "Dry-run without SIGNING_IN_MEMORY_KEY: running jvmTest + target compilation."
+            run_gradle_with_retry ./gradlew :sweetline:jvmTest :sweetline:assembleRelease :sweetline:compileKotlinIosArm64 :sweetline:compileKotlinIosSimulatorArm64 --no-configuration-cache --console=plain
+          else
+            run_gradle_with_retry ./gradlew :sweetline:jvmTest :sweetline:publishToMavenLocal --no-configuration-cache --console=plain
+          fi
+
+      - name: Publish KMP artifacts to Maven Central
+        if: steps.check.outputs.already_published != 'true' && needs.prepare.outputs.dry_run != 'true'
+        working-directory: platform/KMP
+        env:
+          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_IN_MEMORY_KEY }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_IN_MEMORY_KEY_PASSWORD }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyId: ${{ secrets.SIGNING_IN_MEMORY_KEY_ID }}
+        run: |
+          for v in ORG_GRADLE_PROJECT_mavenCentralUsername ORG_GRADLE_PROJECT_mavenCentralPassword ORG_GRADLE_PROJECT_signingInMemoryKey; do
+            if [ -z "${!v:-}" ]; then
+              echo "::error::Required Maven/PGP secret for $v is not configured."
+              exit 1
+            fi
+          done
+          for var in ORG_GRADLE_PROJECT_signingInMemoryKeyPassword ORG_GRADLE_PROJECT_signingInMemoryKeyId; do
+            if [ -z "${!var:-}" ]; then
+              unset "$var"
+            fi
+          done
+          ./gradlew :sweetline:publishAndReleaseToMavenCentral --no-configuration-cache --console=plain
+
+  publish-nuget:
+    name: Publish NuGet (C# / .NET)
+    runs-on: ubuntu-22.04
+    needs: [prepare, build-native]
+    if: needs.prepare.outputs.run_nuget == 'true'
+    environment: CI
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check if already published on NuGet.org
+        id: check
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          code="$(curl -sS -o /tmp/nuget.json -w '%{http_code}' https://api.nuget.org/v3-flatcontainer/sweetline/index.json || true)"
+          if [ "$code" = "200" ] && python3 -c "import json,sys; d=json.load(open('/tmp/nuget.json')); sys.exit(0 if sys.argv[1] in d.get('versions',[]) else 1)" "$VERSION"; then
+            echo "NuGet package SweetLine ${VERSION} is already published. Skipping."
+            echo "already_published=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "already_published=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Download verified prebuilt artifacts
+        if: steps.check.outputs.already_published != 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: release-prebuilt-${{ needs.prepare.outputs.version }}
+          path: ci-prebuilt
+
+      - name: Overlay prebuilts for .NET package
+        if: steps.check.outputs.already_published != 'true'
+        run: |
+          for plat in windows linux macos ios android; do
+            mkdir -p "prebuilt/$plat"
+            rsync -a --delete "ci-prebuilt/$plat/" "prebuilt/$plat/"
+          done
+
+      - name: Setup .NET 8 SDK
+        if: steps.check.outputs.already_published != 'true'
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Pack & verify NuGet package
+        if: steps.check.outputs.already_published != 'true'
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          dotnet pack platform/CSharp/SweetLine/SweetLine.csproj \
+            -c Release \
+            -o build/release/nuget \
+            "/p:PackageVersion=${VERSION}"
+
+          python3 - "build/release/nuget/SweetLine.${VERSION}.nupkg" <<'PY'
+          import sys, zipfile
+          pkg = sys.argv[1]
+          required = [
+              "runtimes/win-x64/native/sweetline.dll",
+              "runtimes/linux-x64/native/libsweetline.so",
+              "runtimes/linux-arm64/native/libsweetline.so",
+              "runtimes/osx-x64/native/libsweetline.dylib",
+              "runtimes/osx-arm64/native/libsweetline.dylib",
+              "runtimes/android-arm64/native/libsweetline.so",
+              "runtimes/android-x64/native/libsweetline.so",
+              "native/ios/SweetLineCoreIOS.xcframework/ios-arm64/SweetLineCoreIOS.framework/SweetLineCoreIOS",
+              "native/ios/SweetLineCoreIOS.xcframework/ios-arm64-simulator/SweetLineCoreIOS.framework/SweetLineCoreIOS",
+              "buildTransitive/SweetLine.targets",
+          ]
+          with zipfile.ZipFile(pkg) as zf:
+              names = set(zf.namelist())
+              missing = [r for r in required if r not in names]
+              if missing:
+                  raise SystemExit(f"NuGet package missing required entries: {', '.join(missing)}")
+              targets = zf.read("buildTransitive/SweetLine.targets").decode("utf-8")
+              if "libsweetline.dylib" in targets:
+                  raise SystemExit("NuGet iOS targets must not reference libsweetline.dylib")
+          print(f"Verified NuGet package contents: {pkg}")
+          PY
+
+      - name: Push NuGet package to NuGet.org
+        if: steps.check.outputs.already_published != 'true' && needs.prepare.outputs.dry_run != 'true'
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+        run: |
+          if [ -z "$NUGET_API_KEY" ]; then
+            echo "::error::NUGET_API_KEY secret is not configured."
+            exit 1
+          fi
+          dotnet nuget push "build/release/nuget/SweetLine.${VERSION}.nupkg" \
+            --api-key "$NUGET_API_KEY" \
+            --source "https://api.nuget.org/v3/index.json" \
+            --skip-duplicate
+
+  publish-flutter:
+    name: Publish pub.dev (Flutter / Dart)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    needs: [prepare, build-native]
+    if: needs.prepare.outputs.run_flutter == 'true'
+    environment: CI
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check if already published on pub.dev
+        id: check
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          code="$(curl -sS -o /tmp/pub.json -w '%{http_code}' https://pub.dev/api/packages/sweetline || true)"
+          if [ "$code" = "200" ] && python3 -c "import json,sys; d=json.load(open('/tmp/pub.json')); vers=[v['version'] for v in d.get('versions',[])]; sys.exit(0 if sys.argv[1] in vers else 1)" "$VERSION"; then
+            echo "pub.dev package sweetline ${VERSION} is already published. Skipping."
+            echo "already_published=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "already_published=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Download verified prebuilt artifacts
+        if: steps.check.outputs.already_published != 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: release-prebuilt-${{ needs.prepare.outputs.version }}
+          path: ci-prebuilt
+
+      - name: Overlay prebuilts for Flutter package
+        if: steps.check.outputs.already_published != 'true'
+        run: |
+          for plat in windows linux macos ios android; do
+            mkdir -p "prebuilt/$plat"
+            rsync -a --delete "ci-prebuilt/$plat/" "prebuilt/$plat/"
+          done
+
+      - name: Setup Flutter (stable)
+        if: steps.check.outputs.already_published != 'true'
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Sync native binaries, analyze, test & dry-run publish
+        if: steps.check.outputs.already_published != 'true'
+        run: |
+          (cd platform/Flutter && flutter pub get)
+          (cd platform/Flutter/sweetline && dart tool/sync_native_binaries.dart)
+          git checkout -- prebuilt/
+          cd platform/Flutter/sweetline
+          dart analyze
+          dart test
+          dart pub publish --dry-run
+
+      - name: Publish to pub.dev via GitHub OIDC
+        if: steps.check.outputs.already_published != 'true' && needs.prepare.outputs.dry_run != 'true'
+        working-directory: platform/Flutter/sweetline
+        run: |
+          set -euo pipefail
+
+          if [ "${GITHUB_REF_TYPE:-}" != "tag" ]; then
+            echo "::error::pub.dev OIDC automated publishing only accepts Git tag refs (ref_type=tag), but this run is on '${GITHUB_REF_TYPE:-unknown}' (${GITHUB_REF:-unknown}). Push a version tag matching the Tag pattern configured on https://pub.dev/packages/sweetline/admin (or trigger workflow_dispatch from that tag)."
+            exit 1
+          fi
+
+          if [ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ] || [ -z "${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}" ]; then
+            echo "::error::GitHub Actions OIDC env vars are unavailable. Verify 'permissions: id-token: write' is granted."
+            exit 1
+          fi
+
+          # subosito/flutter-action does not register a pub.dev OIDC token (unlike dart-lang/setup-dart).
+          # Mint the GitHub Actions OIDC JWT for audience https://pub.dev and bind it via PUB_TOKEN so
+          # dart pub publish uses bearer auth instead of falling back to interactive browser OAuth2.
+          PUB_TOKEN="$(python3 - <<'PY'
+          import json, os, urllib.parse, urllib.request
+
+          base_url = os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"]
+          bearer = os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"]
+          sep = "&" if "?" in base_url else "?"
+          url = f"{base_url}{sep}{urllib.parse.urlencode({'audience': 'https://pub.dev'})}"
+
+          req = urllib.request.Request(
+              url,
+              headers={
+                  "Authorization": f"Bearer {bearer}",
+                  "Accept": "application/json; api-version=2.0",
+              },
+          )
+          with urllib.request.urlopen(req, timeout=30) as resp:
+              data = json.loads(resp.read().decode("utf-8"))
+          token = data.get("value", "")
+          if not token:
+              raise SystemExit("GitHub OIDC response did not contain a 'value' token.")
+          print(token)
+          PY
+          )"
+          if [ -z "$PUB_TOKEN" ]; then
+            echo "::error::Failed to obtain GitHub OIDC token for https://pub.dev."
+            exit 1
+          fi
+          echo "::add-mask::${PUB_TOKEN}"
+          export PUB_TOKEN
+
+          cleanup() {
+            dart pub token remove https://pub.dev >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+
+          dart pub token add https://pub.dev --env-var PUB_TOKEN
+          dart pub publish --force < /dev/null
+
+  publish-apple:
+    name: Publish Apple SwiftPM (FinalScave/SweetLine-Apple)
+    runs-on: macos-15
+    needs: [prepare, build-native]
+    if: needs.prepare.outputs.run_apple == 'true'
+    environment: CI
+    steps:
+      - name: Checkout SweetLine
+        uses: actions/checkout@v4
+
+      - name: Check if tag already exists on FinalScave/SweetLine-Apple
+        id: check
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          if git ls-remote --exit-code --tags https://github.com/FinalScave/SweetLine-Apple.git "refs/tags/${VERSION}" >/dev/null 2>&1; then
+            echo "FinalScave/SweetLine-Apple tag ${VERSION} already exists. Skipping."
+            echo "already_published=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "already_published=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Download verified prebuilt artifacts
+        if: steps.check.outputs.already_published != 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: release-prebuilt-${{ needs.prepare.outputs.version }}
+          path: ci-prebuilt
+
+      - name: Overlay Apple prebuilts
+        if: steps.check.outputs.already_published != 'true'
+        run: |
+          for plat in ios macos; do
+            mkdir -p "prebuilt/$plat"
+            rsync -a --delete "ci-prebuilt/$plat/" "prebuilt/$plat/"
+          done
+
+      - name: Verify Apple Swift package & XCTest suite
+        if: steps.check.outputs.already_published != 'true'
+        working-directory: platform/Apple
+        run: |
+          chmod +x ./build.sh ./Scripts/sync-native.sh
+          bash ./build.sh verify
+
+      - name: Checkout FinalScave/SweetLine-Apple
+        if: steps.check.outputs.already_published != 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: FinalScave/SweetLine-Apple
+          ref: main
+          path: apple-dist
+          token: ${{ secrets.APPLE_REPO_TOKEN || github.token }}
+
+      - name: Sync sources & XCFrameworks and validate standalone SwiftPM build
+        if: steps.check.outputs.already_published != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p apple-dist/SweetLine apple-dist/Vendor/iOS apple-dist/Vendor/macOS
+          rsync -a --delete platform/Apple/SweetLine/ apple-dist/SweetLine/
+          rm -rf apple-dist/Vendor/iOS/SweetLineCoreIOS.xcframework apple-dist/Vendor/macOS/SweetLineCoreMacOS.xcframework
+          ditto -x -k prebuilt/ios/SweetLineCoreIOS.xcframework.zip apple-dist/Vendor/iOS
+          ditto -x -k prebuilt/macos/SweetLineCoreMacOS.xcframework.zip apple-dist/Vendor/macOS
+          cp -f LICENSE apple-dist/LICENSE
+
+          test -f apple-dist/Vendor/iOS/SweetLineCoreIOS.xcframework/Info.plist
+          test -f apple-dist/Vendor/macOS/SweetLineCoreMacOS.xcframework/Info.plist
+
+          (cd apple-dist && swift package describe >/dev/null && swift build)
+
+      - name: Commit, tag & push to FinalScave/SweetLine-Apple
+        if: steps.check.outputs.already_published != 'true' && needs.prepare.outputs.dry_run != 'true'
+        working-directory: apple-dist
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          SOURCE_SHA: ${{ github.sha }}
+          APPLE_REPO_TOKEN: ${{ secrets.APPLE_REPO_TOKEN }}
+          GH_TOKEN: ${{ secrets.APPLE_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "$APPLE_REPO_TOKEN" ]; then
+            echo "::error::APPLE_REPO_TOKEN secret is not configured."
+            exit 1
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add -A -- SweetLine Vendor LICENSE
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(release): publish SweetLine Apple ${VERSION} (SweetLine@${SOURCE_SHA:0:7})"
+          fi
+
+          git tag -a "${VERSION}" -m "SweetLine Apple v${VERSION}"
+          git push origin main "refs/tags/${VERSION}"
+
+          if ! gh release view "${VERSION}" --repo FinalScave/SweetLine-Apple >/dev/null 2>&1; then
+            gh release create "${VERSION}" \
+              --repo FinalScave/SweetLine-Apple \
+              --title "SweetLine Apple v${VERSION}" \
+              --notes "Swift Package release for SweetLine v${VERSION} (source commit: https://github.com/FinalScave/SweetLine/commit/${SOURCE_SHA})."
+          fi

@@ -1,0 +1,150 @@
+{
+  "name": "abnf",
+  "fileSuffixes": [".abnf"],
+  "variables": {
+    "identifier": "[a-zA-Z][a-zA-Z0-9-]*",
+    "whiteSpace": "[ \\t\\f]",
+    "any": "[\\S\\s]"
+  },
+  "delimited": [
+    {
+      "name": "lineComment",
+      "kind": "lineComment",
+      "start": ";",
+      "style": "comment"
+    },
+    {
+      "name": "doubleString",
+      "kind": "string",
+      "start": "\"",
+      "end": "\"",
+      "escape": "\\",
+      "multiLine": false,
+      "style": "string"
+    }
+  ],
+  "states": {
+    "default": [
+      {
+        "pattern": "(<)([^>]*)(>)",
+        "styles": [1, "string", 2, "string", 3, "string"]
+      },
+      {
+        "pattern": "(\\[)",
+        "styles": [1, "punctuation"],
+        "state": "optionalGroup"
+      },
+      {
+        "pattern": "(\\])",
+        "styles": [1, "punctuation"]
+      },
+      {
+        "pattern": "(%[bsix])(\")((?:[^\"\\\\]|\\\\.)*)(\")",
+        "styles": [1, "string", 2, "string", 4, "string"],
+        "subStates": [3, "stringContent"]
+      },
+      {
+        "useDelimited": "doubleString"
+      },
+      {
+        "pattern": "(%)([bsix])([0-9a-fA-F.]+(?:-[0-9a-fA-F.]+)?)",
+        "styles": [1, "number", 2, "number", 3, "number"]
+      },
+      {
+        "pattern": "\\b(\\d+)(\\*)",
+        "styles": [1, "number", 2, "number"]
+      },
+      {
+        "pattern": "(\\*)(\\d*)",
+        "styles": [1, "number", 2, "number"]
+      },
+      {
+        "pattern": "\\b(\\d+)\\b",
+        "styles": [1, "number"]
+      },
+      {
+        "pattern": "(${identifier})(\\s*)(=)",
+        "styles": [1, "variable", 2, "punctuation", 3, "punctuation"]
+      },
+      {
+        "pattern": "(${identifier})",
+        "styles": [1, "variable"]
+      },
+      {
+        "pattern": "(\\/)",
+        "styles": [1, "punctuation"]
+      },
+      {
+        "pattern": "(\\(|\\))",
+        "styles": [1, "punctuation"]
+      },
+      {
+        "useDelimited": "lineComment"
+      }
+    ],
+    "optionalGroup": [
+      {
+        "pattern": "(\\])",
+        "styles": [1, "punctuation"],
+        "state": "default"
+      },
+      {
+        "pattern": "(<)([^>]*)(>)",
+        "styles": [1, "string", 2, "string", 3, "string"]
+      },
+      {
+        "pattern": "(\\[)",
+        "styles": [1, "punctuation"],
+        "state": "optionalGroup"
+      },
+      {
+        "pattern": "(%[bsix])(\")((?:[^\"\\\\]|\\\\.)*)(\")",
+        "styles": [1, "string", 2, "string", 4, "string"],
+        "subStates": [3, "stringContent"]
+      },
+      {
+        "useDelimited": "doubleString"
+      },
+      {
+        "pattern": "(%)([bsix])([0-9a-fA-F.]+(?:-[0-9a-fA-F.]+)?)",
+        "styles": [1, "number", 2, "number", 3, "number"]
+      },
+      {
+        "pattern": "\\b(\\d+)(\\*)",
+        "styles": [1, "number", 2, "number"]
+      },
+      {
+        "pattern": "(\\*)(\\d*)",
+        "styles": [1, "number", 2, "number"]
+      },
+      {
+        "pattern": "\\b(\\d+)\\b",
+        "styles": [1, "number"]
+      },
+      {
+        "pattern": "(${identifier})",
+        "styles": [1, "variable"]
+      },
+      {
+        "pattern": "(\\/)",
+        "styles": [1, "punctuation"]
+      },
+      {
+        "pattern": "(\\(|\\))",
+        "styles": [1, "punctuation"]
+      },
+      {
+        "useDelimited": "lineComment"
+      },
+      {
+        "onLineEndState": "default"
+      }
+    ],
+    "stringContent": [
+      {
+        "pattern": "${any}",
+        "style": "string"
+      }
+    ]
+  }
+}

@@ -1,0 +1,215 @@
+name: Publish
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish_central:
+        description: Upload the aggregated deployment to Maven Central Portal
+        type: boolean
+        default: false
+      publishing_type:
+        description: USER_MANAGED (manual release in Portal) or AUTOMATIC
+        type: string
+        default: USER_MANAGED
+  push:
+    tags:
+      - "v*"
+
+env:
+  SWEETEDITOR_HOME: ${{ github.workspace }}/editor/native
+  SWEETLINE_HOME: ${{ github.workspace }}/.deps/SweetLine
+
+jobs:
+  natives:
+    name: natives (${{ matrix.id }})
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: macos
+            os: macos-14
+            flags: --host --macos-x86_64 --ios
+            editor_paths: |
+              editor/natives/desktop/macos-aarch64/**
+              editor/natives/desktop/macos-x86_64/**
+              editor/natives/ios/**
+              editor/natives/include/**
+            highlight_paths: |
+              highlight/natives/desktop/macos-aarch64/**
+              highlight/natives/desktop/macos-x86_64/**
+              highlight/natives/ios/**
+              highlight/natives/include/**
+          - id: linux-x64
+            os: ubuntu-22.04
+            flags: --host --android --wasm
+            editor_paths: |
+              editor/natives/desktop/linux-x86_64/**
+              editor/natives/android/**
+              editor/natives/web/**
+              editor/natives/include/**
+            highlight_paths: |
+              highlight/natives/desktop/linux-x86_64/**
+              highlight/natives/android/**
+              highlight/natives/web/**
+              highlight/natives/include/**
+          - id: linux-arm
+            os: ubuntu-24.04-arm
+            flags: --host
+            editor_paths: |
+              editor/natives/desktop/linux-aarch64/**
+              editor/natives/include/**
+            highlight_paths: |
+              highlight/natives/desktop/linux-aarch64/**
+              highlight/natives/include/**
+          - id: windows
+            os: windows-2022
+            flags: --host
+            editor_paths: |
+              editor/natives/desktop/windows-x86_64/**
+              editor/natives/include/**
+            highlight_paths: |
+              highlight/natives/desktop/windows-x86_64/**
+              highlight/natives/include/**
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: FinalScave/SweetLine
+          path: .deps/SweetLine
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install CMake and Ninja (macOS)
+        if: runner.os == 'macOS'
+        run: brew install cmake ninja
+      - name: Install CMake and Ninja (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build
+          # Ubuntu 22.04's GCC 11 rejects SweetLine's HashMap<StateRule> while
+          # StateRule is still incomplete in syntax.h. Keep 22.04 for glibc 2.35
+          # but compile the host .so with GCC 12.
+          if [[ "${{ matrix.os }}" == "ubuntu-22.04" ]]; then
+            sudo apt-get install -y gcc-12 g++-12
+            echo "CC=gcc-12" >> "$GITHUB_ENV"
+            echo "CXX=g++-12" >> "$GITHUB_ENV"
+          fi
+      - name: Setup Android NDK
+        if: contains(matrix.flags, '--android')
+        uses: nttld/setup-ndk@v1
+        id: setup-ndk
+        with:
+          ndk-version: r27c
+          add-to-path: false
+      - name: Setup Emscripten
+        if: contains(matrix.flags, '--wasm')
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 3.1.74
+      - name: Build natives
+        env:
+          ANDROID_NDK: ${{ steps.setup-ndk.outputs.ndk-path }}
+        run: |
+          chmod +x editor/scripts/*.sh highlight/scripts/*.sh
+          ./editor/scripts/prepare-release-natives.sh ${{ matrix.flags }}
+          ./highlight/scripts/prepare-release-natives.sh ${{ matrix.flags }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: natives-editor-${{ matrix.id }}
+          path: ${{ matrix.editor_paths }}
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: natives-highlight-${{ matrix.id }}
+          path: ${{ matrix.highlight_paths }}
+          if-no-files-found: error
+
+  publish:
+    name: Assemble Maven artifacts
+    needs: natives
+    runs-on: macos-14
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: FinalScave/SweetLine
+          path: .deps/SweetLine
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: natives-editor-*
+          merge-multiple: true
+          path: editor/natives
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: natives-highlight-*
+          merge-multiple: true
+          path: highlight/natives
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: android-actions/setup-android@v4
+        with:
+          # Google no longer publishes the legacy `tools` package that v3
+          # installed by default (`Failed to find package 'tools'`).
+          packages: platform-tools
+      - name: Install CMake and Ninja
+        run: brew install cmake ninja
+      - name: Verify natives and publish to build/maven
+        env:
+          ORG_GRADLE_PROJECT_sweetEditor.home: editor/native
+          ORG_GRADLE_PROJECT_sweetLine.home: .deps/SweetLine
+        run: |
+          ./gradlew --no-daemon \
+            -Psweeteditor.publish.requireCompleteNatives=true \
+            -Psweetline.publish.requireCompleteNatives=true \
+            -PsweetEditor.home=editor/native \
+            -PsweetLine.home=.deps/SweetLine \
+            :editor:verifyReleaseNatives \
+            :highlight:verifyReleaseNatives \
+            :editor:publish \
+            :editor-android-jni:publish \
+            :highlight:publish \
+            :highlight-android-jni:publish
+      - name: Upload Maven Central Portal deployment
+        if: ${{ github.event_name == 'push' || inputs.publish_central }}
+        env:
+          MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          MAVEN_CENTRAL_PUBLISHING_TYPE: ${{ inputs.publishing_type || 'USER_MANAGED' }}
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+          ORG_GRADLE_PROJECT_sweetEditor.home: editor/native
+          ORG_GRADLE_PROJECT_sweetLine.home: .deps/SweetLine
+        run: |
+          if [[ -z "${MAVEN_CENTRAL_USERNAME:-}" || -z "${SIGNING_KEY:-}" ]]; then
+            echo "Central secrets are missing; skip Portal upload."
+            exit 0
+          fi
+          VERSION=$(grep '^VERSION_NAME=' gradle.properties | cut -d= -f2- | tr -d '\r')
+          echo "Publishing $VERSION"
+          if [[ "$VERSION" == *"-SNAPSHOT" ]]; then
+            TASK="nmcpPublishAggregationToCentralPortalSnapshots"
+          else
+            TASK="nmcpPublishAggregationToCentralPortal"
+          fi
+          ./gradlew --no-daemon \
+            -Psweeteditor.publish.requireCompleteNatives=true \
+            -Psweetline.publish.requireCompleteNatives=true \
+            -PsweetEditor.home=editor/native \
+            -PsweetLine.home=.deps/SweetLine \
+            "$TASK"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: maven-repo
+          path: build/maven
+          if-no-files-found: error

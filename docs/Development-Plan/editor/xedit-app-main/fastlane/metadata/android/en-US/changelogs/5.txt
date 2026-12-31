@@ -1,0 +1,2 @@
+- Removed an unused permission
+- Hid the unfinished crash report action

@@ -1,0 +1,158 @@
+{
+  "name": "rego",
+  "fileSuffixes": [".rego"],
+  "variables": {
+    "identifier": "[A-Za-z_][A-Za-z0-9_]*",
+    "whiteSpace": "[ \\t\\f]",
+    "any": "[\\S\\s]"
+  },
+  "keywords": {
+    "keyword": [
+      "package", "import", "as", "default", "else", "if", "contains", "every", "in", "some",
+      "not", "with"
+    ],
+    "builtin": ["true", "false", "null", "data", "input", "rego", "future"]
+  },
+  "delimited": [
+    {
+      "name": "lineComment",
+      "kind": "lineComment",
+      "start": "#",
+      "style": "comment",
+      "innerState": "urlOnly",
+      "skipInScope": false,
+      "skipInBracket": false
+    },
+    {
+      "name": "backtickString",
+      "kind": "string",
+      "start": "`",
+      "end": "`",
+      "multiLine": true,
+      "style": "string",
+      "innerState": "urlOnly"
+    }
+  ],
+  "fragments": {
+    "urlRule": [
+      {
+        "pattern": "(?:(?:https?|ftp)://|www\\.)[A-Za-z0-9._~:/?#\\[\\]@!$&()*+,;=%-]*[A-Za-z0-9_~/#@%=+-]",
+        "style": "url"
+      }
+    ],
+    "expressionRules": [
+      {
+        "useKeywords": ["keyword", "builtin"]
+      },
+      {
+        "pattern": "(${identifier})(?:${whiteSpace}*)(\\()",
+        "styles": [1, "method", 2, "punctuation"]
+      },
+      {
+        "pattern": "(\\.)([A-Za-z_][A-Za-z0-9_]*)",
+        "styles": [1, "punctuation", 2, "property"]
+      },
+      {
+        "pattern": "-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?\\b",
+        "style": "number"
+      },
+      {
+        "pattern": "\\b${identifier}\\b",
+        "style": "variable"
+      },
+      {
+        "pattern": ":=|==|!=|<=|>=|&&|\\|\\||[_.,:;()\\[\\]{}]|[+\\-*/%<>|&!]",
+        "style": "punctuation"
+      }
+    ]
+  },
+  "states": {
+    "default": [
+      {
+        "useDelimited": "lineComment"
+      },
+      {
+        "pattern": "^${whiteSpace}*(package)\\b",
+        "styles": [1, "keyword"]
+      },
+      {
+        "pattern": "^${whiteSpace}*(import)\\b",
+        "styles": [1, "keyword"]
+      },
+      {
+        "pattern": "^${whiteSpace}*(default)${whiteSpace}+(${identifier})\\b",
+        "styles": [1, "keyword", 2, "method"]
+      },
+      {
+        "pattern": "^${whiteSpace}*(${identifier})(?:${whiteSpace}*)(\\()",
+        "styles": [1, "method", 2, "punctuation"]
+      },
+      {
+        "pattern": "^${whiteSpace}*(${identifier})${whiteSpace}+(contains)\\b",
+        "styles": [1, "method", 2, "keyword"]
+      },
+      {
+        "pattern": "^${whiteSpace}*(${identifier})${whiteSpace}+(if)\\b",
+        "styles": [1, "method", 2, "keyword"]
+      },
+      {
+        "pattern": "^${whiteSpace}*(${identifier})(?:${whiteSpace}*)(:=)",
+        "styles": [1, "method", 2, "punctuation"]
+      },
+      {
+        "useDelimited": "backtickString"
+      },
+      {
+        "pattern": "\"",
+        "style": "string",
+        "state": "doubleString"
+      },
+      {
+        "include": "expressionRules"
+      }
+    ],
+    "doubleString": [
+      {
+        "pattern": "\"",
+        "style": "string",
+        "state": "default"
+      },
+      {
+        "pattern": "\\\\.",
+        "style": "annotation"
+      },
+      {
+        "include": "urlRule"
+      },
+      {
+        "pattern": "${any}",
+        "style": "string"
+      }
+    ],
+    "urlOnly": [
+      {
+        "include": "urlRule"
+      }
+    ]
+  },
+  "scopeRules": {
+    "skips": [
+      { "kind": "lineComment", "start": "//" },
+      { "kind": "blockComment", "start": "/*", "end": "*/" },
+      { "kind": "string", "start": "\"", "end": "\"", "escape": "\\" },
+      { "kind": "string", "start": "'", "end": "'", "escape": "\\" }
+    ],
+    "rules": [
+      { "kind": "delimiter", "start": "{", "end": "}" },
+      { "kind": "delimiter", "start": "[", "end": "]" },
+      { "kind": "delimiter", "start": "(", "end": ")" }
+    ]
+  },
+  "bracketRules": {
+    "pairs": [
+      { "start": "(", "end": ")" },
+      { "start": "[", "end": "]" },
+      { "start": "{", "end": "}" }
+    ]
+  }
+}

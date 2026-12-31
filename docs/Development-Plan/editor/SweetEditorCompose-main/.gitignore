@@ -1,0 +1,53 @@
+# Gradle / Kotlin
+.gradle/
+.kotlin/
+**/build/
+!src/**/build/
+
+# Local machine
+local.properties
+.DS_Store
+Thumbs.db
+*.log
+hs_err_pid*
+replay_pid*
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# Android
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.jks
+*.keystore
+
+# Xcode
+xcuserdata
+*.xcodeproj/*
+!*.xcodeproj/project.pbxproj
+!*.xcodeproj/xcshareddata/
+!*.xcodeproj/project.xcworkspace/
+!*.xcworkspace/contents.xcworkspacedata
+**/xcshareddata/WorkspaceSettings.xcsettings
+
+# JS (kotlin-js-store/yarn.lock must stay tracked)
+node_modules/
+
+# Generated JNI staging; canonical binaries live in editor/natives/
+editor/src/androidMain/jniLibs/
+
+# In-tree SweetEditor core build output
+editor/native/build/
+
+# Python
+**/__pycache__/
+*.py[cod]
+
+
+/docs
+/androidApp/release/

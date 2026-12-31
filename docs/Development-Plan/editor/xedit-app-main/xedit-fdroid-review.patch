@@ -1,0 +1,82 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index 0dd3e69..d7ac9fb 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -25,8 +25,8 @@ android {
+         applicationId = "x.editor.app"
+         minSdk = libs.versions.minSdk.get().toInt()
+         targetSdk = libs.versions.targetSdk.get().toInt()
+-        versionCode = 4
+-        versionName = "1.0.4"
++        versionCode = 5
++        versionName = "1.0.5"
+     }
+ 
+     buildTypes {
+diff --git a/app/src/main/res/menu/crash_toolbar.xml b/app/src/main/res/menu/crash_toolbar.xml
+index 324bd13..e6b7e62 100644
+--- a/app/src/main/res/menu/crash_toolbar.xml
++++ b/app/src/main/res/menu/crash_toolbar.xml
+@@ -6,6 +6,7 @@
+     
+     <item
+         android:id="@+id/action_report"
++        android:visible="false"
+         android:title="@string/action_report"
+         android:icon="@drawable/ic_bug_report"
+         app:showAsAction="never"/>
+diff --git a/document/build.gradle.kts b/document/build.gradle.kts
+index fb64a99..ff30c30 100644
+--- a/document/build.gradle.kts
++++ b/document/build.gradle.kts
+@@ -13,6 +13,8 @@ android {
+     buildToolsVersion = libs.versions.buildTools.get()
+     
+     defaultConfig {
++        // unset, a library defaults to 1 and the manifest merger adds READ_PHONE_STATE
++        minSdk = libs.versions.minSdk.get().toInt()
+         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+         consumerProguardFiles("consumer-rules.pro")
+     }
+diff --git a/fastlane/metadata/android/en-US/changelogs/5.txt b/fastlane/metadata/android/en-US/changelogs/5.txt
+new file mode 100644
+index 0000000..89c6e4e
+--- /dev/null
++++ b/fastlane/metadata/android/en-US/changelogs/5.txt
+@@ -0,0 +1,2 @@
++- Removed an unused permission
++- Hid the unfinished crash report action
+diff --git a/fastlane/metadata/android/en-US/full_description.txt b/fastlane/metadata/android/en-US/full_description.txt
+index b9bef24..793e110 100644
+--- a/fastlane/metadata/android/en-US/full_description.txt
++++ b/fastlane/metadata/android/en-US/full_description.txt
+@@ -39,7 +39,7 @@ XEdit is a code editor for Android, built to stay smooth on large source files.
+ 
+ <b>Robustness</b>
+ <ul>
+-<li>Java crashes, native crashes and ANRs are caught and shown in a separate process, where they can be copied, exported or reported</li>
++<li>Java crashes, native crashes and ANRs are caught and shown in a separate process, where they can be copied or exported</li>
+ </ul>
+ 
+ <b>Good to know</b>
+diff --git a/fastlane/metadata/android/zh-CN/changelogs/5.txt b/fastlane/metadata/android/zh-CN/changelogs/5.txt
+new file mode 100644
+index 0000000..970537e
+--- /dev/null
++++ b/fastlane/metadata/android/zh-CN/changelogs/5.txt
+@@ -0,0 +1,2 @@
++- 移除未使用的权限
++- 隐藏尚未实现的崩溃报告功能
+diff --git a/fastlane/metadata/android/zh-CN/full_description.txt b/fastlane/metadata/android/zh-CN/full_description.txt
+index c929dd0..f01bac8 100644
+--- a/fastlane/metadata/android/zh-CN/full_description.txt
++++ b/fastlane/metadata/android/zh-CN/full_description.txt
+@@ -39,7 +39,7 @@ XEdit 是一款 Android 代码编辑器，专为大型源文件的流畅体验
+ 
+ <b>稳定性</b>
+ <ul>
+-<li>Java 崩溃、原生崩溃和 ANR 会被捕获，并在独立进程中显示，可复制、导出或反馈</li>
++<li>Java 崩溃、原生崩溃和 ANR 会被捕获，并在独立进程中显示，可复制或导出</li>
+ </ul>
+ 
+ <b>须知</b>

@@ -1,0 +1,96 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - master
+    paths-ignore:
+      - 'prebuilt/**'
+      - 'docs/**'
+      - '**.md'
+  pull_request:
+    branches:
+      - master
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core-tests:
+    name: Core Tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-latest, macos-15]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure CMake
+        shell: bash
+        run: |
+          cmake -S . -B build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DSWEETLINE_BUILD_TESTS=ON \
+            -DSWEETLINE_BUILD_SHARED=ON \
+            -DSWEETLINE_BUILD_STATIC=ON
+
+      - name: Build
+        shell: bash
+        run: cmake --build build --config Release --parallel
+
+      - name: Run Catch2 unit tests
+        shell: bash
+        run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Verify Windows MSVC /MT static CRT build & tests
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          cmake -S . -B build-mt \
+            -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded \
+            -DSWEETLINE_BUILD_TESTS=ON \
+            -DSWEETLINE_BUILD_SHARED=ON \
+            -DSWEETLINE_BUILD_STATIC=ON \
+            -DSWEETLINE_MERGE_STATIC_LIBS=ON
+          cmake --build build-mt --config Release --parallel
+          ctest --test-dir build-mt -C Release --output-on-failure
+
+  android-build:
+    name: Android Library Build
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android NDK 28.2.13676358 & CMake
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-34" \
+            "build-tools;34.0.0" \
+            "ndk;28.2.13676358" \
+            "cmake;3.22.1"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-home-cache-cleanup: true
+
+      - name: Build Android AAR (Release)
+        working-directory: platform/Android
+        run: |
+          chmod +x ./gradlew
+          ./gradlew :sweetline:assembleRelease --console=plain

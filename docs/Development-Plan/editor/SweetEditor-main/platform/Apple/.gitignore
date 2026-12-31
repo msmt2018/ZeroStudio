@@ -1,0 +1,34 @@
+.build-local
+
+# Xcode / Apple
+xcuserdata/
+*.xcuserstate
+*.xccheckout
+*.xcscmblueprint
+*.moved-aside
+DerivedData/
+*.hmap
+*.ipa
+*.dSYM.zip
+*.dSYM
+*.pbxuser
+!default.pbxuser
+*.mode1v3
+!default.mode1v3
+*.mode2v3
+!default.mode2v3
+*.perspectivev3
+!default.perspectivev3
+
+/.derived/
+
+# PM
+Pods/
+.build/
+.localhome/
+.swift-module-cache/
+.swiftpm/
+
+# Playgrounds
+timeline.xctimeline
+*.playground/playground.xcworkspace/

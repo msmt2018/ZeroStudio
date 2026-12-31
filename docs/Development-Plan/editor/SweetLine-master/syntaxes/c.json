@@ -1,0 +1,227 @@
+{
+  "name": "c",
+  "fileSuffixes": [".c", ".h"],
+  "variables": {
+    "identifier": "[a-zA-Z_]\\w*",
+    "whiteSpace": "[ \\t\\f]"
+  },
+  "keywords": {
+    "keyword": [
+      "auto", "break", "case", "const", "continue", "default", "do", "else",
+      "extern", "for", "goto", "if", "inline", "register", "restrict", "return",
+      "sizeof", "static", "switch", "typedef", "volatile", "while",
+      "_Alignas", "_Alignof", "_Atomic", "_Bool", "_Complex", "_Generic",
+      "_Imaginary", "_Noreturn", "_Static_assert", "_Thread_local",
+      "struct", "enum", "union"
+    ],
+    "typeKeyword": {
+      "style": "keyword",
+      "words": [
+        "void", "char", "short", "int", "long", "float", "double",
+        "signed", "unsigned", "bool", "size_t", "ssize_t", "ptrdiff_t",
+        "intptr_t", "uintptr_t", "int8_t", "int16_t", "int32_t", "int64_t",
+        "uint8_t", "uint16_t", "uint32_t", "uint64_t", "FILE", "NULL"
+      ]
+    },
+    "builtin": ["true", "false", "NULL"],
+    "methodParamKeyword": {
+      "style": "keyword",
+      "words": ["void", "const", "restrict", "volatile", "static", "extern", "inline", "unsigned", "signed"]
+    }
+  },
+  "delimited": [
+    {
+      "name": "doubleString",
+      "kind": "string",
+      "start": "\"",
+      "end": "\"",
+      "escape": "\\",
+      "multiLine": false,
+      "style": "string",
+      "innerState": "stringInner"
+    },
+    {
+      "name": "singleString",
+      "kind": "string",
+      "start": "'",
+      "end": "'",
+      "escape": "\\",
+      "multiLine": false,
+      "style": "string"
+    },
+    {
+      "name": "blockComment",
+      "kind": "blockComment",
+      "start": "/*",
+      "end": "*/",
+      "multiLine": true,
+      "style": "comment",
+      "innerState": "urlOnly"
+    },
+    {
+      "name": "lineComment",
+      "kind": "lineComment",
+      "start": "//",
+      "style": "comment",
+      "innerState": "urlOnly"
+    }
+  ],
+  "fragments": {
+    "urlRule": [
+      {
+        "pattern": "(?:(?:https?|ftp)://|www\\.)[A-Za-z0-9._~:/?#\\[\\]@!$&()*+,;=%-]*[A-Za-z0-9_~/#@%=+-]",
+        "style": "url"
+      }
+    ]
+  },
+  "states": {
+    "default": [
+      {
+        "pattern": "^${whiteSpace}*(#)${whiteSpace}*(include|define|undef|ifdef|ifndef|if|elif|else|endif|pragma|error|warning|line)",
+        "styles": [1, "preprocessor", 2, "preprocessor"]
+      },
+      {
+        "pattern": "(#include)${whiteSpace}+(<)([^>]*)(>)",
+        "styles": [1, "preprocessor", 2, "string", 3, "string", 4, "string"]
+      },
+      {
+        "pattern": "(#define)${whiteSpace}+(${identifier})(\\()",
+        "styles": [1, "preprocessor", 2, "macro", 3, "punctuation"]
+      },
+      {
+        "pattern": "(#define)${whiteSpace}+(${identifier})",
+        "styles": [1, "preprocessor", 2, "macro"]
+      },
+      {
+        "pattern": "\\b[A-Z][A-Z0-9_]{2,}\\b",
+        "style": "macro"
+      },
+      {
+        "pattern": "\\b(struct|enum|union)\\b${whiteSpace}+(${identifier})${whiteSpace}*(\\{)",
+        "styles": [1, "keyword", 2, "class", 3, "punctuation"]
+      },
+      {
+        "pattern": "\\b(struct|enum|union)\\b${whiteSpace}+(${identifier})${whiteSpace}+([*]*${identifier})${whiteSpace}*([;=,)\\[\\]])",
+        "styles": [1, "keyword", 2, "class", 3, "variable", 4, "punctuation"]
+      },
+      {
+        "pattern": "\\b(struct|enum|union)\\b${whiteSpace}+(${identifier})",
+        "styles": [1, "keyword", 2, "class"]
+      },
+      {
+        "pattern": "\\b(void|char|short|int|long|float|double|signed|unsigned|bool|size_t|ssize_t|ptrdiff_t|intptr_t|uintptr_t|int8_t|int16_t|int32_t|int64_t|uint8_t|uint16_t|uint32_t|uint64_t|FILE)\\b${whiteSpace}*([*]*)${whiteSpace}*(${identifier})${whiteSpace}*(\\()",
+        "styles": [1, "keyword", 2, "punctuation", 3, "method", 4, "punctuation"],
+        "state": "methodParams"
+      },
+      {
+        "pattern": "\\b(void|char|short|int|long|float|double|signed|unsigned|bool|size_t|ssize_t|ptrdiff_t|intptr_t|uintptr_t|int8_t|int16_t|int32_t|int64_t|uint8_t|uint16_t|uint32_t|uint64_t|FILE)\\b${whiteSpace}*([*]*)${whiteSpace}*(${identifier})${whiteSpace}*([;=,)\\[\\]])",
+        "styles": [1, "keyword", 2, "punctuation", 3, "variable", 4, "punctuation"]
+      },
+      {
+        "useKeywords": ["keyword", "typeKeyword", "builtin"]
+      },
+      {
+        "pattern": "(${identifier})${whiteSpace}+([*]*${identifier})${whiteSpace}*(\\()",
+        "styles": [1, "class", 2, "method", 3, "punctuation"],
+        "state": "methodParams"
+      },
+      {
+        "pattern": "(${identifier})${whiteSpace}+([*]*${identifier})${whiteSpace}*([;=,)\\[\\]])",
+        "styles": [1, "class", 2, "variable", 3, "punctuation"]
+      },
+      {
+        "pattern": "(${identifier})${whiteSpace}*(\\()",
+        "styles": [1, "method", 2, "punctuation"],
+        "state": "methodParams"
+      },
+      {
+        "useDelimited": ["doubleString", "singleString"]
+      },
+      {
+        "pattern": "\\b0[xX][0-9a-fA-F]+[uUlL]*\\b",
+        "style": "number"
+      },
+      {
+        "pattern": "\\b0[bB][01]+[uUlL]*\\b",
+        "style": "number"
+      },
+      {
+        "pattern": "\\b0[0-7]+[uUlL]*\\b",
+        "style": "number"
+      },
+      {
+        "pattern": "\\b(?:[0-9]+\\.?[0-9]*(?:[eE][+-]?[0-9]+)?[fFlLuU]*)\\b",
+        "style": "number"
+      },
+      {
+        "useDelimited": ["blockComment", "lineComment"]
+      },
+      {
+        "pattern": "->|\\+\\+|--|<<|>>|<=|>=|==|!=|&&|\\|\\||[.()\\[\\]?!@%^&|+\\-*/<>=,{};:~]",
+        "style": "punctuation"
+      }
+    ],
+    "methodParams": [
+      {
+        "pattern": "\\b(void|char|short|int|long|float|double|signed|unsigned|bool|size_t|ssize_t|ptrdiff_t|intptr_t|uintptr_t|int8_t|int16_t|int32_t|int64_t|uint8_t|uint16_t|uint32_t|uint64_t|FILE)\\b${whiteSpace}*([*]*)${whiteSpace}*(${identifier})",
+        "styles": [1, "keyword", 2, "punctuation", 3, "variable"]
+      },
+      {
+        "pattern": "\\b(struct|enum|union)\\b${whiteSpace}+(${identifier})${whiteSpace}*([*]*)${whiteSpace}*(${identifier})",
+        "styles": [1, "keyword", 2, "class", 3, "punctuation", 4, "variable"]
+      },
+      {
+        "pattern": "(${identifier})${whiteSpace}+([*]*${identifier})",
+        "styles": [1, "class", 2, "variable"]
+      },
+      {
+        "pattern": "\\)",
+        "style": "punctuation",
+        "state": "default"
+      },
+      {
+        "useKeywords": ["methodParamKeyword", "builtin"]
+      },
+      {
+        "pattern": "\\b(?:[0-9]+\\.?[0-9]*(?:[eE][+-]?[0-9]+)?[fFlLuU]*)\\b",
+        "style": "number"
+      },
+      {
+        "useDelimited": ["doubleString", "singleString"]
+      },
+      {
+        "pattern": "[,\\[\\]*&]",
+        "style": "punctuation"
+      },
+      {
+        "onLineEndState": "default"
+      }
+    ],
+    "stringInner": [
+      {
+        "include": "urlRule"
+      },
+      {
+        "pattern": "\\\\.",
+        "style": "string"
+      }
+    ],
+    "urlOnly": [
+      {
+        "include": "urlRule"
+      }
+    ]
+  },
+  "scopeRules": {
+    "rules": [
+      { "kind": "delimiter", "start": "{", "end": "}" }
+    ]
+  },
+  "bracketRules": {
+    "pairs": [
+      { "start": "(", "end": ")" },
+      { "start": "[", "end": "]" },
+      { "start": "{", "end": "}" }
+    ]
+  }
+}

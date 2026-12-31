@@ -1,0 +1,121 @@
+plugins {
+    id 'java-library'
+    id 'net.thebugmc.gradle.sonatype-central-portal-publisher' version '1.2.4'
+}
+
+description = 'Cross-platform code editor'
+group = 'com.qiplat'
+version = '1.0.0-rc1'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(22)
+    }
+}
+
+def repoRoot = rootProject.projectDir.toPath().resolve('../../').normalize().toFile()
+def generatedNativeResourcesDir = layout.buildDirectory.dir('generated/resources/main')
+
+sourceSets {
+    main {
+        resources.srcDir(generatedNativeResourcesDir)
+    }
+}
+
+repositories {
+    mavenCentral()
+    google()
+}
+
+dependencies {
+    api 'com.google.code.gson:gson:2.11.0'
+    testImplementation platform('org.junit:junit-bom:5.10.0')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+}
+
+tasks.register('syncNativeResources', Sync) {
+    into(generatedNativeResourcesDir)
+
+    from(new File(repoRoot, 'prebuilt/windows/x64')) {
+        include 'sweeteditor.dll'
+        into 'native/windows-x86_64'
+    }
+    from(new File(repoRoot, 'prebuilt/linux/x86_64')) {
+        include 'libsweeteditor.so'
+        into 'native/linux-x86_64'
+    }
+    from(new File(repoRoot, 'prebuilt/linux/aarch64')) {
+        include 'libsweeteditor.so'
+        into 'native/linux-aarch64'
+    }
+    from(new File(repoRoot, 'prebuilt/macos/x86_64')) {
+        include 'libsweeteditor.dylib'
+        into 'native/macos-x86_64'
+    }
+    from(new File(repoRoot, 'prebuilt/macos/arm64')) {
+        include 'libsweeteditor.dylib'
+        into 'native/macos-aarch64'
+    }
+}
+
+tasks.named('processResources') {
+    dependsOn(tasks.named('syncNativeResources'))
+}
+
+tasks.named('sourcesJar') {
+    dependsOn(tasks.named('syncNativeResources'))
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.compilerArgs += ['--enable-preview']
+}
+
+test {
+    useJUnitPlatform()
+    jvmArgs '--enable-preview', '--enable-native-access=ALL-UNNAMED'
+}
+
+javadoc {
+    failOnError false
+    options {
+        locale('zh_CN')
+        encoding('utf-8')
+        links('http://docs.oracle.com/javase/7/docs/api')
+    }
+}
+
+def mavenCentralUsername = providers.gradleProperty('mavenCentralUsername')
+def mavenCentralPassword = providers.gradleProperty('mavenCentralPassword')
+
+signing {
+    useGpgCmd()
+}
+
+centralPortal {
+    username = mavenCentralUsername.orNull
+    password = mavenCentralPassword.orNull
+    name = 'sweeteditor-swing'
+
+    pom {
+        url = 'https://github.com/FinalScave/SweetEditor'
+        licenses {
+            license {
+                name = 'MIT License'
+                url = 'https://opensource.org/license/mit'
+            }
+        }
+        developers {
+            developer {
+                name = 'Scave'
+                email = 'iscave@163.com'
+                organization = 'Mobile IPE'
+                organizationUrl = 'https://github.com/mobile-ipe'
+            }
+        }
+        scm {
+            connection = 'scm:git:https://github.com/FinalScave/SweetEditor.git'
+            developerConnection = 'scm:git:https://github.com/FinalScave/SweetEditor'
+            url = 'https://github.com/FinalScave/SweetEditor'
+        }
+    }
+}

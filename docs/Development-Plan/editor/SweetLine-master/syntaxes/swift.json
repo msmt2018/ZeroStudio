@@ -1,0 +1,400 @@
+{
+  "name": "swift",
+  "fileSuffixes": [".swift"],
+  "variables": {
+    "identifier": "[a-zA-Z_]\\w*",
+    "whiteSpace": "[ \\t\\f]"
+  },
+  "keywords": {
+    "keyword": [
+      "actor", "as", "associatedtype", "async", "await", "break", "case",
+      "catch", "class", "continue", "convenience", "deinit", "default",
+      "defer", "do", "dynamic", "else", "enum", "extension", "fallthrough",
+      "fileprivate", "final", "for", "func", "get", "guard", "if", "import",
+      "in", "indirect", "infix", "init", "inout", "internal", "is", "lazy",
+      "let", "mutating", "nonmutating", "nonisolated", "open", "operator",
+      "optional", "override", "package", "postfix", "precedencegroup",
+      "prefix", "private", "protocol", "public", "repeat", "required",
+      "rethrows", "return", "self", "Self", "set", "some", "any", "static",
+      "struct", "subscript", "super", "switch", "throw", "throws", "try",
+      "typealias", "unowned", "var", "weak", "where", "while", "willSet",
+      "didSet"
+    ],
+    "stdType": {
+      "style": "class",
+      "words": [
+        "Any", "AnyObject", "Bool", "Character", "Double", "Float", "Int",
+        "Int8", "Int16", "Int32", "Int64", "UInt", "UInt8", "UInt16", "UInt32",
+        "UInt64", "String", "Void", "Optional", "Array", "Dictionary", "Set",
+        "Result", "Never", "Error", "Codable", "Encodable", "Decodable",
+        "Hashable", "Equatable", "Comparable", "Identifiable",
+        "CustomStringConvertible", "Sequence", "Collection", "IteratorProtocol",
+        "ClosedRange", "Range", "Data", "URL", "Date", "UUID", "IndexPath",
+        "NSObject", "CGFloat", "CGRect", "CGSize", "CGPoint"
+      ]
+    },
+    "builtin": ["true", "false", "nil"],
+    "typeHeaderKeyword": {
+      "style": "keyword",
+      "words": ["where", "some", "any"]
+    },
+    "funcParamKeyword": {
+      "style": "keyword",
+      "words": ["inout", "some", "any", "escaping", "autoclosure"]
+    },
+    "funcReturnKeyword": {
+      "style": "keyword",
+      "words": ["throws", "rethrows", "async", "where", "some", "any"]
+    }
+  },
+  "delimited": [
+    {
+      "name": "multilineString",
+      "kind": "string",
+      "start": "\"\"\"",
+      "end": "\"\"\"",
+      "escape": "\\",
+      "multiLine": true,
+      "style": "string",
+      "innerState": "stringInner",
+      "skipInScope": false,
+      "skipInBracket": false
+    },
+    {
+      "name": "doubleString",
+      "kind": "string",
+      "start": "\"",
+      "end": "\"",
+      "escape": "\\",
+      "multiLine": false,
+      "style": "string",
+      "innerState": "stringInner"
+    },
+    {
+      "name": "blockComment",
+      "kind": "blockComment",
+      "start": "/*",
+      "end": "*/",
+      "multiLine": true,
+      "style": "comment",
+      "innerState": "urlOnly"
+    },
+    {
+      "name": "lineComment",
+      "kind": "lineComment",
+      "start": "//",
+      "style": "comment",
+      "innerState": "urlOnly"
+    }
+  ],
+  "fragments": {
+    "urlRule": [
+      {
+        "pattern": "(?:(?:https?|ftp)://|www\\.)[A-Za-z0-9._~:/?#\\[\\]@!$&()*+,;=%-]*[A-Za-z0-9_~/#@%=+-]",
+        "style": "url"
+      }
+    ],
+    "classIdentifierRule": [
+      {
+        "pattern": "${identifier}",
+        "style": "class"
+      }
+    ]
+  },
+  "states": {
+    "default": [
+      {
+        "pattern": "\\b(class|struct|enum|protocol|extension|actor)\\b${whiteSpace}+(${identifier})",
+        "styles": [1, "keyword", 2, "class"],
+        "state": "typeHeader"
+      },
+      {
+        "pattern": "\\b(func)\\b${whiteSpace}+(${identifier})${whiteSpace}*(<)([^()]*)(>)${whiteSpace}*(\\()",
+        "styles": [1, "keyword", 2, "method", 3, "punctuation", 5, "punctuation", 6, "punctuation"],
+        "subStates": [4, "genericType"],
+        "state": "funcParams"
+      },
+      {
+        "pattern": "\\b(func)\\b${whiteSpace}+(${identifier})${whiteSpace}*(\\()",
+        "styles": [1, "keyword", 2, "method", 3, "punctuation"],
+        "state": "funcParams"
+      },
+      {
+        "pattern": "\\b(init)(\\??)(\\()",
+        "styles": [1, "keyword", 2, "punctuation", 3, "punctuation"],
+        "state": "funcParams"
+      },
+      {
+        "pattern": "\\b(subscript)${whiteSpace}*(\\()",
+        "styles": [1, "keyword", 2, "punctuation"],
+        "state": "funcParams"
+      },
+      {
+        "pattern": "\\b(let|var)\\b${whiteSpace}+(${identifier})${whiteSpace}*(:)${whiteSpace}*(\\[?)(${identifier})(\\]?)${whiteSpace}*(<)([^()]*)(>)",
+        "styles": [1, "keyword", 2, "variable", 3, "punctuation", 4, "punctuation", 5, "class", 6, "punctuation", 7, "punctuation", 9, "punctuation"],
+        "subStates": [8, "genericType"]
+      },
+      {
+        "pattern": "\\b(let|var)\\b${whiteSpace}+(${identifier})${whiteSpace}*(:)${whiteSpace}*(\\[?)(${identifier})(\\]?)(\\??)",
+        "styles": [1, "keyword", 2, "variable", 3, "punctuation", 4, "punctuation", 5, "class", 6, "punctuation", 7, "punctuation"]
+      },
+      {
+        "pattern": "\\b(let|var)\\b${whiteSpace}+(${identifier})${whiteSpace}*([=,])",
+        "styles": [1, "keyword", 2, "variable", 3, "punctuation"]
+      },
+      {
+        "pattern": "\\b(let|var)\\b${whiteSpace}+(${identifier})",
+        "styles": [1, "keyword", 2, "variable"]
+      },
+      {
+        "pattern": "\\b(typealias)\\b${whiteSpace}+(${identifier})",
+        "styles": [1, "keyword", 2, "class"]
+      },
+      {
+        "pattern": "\\b(associatedtype)\\b${whiteSpace}+(${identifier})",
+        "styles": [1, "keyword", 2, "class"]
+      },
+      {
+        "pattern": "\\b(case)\\b${whiteSpace}+(${identifier})${whiteSpace}*(\\()",
+        "styles": [1, "keyword", 2, "variable", 3, "punctuation"]
+      },
+      {
+        "pattern": "\\b(case)\\b${whiteSpace}+(${identifier})",
+        "styles": [1, "keyword", 2, "variable"]
+      },
+      {
+        "pattern": "\\b(import)\\b${whiteSpace}+(${identifier}(?:\\.${identifier})*)",
+        "styles": [1, "keyword", 2, "variable"]
+      },
+      {
+        "useKeywords": ["keyword", "stdType", "builtin"]
+      },
+      {
+        "pattern": "(@)(${identifier})",
+        "styles": [1, "punctuation", 2, "annotation"]
+      },
+      {
+        "pattern": "(#(?:available|canImport|colorLiteral|column|dsohandle|else|elseif|endif|error|file|fileID|filePath|fileLiteral|function|if|imageLiteral|keyPath|line|selector|sourceLocation|warning))\\b",
+        "styles": [1, "annotation"]
+      },
+      {
+        "pattern": "(${identifier})(\\.)(${identifier})${whiteSpace}*(\\()",
+        "styles": [1, "variable", 2, "punctuation", 3, "method", 4, "punctuation"]
+      },
+      {
+        "pattern": "(${identifier})(\\.)(${identifier})",
+        "styles": [1, "variable", 2, "punctuation", 3, "variable"]
+      },
+      {
+        "pattern": "(${identifier})${whiteSpace}*(<)([^()]*)(>)${whiteSpace}*(\\()",
+        "styles": [1, "method", 2, "punctuation", 4, "punctuation", 5, "punctuation"],
+        "subStates": [3, "genericType"]
+      },
+      {
+        "pattern": "(${identifier})${whiteSpace}*(\\()",
+        "styles": [1, "method", 2, "punctuation"]
+      },
+      {
+        "useDelimited": ["multilineString", "doubleString"]
+      },
+      {
+        "pattern": "\\b0[xX][0-9a-fA-F_]+\\b",
+        "style": "number"
+      },
+      {
+        "pattern": "\\b0[oO][0-7_]+\\b",
+        "style": "number"
+      },
+      {
+        "pattern": "\\b0[bB][01_]+\\b",
+        "style": "number"
+      },
+      {
+        "pattern": "\\b(?:[0-9][0-9_]*\\.?[0-9_]*(?:[eE][+-]?[0-9_]+)?)\\b",
+        "style": "number"
+      },
+      {
+        "useDelimited": ["blockComment", "lineComment"]
+      },
+      {
+        "pattern": "->|\\.\\.\\.|\\.\\.<?|\\?\\?|\\+\\+|--|<<|>>|<=|>=|===?|!==?|&&|\\|\\||[.()\\[\\]?!@%^&|+\\-*/<>=,{};:~#]",
+        "style": "punctuation"
+      }
+    ],
+    "typeHeader": [
+      {
+        "useKeywords": "typeHeaderKeyword"
+      },
+      {
+        "pattern": "(${identifier})(\\.)(${identifier})",
+        "styles": [1, "class", 2, "punctuation", 3, "class"]
+      },
+      {
+        "include": "classIdentifierRule"
+      },
+      {
+        "pattern": "[,:<>&?]",
+        "style": "punctuation"
+      },
+      {
+        "pattern": "\\{",
+        "style": "punctuation",
+        "state": "default"
+      },
+      {
+        "useDelimited": "lineComment"
+      },
+      {
+        "onLineEndState": "typeHeader"
+      }
+    ],
+    "funcParams": [
+      {
+        "pattern": "(\\))${whiteSpace}+(throws|rethrows|async)\\b",
+        "styles": [1, "punctuation", 2, "keyword"],
+        "state": "funcReturn"
+      },
+      {
+        "pattern": "(\\))${whiteSpace}*(->)",
+        "styles": [1, "punctuation", 2, "punctuation"],
+        "state": "funcReturn"
+      },
+      {
+        "pattern": "\\)",
+        "style": "punctuation",
+        "state": "default"
+      },
+      {
+        "pattern": "(_)${whiteSpace}+(${identifier})${whiteSpace}*(:)${whiteSpace}*(?:(inout)${whiteSpace}+)?(${identifier})${whiteSpace}*(<)([^()]*)(>)",
+        "styles": [1, "keyword", 2, "variable", 3, "punctuation", 4, "keyword", 5, "class", 6, "punctuation", 8, "punctuation"],
+        "subStates": [7, "genericType"]
+      },
+      {
+        "pattern": "(_)${whiteSpace}+(${identifier})${whiteSpace}*(:)${whiteSpace}*(?:(inout)${whiteSpace}+)?(\\[?)(${identifier})(\\]?)(\\??)",
+        "styles": [1, "keyword", 2, "variable", 3, "punctuation", 4, "keyword", 5, "punctuation", 6, "class", 7, "punctuation", 8, "punctuation"]
+      },
+      {
+        "pattern": "(${identifier})${whiteSpace}+(${identifier})${whiteSpace}*(:)${whiteSpace}*(?:(inout)${whiteSpace}+)?(${identifier})${whiteSpace}*(<)([^()]*)(>)",
+        "styles": [1, "variable", 2, "variable", 3, "punctuation", 4, "keyword", 5, "class", 6, "punctuation", 8, "punctuation"],
+        "subStates": [7, "genericType"]
+      },
+      {
+        "pattern": "(${identifier})${whiteSpace}+(${identifier})${whiteSpace}*(:)${whiteSpace}*(?:(inout)${whiteSpace}+)?(\\[?)(${identifier})(\\]?)(\\??)",
+        "styles": [1, "variable", 2, "variable", 3, "punctuation", 4, "keyword", 5, "punctuation", 6, "class", 7, "punctuation", 8, "punctuation"]
+      },
+      {
+        "pattern": "(${identifier})${whiteSpace}*(:)${whiteSpace}*(?:(inout)${whiteSpace}+)?(${identifier})${whiteSpace}*(<)([^()]*)(>)",
+        "styles": [1, "variable", 2, "punctuation", 3, "keyword", 4, "class", 5, "punctuation", 7, "punctuation"],
+        "subStates": [6, "genericType"]
+      },
+      {
+        "pattern": "(${identifier})${whiteSpace}*(:)${whiteSpace}*(?:(inout)${whiteSpace}+)?(\\[?)(${identifier})(\\]?)(\\??)",
+        "styles": [1, "variable", 2, "punctuation", 3, "keyword", 4, "punctuation", 5, "class", 6, "punctuation", 7, "punctuation"]
+      },
+      {
+        "useKeywords": ["funcParamKeyword", "builtin"]
+      },
+      {
+        "pattern": "(@)(${identifier})",
+        "styles": [1, "punctuation", 2, "annotation"]
+      },
+      {
+        "pattern": "\\b(?:[0-9][0-9_]*\\.?[0-9_]*(?:[eE][+-]?[0-9_]+)?)\\b",
+        "style": "number"
+      },
+      {
+        "useDelimited": "doubleString"
+      },
+      {
+        "pattern": "[,\\[\\]=?@&.]",
+        "style": "punctuation"
+      },
+      {
+        "onLineEndState": "funcParams"
+      }
+    ],
+    "funcReturn": [
+      {
+        "pattern": "->",
+        "style": "punctuation"
+      },
+      {
+        "useKeywords": "funcReturnKeyword"
+      },
+      {
+        "pattern": "(${identifier})${whiteSpace}*(<)([^()]*)(>)",
+        "styles": [1, "class", 2, "punctuation", 4, "punctuation"],
+        "subStates": [3, "genericType"]
+      },
+      {
+        "pattern": "(${identifier})(\\.)(${identifier})",
+        "styles": [1, "class", 2, "punctuation", 3, "class"]
+      },
+      {
+        "include": "classIdentifierRule"
+      },
+      {
+        "pattern": "\\{",
+        "style": "punctuation",
+        "state": "default"
+      },
+      {
+        "pattern": "[\\[\\]?(),:<>&]",
+        "style": "punctuation"
+      },
+      {
+        "useDelimited": "lineComment"
+      },
+      {
+        "onLineEndState": "default"
+      }
+    ],
+    "genericType": [
+      {
+        "useKeywords": "typeHeaderKeyword"
+      },
+      {
+        "pattern": "(${identifier})${whiteSpace}*(<)([^()]*)(>)",
+        "styles": [1, "class", 2, "punctuation", 4, "punctuation"],
+        "subStates": [3, "genericType"]
+      },
+      {
+        "include": "classIdentifierRule"
+      },
+      {
+        "pattern": "[,\\[\\]&?:.]",
+        "style": "punctuation"
+      }
+    ],
+    "stringInner": [
+      {
+        "include": "urlRule"
+      },
+      {
+        "pattern": "\\\\\\([^)]*\\)",
+        "style": "annotation"
+      },
+      {
+        "pattern": "\\\\.",
+        "style": "string"
+      }
+    ],
+    "urlOnly": [
+      {
+        "include": "urlRule"
+      }
+    ]
+  },
+  "scopeRules": {
+    "rules": [
+      { "kind": "delimiter", "start": "{", "end": "}" }
+    ]
+  },
+  "bracketRules": {
+    "pairs": [
+      { "start": "(", "end": ")" },
+      { "start": "[", "end": "]" },
+      { "start": "{", "end": "}" }
+    ]
+  }
+}

@@ -1,0 +1,28 @@
+# SweetLine Native SDK CMake Package Version File (SameMajorVersion, architecture-independent)
+
+set(PACKAGE_VERSION "@SWEETLINE_VERSION@")
+
+if (PACKAGE_VERSION VERSION_LESS PACKAGE_FIND_VERSION)
+    set(PACKAGE_VERSION_COMPATIBLE FALSE)
+else ()
+    if ("@SWEETLINE_VERSION@" MATCHES "^([0-9]+)\\.")
+        set(_sl_pkg_major "${CMAKE_MATCH_1}")
+    else ()
+        set(_sl_pkg_major "0")
+    endif ()
+    if ("${PACKAGE_FIND_VERSION}" MATCHES "^([0-9]+)")
+        set(_sl_find_major "${CMAKE_MATCH_1}")
+    else ()
+        set(_sl_find_major "${_sl_pkg_major}")
+    endif ()
+
+    if (_sl_pkg_major STREQUAL _sl_find_major)
+        set(PACKAGE_VERSION_COMPATIBLE TRUE)
+    else ()
+        set(PACKAGE_VERSION_COMPATIBLE FALSE)
+    endif ()
+
+    if (PACKAGE_FIND_VERSION STREQUAL PACKAGE_VERSION)
+        set(PACKAGE_VERSION_EXACT TRUE)
+    endif ()
+endif ()

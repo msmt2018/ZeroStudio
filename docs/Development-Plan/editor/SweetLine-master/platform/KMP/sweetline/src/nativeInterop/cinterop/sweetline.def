@@ -1,0 +1,2 @@
+headers = sweetline/c_sweetline.h
+headerFilter = sweetline/c_sweetline.h

@@ -1,0 +1,91 @@
+name: Update Prebuilt Binaries
+
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - 'CMakeLists.txt'
+      - 'cmake/**'
+      - 'include/**'
+      - 'src/**'
+      - '3dparty/oniguruma/**'
+      - '3dparty/nlohmann_json/**'
+      - '3dparty/utfcpp/**'
+      - 'platform/Emscripten/**'
+  workflow_dispatch:
+    inputs:
+      commit_message:
+        description: Commit message for updated prebuilt binaries
+        required: false
+        type: string
+        default: 'chore(prebuilt): refresh native artifacts'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-prebuilt-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-native:
+    uses: ./.github/workflows/_build-native.yml
+    with:
+      artifact_name: prebuilt-refresh
+      retention_days: 3
+
+  commit-prebuilt:
+    name: Commit & Push Prebuilt Binaries
+    runs-on: ubuntu-22.04
+    needs: [build-native]
+    steps:
+      - name: Checkout target branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+
+      - name: Download verified prebuilt artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: prebuilt-refresh
+          path: ci-prebuilt
+
+      - name: Sync CI-managed platforms into prebuilt/ (keep prebuilt/ohos intact)
+        run: |
+          for plat in windows linux macos ios android; do
+            mkdir -p "prebuilt/$plat"
+            rsync -a --delete "ci-prebuilt/$plat/" "prebuilt/$plat/"
+          done
+          mkdir -p prebuilt/wasm
+          rsync -a --delete --exclude='sweetline.d.ts' "ci-prebuilt/wasm/" "prebuilt/wasm/"
+
+      - name: Commit and push updated prebuilt binaries
+        env:
+          BRANCH_NAME: ${{ github.ref_name }}
+          COMMIT_MSG: "${{ github.event.inputs.commit_message || 'chore(prebuilt): refresh native artifacts' }}"
+        run: |
+          if [ -z "$(git status --porcelain -- prebuilt/)" ]; then
+            echo "No prebuilt changes detected. Nothing to commit."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add -- prebuilt/windows prebuilt/linux prebuilt/macos prebuilt/ios prebuilt/android prebuilt/wasm
+          git commit -m "$COMMIT_MSG"
+
+          for attempt in 1 2 3; do
+            git fetch origin "$BRANCH_NAME"
+            git rebase "origin/$BRANCH_NAME"
+            if git push origin "HEAD:$BRANCH_NAME"; then
+              echo "Successfully pushed prebuilt updates to $BRANCH_NAME."
+              exit 0
+            fi
+            echo "Push attempt $attempt failed, retrying after rebase..."
+            sleep 3
+          done
+          echo "Failed to push prebuilt updates after 3 attempts." >&2
+          exit 1

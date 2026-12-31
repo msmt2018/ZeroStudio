@@ -1,0 +1,1230 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SweetLine Web Demo</title>
+  <style>
+    :root {
+      --line-h: 22px;
+      --bg: #f4efe5;
+      --panel: #f9f5ed;
+      --border: #d6ccb8;
+      --text: #232019;
+      --muted: #70624c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--text);
+      font-family: "Segoe UI", "Noto Sans", system-ui, sans-serif;
+      background:
+        radial-gradient(circle at 15% 10%, rgba(63,95,71,.18), transparent 40%),
+        radial-gradient(circle at 85% 78%, rgba(140,106,63,.18), transparent 42%),
+        linear-gradient(155deg, #f5f0e7, #ece3d4 52%, #f7f2e8);
+    }
+    .app {
+      width: min(1400px, calc(100vw - 20px));
+      margin: 10px auto;
+      padding: 10px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: rgba(249,245,237,.94);
+      box-shadow: 0 12px 26px rgba(35,32,25,.08);
+    }
+    .toolbar {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(120px, 1fr));
+      gap: 8px;
+      padding: 10px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #e7dcc7;
+    }
+    .title {
+      margin: 0 0 10px 0;
+      padding: 2px 2px 0 2px;
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: .2px;
+      color: #2e2a21;
+      user-select: none;
+    }
+    .control { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+    .control label { font-size: 12px; color: var(--muted); user-select: none; }
+    select, button, textarea { font: inherit; color: inherit; }
+    select, button {
+      height: 34px;
+      border: 1px solid #b9aa93;
+      border-radius: 8px;
+      background: #f8f3e9;
+      padding: 0 10px;
+    }
+    button { cursor: pointer; font-weight: 600; }
+    .accent { background: #dbe8dd; border-color: #8dac93; }
+    .split {
+      margin-top: 10px;
+      display: grid;
+      grid-template-columns: minmax(360px, 1fr) minmax(360px, 1fr);
+      gap: 10px;
+      min-height: 70vh;
+    }
+    .pane {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--panel);
+    }
+    .pane-h {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      background: #f2eadc;
+      color: #574a36;
+      font-size: 13px;
+      font-weight: 600;
+      user-select: none;
+    }
+    .pane-h .meta { font-size: 12px; font-weight: 500; color: #7c6d57; }
+    #editorInput {
+      flex: 1;
+      width: 100%;
+      border: 0;
+      outline: none;
+      resize: none;
+      margin: 0;
+      padding: 12px;
+      background: #fffdf8;
+      color: #2b261c;
+      white-space: pre;
+      overflow: auto;
+      tab-size: 4;
+      line-height: var(--line-h);
+      font: 14px/var(--line-h) "Cascadia Code", "JetBrains Mono", "Consolas", "SFMono-Regular", Menlo, Monaco, monospace;
+    }
+    .preview {
+      flex: 1;
+      overflow: auto;
+      position: relative;
+      background: #0f141c;
+      color: #d5d9e0;
+      tab-size: 4;
+      font: 14px/var(--line-h) "Cascadia Code", "JetBrains Mono", "Consolas", "SFMono-Regular", Menlo, Monaco, monospace;
+    }
+    .preview-inner {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      width: 100%;
+      min-width: max-content;
+    }
+    .line-numbers {
+      position: sticky;
+      left: 0;
+      z-index: 2;
+      width: 58px;
+      text-align: right;
+      user-select: none;
+      color: rgba(218,228,243,.46);
+      background: rgba(8,12,18,.96);
+      border-right: 1px solid rgba(255,255,255,.08);
+    }
+    .line-number, .code-line { height: var(--line-h); line-height: var(--line-h); white-space: pre; }
+    .line-number { padding: 0 10px 0 8px; }
+    .code-area { position: relative; padding: 0 12px; min-height: 100%; }
+    .code-body { position: relative; z-index: 1; }
+    .code-line { min-width: max-content; }
+    .guide-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .indent-guide {
+      position: absolute;
+      width: 1px;
+      background: rgba(218, 228, 243, 0.16);
+    }
+    .indent-guide-branch {
+      position: absolute;
+      height: 1px;
+      background: rgba(218, 228, 243, 0.24);
+    }
+    .bracket-match {
+      background: rgba(125, 211, 252, 0.22);
+      outline: 1px solid rgba(125, 211, 252, 0.75);
+      border-radius: 2px;
+    }
+    .status {
+      margin-top: 10px;
+      min-height: 38px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #efe4ce;
+      color: #5f533f;
+      font-size: 13px;
+    }
+    .status.good { background: #dbe8dd; color: #36503b; border-color: #aac0ae; }
+    .status.bad { background: #f2d7d7; color: #8c3f3f; border-color: #d5aaaa; }
+    .pill {
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid #a79880;
+      background: rgba(255,255,255,.45);
+      color: #5c4f3b;
+      font-size: 12px;
+      user-select: none;
+    }
+    @media (max-width: 1080px) {
+      .toolbar { grid-template-columns: repeat(2, minmax(140px, 1fr)); }
+      .split { grid-template-columns: 1fr; min-height: 74vh; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <h1 class="title">SweetLine Web Demo</h1>
+    <section class="toolbar">
+      <div class="control"><label for="exampleSelect">Example File</label><select id="exampleSelect"></select></div>
+      <div class="control"><label for="syntaxSelect">Manual Syntax</label><select id="syntaxSelect"></select></div>
+      <div class="control"><label for="themeSelect">Theme</label><select id="themeSelect"></select></div>
+      <div class="control"><label>&nbsp;</label><button id="loadExampleBtn" class="accent">Load Example</button></div>
+      <div class="control"><label>&nbsp;</label><button id="openCodeBtn">Open Local Code</button></div>
+      <div class="control"><label>&nbsp;</label><button id="openSyntaxBtn">Open Local Syntax</button></div>
+      <div class="control"><label>&nbsp;</label><button id="recompileBtn">Rebuild Analyzer</button></div>
+    </section>
+
+    <section class="split">
+      <article class="pane">
+        <div class="pane-h"><span>Editor (Incremental Source)</span><span id="editorMeta" class="meta">Chars: 0 | Lines: 1</span></div>
+        <textarea id="editorInput" spellcheck="false" wrap="off"></textarea>
+      </article>
+      <article class="pane">
+        <div class="pane-h"><span>Highlight Preview (Visible Slice)</span><span id="previewMeta" class="meta">Visible: -</span></div>
+        <div id="previewViewport" class="preview">
+          <div class="preview-inner">
+            <div id="lineNumbers" class="line-numbers">
+              <div id="lnTop"></div>
+              <div id="lnBody"></div>
+              <div id="lnBottom"></div>
+            </div>
+            <div class="code-area">
+              <div id="guideLayer" class="guide-layer"></div>
+              <div id="codeTop"></div>
+              <div id="codeBody" class="code-body"></div>
+              <div id="codeBottom"></div>
+            </div>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <section id="statusBar" class="status">
+      <span id="moduleState" class="pill">WASM: loading...</span>
+      <span id="statusText">Initializing...</span>
+    </section>
+  </div>
+
+  <input id="localCodeInput" type="file" accept="*/*" hidden />
+  <input id="localSyntaxInput" type="file" accept=".json,application/json" hidden />
+
+  <script type="module">
+    import createSweetLine from "../../prebuilt/wasm/sweetline.js";
+
+    const LINE_HEIGHT = 22;
+    const OVERSCAN = 40;
+    const CODE_AREA_PADDING_X = 12;
+    const DEMO_SYNTAX_BASE = "../../syntaxes/";
+    const DEMO_EXAMPLE_BASE = "../../tests/files/";
+
+    const BUILTIN_COMMON_SYNTAX_FILES = [
+      "abnf.json", "asm-aarch64.json", "asm-att.json", "asm-intel.json", "astro.json", "batch.json",
+      "bicep.json", "brainfuck.json", "c.json", "cangjie.json", "cmake.json", "cpp.json", "csharp.json", "css.json", "csv.json",
+      "cue.json", "dart.json", "diff.json", "dockerfile.json", "dts.json", "elisp.json", "env.json", "fsharp.json",
+      "gitignore.json", "glsl.json", "go.json", "graphql.json", "groovy.json", "haskell.json", "hcl.json", "hlsl.json",
+      "html.json", "iapp.json", "ini.json", "jasm.json", "java.json", "javascript.json", "json5.json",
+      "json-sweetline.json", "jsonc.json", "jsx.json", "just.json", "kotlin.json", "latex.json", "less.json",
+      "lua.json", "lyrics.json", "makefile.json", "markdown.json", "meson.json", "nginx.json", "nix.json",
+      "objc.json", "ocaml.json", "php.json", "powershell.json", "prisma.json", "properties.json", "protobuf.json",
+      "python.json", "racket.json", "rego.json", "ruby.json", "rust.json", "scala.json", "scss.json", "shell.json",
+      "smali.json", "sql.json", "solidity.json", "svelte.json", "svg.json", "swift.json", "systemverilog.json",
+      "terraform.json", "tiecode.json", "toml.json", "tsx.json", "typescript.json", "vb.json", "verilog.json",
+      "vue.json", "wenyan.json", "wgsl.json", "xml.json", "yaml.json", "zig.json"
+    ];
+
+    const STYLE_IDS = {
+      keyword: 1, string: 2, number: 3, comment: 4, class: 5, method: 6, variable: 7,
+      punctuation: 8, annotation: 9, preprocessor: 10, macro: 11, lifetime: 12, selector: 13, builtin: 14, url: 16
+    };
+    const BRACKET_PALETTE = [0xff7dd3fc, 0xfff9a8d4, 0xfffde047, 0xff86efac, 0xffc4b5fd, 0xfffdba74];
+
+    const EXAMPLE_FILES = [
+      "example.aarch64", "example.abnf", "example.astro", "example.bat", "example.bf", "example.bicep", "example.c",
+      "example.cj", "example.cmake", "example.cpp", "example.cs", "example.css", "example.csv", "example.cue", "example.dart",
+      "example.diff", "example.dockerfile", "example.dts", "example.el", "example.env", "example.fs", "example.gitignore",
+      "example.glsl", "example.go", "example.graphql", "example.groovy", "example.hcl", "example.hlsl", "example.hs", "example.html",
+      "example.ini", "example.jasm", "example.java", "example.js", "example.json5", "example.jsonc", "example.jsx", "example.kt",
+      "example.less", "example.lrc", "example.lua", "example.m", "example.md", "example.mk", "example.ml", "example.myu",
+      "example.nasm", "example.nginx", "example.nix", "example.php", "example.prisma", "example.properties", "example.proto",
+      "example.ps1", "example.py", "example.rb", "example.rego", "example.rkt", "example.rs", "example.s", "example.scala",
+      "example.scss", "example.sh", "example.smali", "example.sol", "example.sql", "example.sv", "example.svelte", "example.svg",
+      "example.swift", "example.t", "example.tex", "example.tf", "example.toml", "example.ts", "example.tsx", "example.v",
+      "example.vb", "example.vue", "example.wenyan", "example.wgsl", "example.xml", "example.yaml", "example.zig",
+      "Justfile", "meson.build"
+    ];
+
+    function makeTheme(name, bg, text, colors) {
+      const map = {};
+      for (let i = 0; i < colors.length; i++) {
+        map[i + 1] = colors[i];
+      }
+      return { name, backgroundColor: bg, textColor: text, colors: map };
+    }
+
+    const THEMES = [
+      makeTheme("SweetLine Dark", 0xff1e1e1e, 0xffd4d4d4, [0xff569cd6,0xffbd63c5,0xffe4fad5,0xff60ae6f,0xff4ec9b0,0xff9cdcfe,0xff9b9bc8,0xffd69d85,0xfffffd9b,0xff569cd6,0xff9b9bc8,0xff4ec9b0,0xff4ec9b0,0xff569cd6,0xff9cdcfe,0xff4fc1ff]),
+      makeTheme("Monokai", 0xff272822, 0xfff8f8f2, [0xfff92672,0xffe6db74,0xffae81ff,0xff75715e,0xffa6e22e,0xffa6e22e,0xfff8f8f2,0xfff8f8f2,0xffe6db74,0xfff92672,0xffae81ff,0xfffd971f,0xffa6e22e,0xff66d9ef,0xffa6e22e,0xff66d9ef]),
+      makeTheme("Dracula", 0xff282a36, 0xfff8f8f2, [0xffff79c6,0xfff1fa8c,0xffbd93f9,0xff6272a4,0xff8be9fd,0xff50fa7b,0xfff8f8f2,0xfff8f8f2,0xffffb86c,0xffff79c6,0xffbd93f9,0xffffb86c,0xff50fa7b,0xff8be9fd,0xff50fa7b,0xff8be9fd]),
+      makeTheme("One Dark", 0xff282c34, 0xffabb2bf, [0xffc678dd,0xff98c379,0xffd19a66,0xff5c6370,0xffe5c07b,0xff61afef,0xffe06c75,0xffabb2bf,0xffe5c07b,0xffc678dd,0xffd19a66,0xff56b6c2,0xffe5c07b,0xff56b6c2,0xff61afef,0xff61afef]),
+      makeTheme("Solarized Dark", 0xff002b36, 0xff839496, [0xff859900,0xff2aa198,0xffd33682,0xff586e75,0xffb58900,0xff268bd2,0xffcb4b16,0xff839496,0xffb58900,0xff859900,0xffcb4b16,0xffd33682,0xff268bd2,0xff268bd2,0xff268bd2,0xff268bd2]),
+      makeTheme("Nord", 0xff2e3440, 0xffd8dee9, [0xff81a1c1,0xffa3be8c,0xffb48ead,0xff616e88,0xff8fbcbb,0xff88c0d0,0xffd8dee9,0xffeceff4,0xffebcb8b,0xff81a1c1,0xffb48ead,0xffebcb8b,0xff8fbcbb,0xff5e81ac,0xff88c0d0,0xff88c0d0]),
+      makeTheme("GitHub Dark", 0xff0d1117, 0xffc9d1d9, [0xffff7b72,0xffa5d6ff,0xff79c0ff,0xff8b949e,0xffffa657,0xffd2a8ff,0xffffa657,0xffc9d1d9,0xffffa657,0xffff7b72,0xff79c0ff,0xffffa657,0xff7ee787,0xff79c0ff,0xff79c0ff,0xff79c0ff])
+    ];
+
+    const els = {
+      exampleSelect: document.getElementById("exampleSelect"),
+      syntaxSelect: document.getElementById("syntaxSelect"),
+      themeSelect: document.getElementById("themeSelect"),
+      loadExampleBtn: document.getElementById("loadExampleBtn"),
+      openCodeBtn: document.getElementById("openCodeBtn"),
+      openSyntaxBtn: document.getElementById("openSyntaxBtn"),
+      recompileBtn: document.getElementById("recompileBtn"),
+      editorInput: document.getElementById("editorInput"),
+      editorMeta: document.getElementById("editorMeta"),
+      previewMeta: document.getElementById("previewMeta"),
+      previewViewport: document.getElementById("previewViewport"),
+      lineNumbers: document.getElementById("lineNumbers"),
+      lnTop: document.getElementById("lnTop"),
+      lnBody: document.getElementById("lnBody"),
+      lnBottom: document.getElementById("lnBottom"),
+      guideLayer: document.getElementById("guideLayer"),
+      codeTop: document.getElementById("codeTop"),
+      codeBody: document.getElementById("codeBody"),
+      codeBottom: document.getElementById("codeBottom"),
+      statusBar: document.getElementById("statusBar"),
+      statusText: document.getElementById("statusText"),
+      moduleState: document.getElementById("moduleState"),
+      localCodeInput: document.getElementById("localCodeInput"),
+      localSyntaxInput: document.getElementById("localSyntaxInput")
+    };
+
+    const state = {
+      sl: null,
+      commonEngine: null,
+      manualEngine: null,
+      engine: null,
+      doc: null,
+      analyzer: null,
+      palette: null,
+      mode: "auto",
+      syntaxJson: "",
+      syntaxFile: "",
+      syntaxName: "",
+      syntaxFileToName: new Map(),
+      fileName: "example.java",
+      text: "",
+      lines: [""],
+      lineStarts: [0],
+      matchedBracket: null,
+      themeIndex: 0,
+      charWidth: 8.4,
+      renderRaf: 0,
+      scrollRaf: 0,
+      loadingToken: 0,
+      lastVisibleKey: "",
+      warmupSummary: null
+    };
+
+    function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+    function documentUri(fileName) { return `file:///${fileName}`; }
+
+    function escapeHtml(text) {
+      return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    function argbToCss(argb) {
+      const v = argb >>> 0;
+      const a = ((v >>> 24) & 255) / 255;
+      const r = (v >>> 16) & 255;
+      const g = (v >>> 8) & 255;
+      const b = v & 255;
+      return `rgba(${r}, ${g}, ${b}, ${a.toFixed(3)})`;
+    }
+
+    function currentTheme() { return THEMES[state.themeIndex] || THEMES[0]; }
+
+    function measureCharWidth() {
+      const probe = document.createElement("span");
+      probe.textContent = "MMMMMMMMMM";
+      probe.style.cssText = "position:absolute;visibility:hidden;white-space:pre;";
+      els.previewViewport.appendChild(probe);
+      const width = probe.getBoundingClientRect().width / 10;
+      probe.remove();
+      if (width > 0) { state.charWidth = width; }
+    }
+
+    function setStatus(text, level = "") {
+      els.statusText.textContent = text;
+      els.statusBar.classList.remove("good", "bad");
+      if (level) { els.statusBar.classList.add(level); }
+    }
+
+    function setControlsEnabled(enabled) {
+      els.exampleSelect.disabled = !enabled;
+      els.syntaxSelect.disabled = !enabled;
+      els.loadExampleBtn.disabled = !enabled;
+      els.openCodeBtn.disabled = !enabled;
+      els.openSyntaxBtn.disabled = !enabled;
+      els.recompileBtn.disabled = !enabled;
+      els.editorInput.disabled = !enabled;
+    }
+
+    function yieldToUi() {
+      return new Promise((resolve) => requestAnimationFrame(() => resolve()));
+    }
+
+    function setTextCaches(text) {
+      state.text = text;
+      state.lines = text.split("\n");
+      if (state.lines.length === 0) { state.lines = [""]; }
+      const starts = [0];
+      for (let i = 0; i < text.length; i++) {
+        if (text.charCodeAt(i) === 10) { starts.push(i + 1); }
+      }
+      state.lineStarts = starts;
+      els.editorMeta.textContent = `Chars: ${text.length} | Lines: ${state.lines.length}`;
+    }
+
+    function indexToPos(lineStarts, textLength, index) {
+      const idx = clamp(index, 0, textLength);
+      let lo = 0, hi = lineStarts.length - 1, line = 0;
+      while (lo <= hi) {
+        const mid = (lo + hi) >> 1;
+        if (lineStarts[mid] <= idx) { line = mid; lo = mid + 1; } else { hi = mid - 1; }
+      }
+      return { line, column: idx - lineStarts[line] };
+    }
+
+    function diffPatch(oldText, newText) {
+      if (oldText === newText) { return { startIndex: 0, oldEnd: 0, inserted: "" }; }
+      let start = 0;
+      while (start < oldText.length && start < newText.length && oldText.charCodeAt(start) === newText.charCodeAt(start)) {
+        start++;
+      }
+      let oldEnd = oldText.length - 1;
+      let newEnd = newText.length - 1;
+      while (oldEnd >= start && newEnd >= start && oldText.charCodeAt(oldEnd) === newText.charCodeAt(newEnd)) {
+        oldEnd--;
+        newEnd--;
+      }
+      return { startIndex: start, oldEnd: oldEnd + 1, inserted: newText.slice(start, newEnd + 1) };
+    }
+
+    function visibleRange() {
+      const total = Math.max(state.lines.length, 1);
+      const rawStart = Math.floor(els.previewViewport.scrollTop / LINE_HEIGHT) - OVERSCAN;
+      const startLine = clamp(rawStart, 0, Math.max(total - 1, 0));
+      const lineCount = clamp(
+        Math.ceil(els.previewViewport.clientHeight / LINE_HEIGHT) + OVERSCAN * 2,
+        1,
+        Math.max(total - startLine, 1)
+      );
+      return { startLine, lineCount };
+    }
+
+    function styleCssForId(styleId) {
+      const theme = currentTheme();
+      const palette = state.palette;
+      const inl = palette && palette.hasInlineStyles && styleId >= 0 && styleId < palette.styles.length
+        ? palette.styles[styleId]
+        : null;
+      let fg = theme.colors[styleId] ?? theme.textColor;
+      let bg = 0;
+      let bold = false;
+      let italic = false;
+      let strike = false;
+      if (inl && (inl.foreground !== 0 || inl.background !== 0 || inl.isBold || inl.isItalic || inl.isStrikethrough)) {
+        if (inl.foreground !== 0) { fg = inl.foreground; }
+        if (inl.background !== 0) { bg = inl.background; }
+        bold = !!inl.isBold;
+        italic = !!inl.isItalic;
+        strike = !!inl.isStrikethrough;
+      }
+      let style = `color:${argbToCss(fg)};`;
+      if (bg !== 0) { style += `background:${argbToCss(bg)};`; }
+      if (bold) { style += "font-weight:700;"; }
+      if (italic) { style += "font-style:italic;"; }
+      if (strike) { style += "text-decoration:line-through;"; }
+      return style;
+    }
+
+    function bracketColor(token) {
+      const st = state.sl ? state.sl.BracketMatchState : null;
+      if (st && token.state === st.UNMATCHED) {
+        return "rgba(255, 107, 107, 1)";
+      }
+      const color = BRACKET_PALETTE[Math.abs(token.depth || 0) % BRACKET_PALETTE.length];
+      if (st && token.state === st.UNKNOWN) {
+        return argbToCss((color & 0x00ffffff) | 0xaa000000);
+      }
+      return argbToCss(color);
+    }
+
+    function isMatchedBracketPos(lineNo, start, end, match) {
+      if (!match || !match.matched) { return false; }
+      const s = match.selfRange;
+      const p = match.partnerRange;
+      const hitSelf = s.start.line === lineNo && s.start.column === start && s.end.column === end;
+      const hitPartner = p.start.line === lineNo && p.start.column === start && p.end.column === end;
+      return hitSelf || hitPartner;
+    }
+
+    function readBracketTokens(lineBracket, lineNo, lineLength, match) {
+      if (!lineBracket || !Array.isArray(lineBracket.tokens)) { return []; }
+      const tokens = [];
+      for (const token of lineBracket.tokens) {
+        const start = clamp(token.range.start.column, 0, lineLength);
+        const end = clamp(token.range.end.column, start, lineLength);
+        if (end <= start) { continue; }
+        tokens.push({
+          start,
+          end,
+          color: bracketColor(token),
+          matched: isMatchedBracketPos(lineNo, start, end, match)
+        });
+      }
+      return tokens;
+    }
+
+    function styledText(text, style) {
+      if (text.length === 0) { return ""; }
+      const escaped = escapeHtml(text);
+      return style ? `<span style="${style}">${escaped}</span>` : escaped;
+    }
+
+    function renderTextWithBrackets(lineText, start, end, style, bracketTokens) {
+      let html = "";
+      let cursor = start;
+      for (const token of bracketTokens) {
+        if (token.end <= cursor || token.start >= end) { continue; }
+        const tokenStart = clamp(token.start, start, end);
+        const tokenEnd = clamp(token.end, tokenStart, end);
+        if (tokenStart > cursor) {
+          html += styledText(lineText.slice(cursor, tokenStart), style);
+        }
+        const cls = token.matched ? ' class="bracket-match"' : "";
+        html += `<span${cls} style="color:${token.color};">${escapeHtml(lineText.slice(tokenStart, tokenEnd))}</span>`;
+        cursor = tokenEnd;
+      }
+      if (cursor < end) {
+        html += styledText(lineText.slice(cursor, end), style);
+      }
+      return html;
+    }
+
+    function renderLineFlat(lineText, lineNo, flatTokens, tokOffset, tokCount, lineBracket, match) {
+      const bracketTokens = readBracketTokens(lineBracket, lineNo, lineText.length, match);
+      if (!flatTokens || tokCount === 0) {
+        const html = renderTextWithBrackets(lineText, 0, lineText.length, "", bracketTokens);
+        return lineText.length === 0 || html.length === 0 ? "&#8203;" : html;
+      }
+      let html = "";
+      let cursor = 0;
+      for (let i = 0; i < tokCount; i++) {
+        const base = (tokOffset + i) * 4;
+        const start = clamp(flatTokens[base], 0, lineText.length);
+        const end = clamp(start + flatTokens[base + 1], start, lineText.length);
+        const styleId = flatTokens[base + 2];
+        if (start > cursor) {
+          html += renderTextWithBrackets(lineText, cursor, start, "", bracketTokens);
+        }
+        if (end > start) {
+          html += renderTextWithBrackets(lineText, start, end, styleCssForId(styleId), bracketTokens);
+        }
+        cursor = end;
+      }
+      if (cursor < lineText.length) {
+        html += renderTextWithBrackets(lineText, cursor, lineText.length, "", bracketTokens);
+      }
+      return html.length === 0 ? "&#8203;" : html;
+    }
+
+    function renderIndentGuides(indentGuides, startLine, visibleCount) {
+      if (!indentGuides || !Array.isArray(indentGuides.guideLines) || indentGuides.guideLines.length === 0) {
+        els.guideLayer.innerHTML = "";
+        return;
+      }
+      const endLine = startLine + visibleCount - 1;
+      const cw = state.charWidth;
+      let html = "";
+      for (const guide of indentGuides.guideLines) {
+        const gStart = clamp(guide.startLine, startLine, endLine);
+        const gEnd = clamp(guide.endLine, gStart, endLine);
+        const top = gStart * LINE_HEIGHT;
+        const height = (gEnd - gStart + 1) * LINE_HEIGHT;
+        const left = CODE_AREA_PADDING_X + guide.column * cw;
+        html += `<div class="indent-guide" style="left:${left.toFixed(1)}px;top:${top}px;height:${height}px;"></div>`;
+        if (Array.isArray(guide.branches)) {
+          for (const br of guide.branches) {
+            if (br.line < startLine || br.line > endLine) { continue; }
+            const brTop = br.line * LINE_HEIGHT + Math.floor(LINE_HEIGHT / 2);
+            const brWidth = Math.max(cw * 0.7, (br.column - guide.column) * cw);
+            html += `<div class="indent-guide-branch" style="left:${left.toFixed(1)}px;top:${brTop}px;width:${brWidth.toFixed(1)}px;"></div>`;
+          }
+        }
+      }
+      els.guideLayer.innerHTML = html;
+    }
+
+    function updateLineNumberWidth(totalLines) {
+      const digits = String(Math.max(totalLines, 1)).length;
+      const width = Math.max(58, 26 + digits * 10);
+      els.lineNumbers.style.width = `${width}px`;
+    }
+
+    function renderSlice(slice, bracketSlice = null, indentGuides = null) {
+      const totalLines = Math.max(slice ? slice.totalLineCount : 0, state.lines.length, 1);
+      const start = Math.max(slice ? slice.startLine : 0, 0);
+      const lineEntries = slice ? slice.lineEntriesInt32() : null;
+      const flatTokens = slice ? slice.tokensInt32() : null;
+      const visibleCount = slice ? slice.lineCount() : 0;
+      const bracketLines = bracketSlice && Array.isArray(bracketSlice.lines) ? bracketSlice.lines : null;
+      const match = state.matchedBracket;
+
+      let codeHtml = "";
+      let numHtml = "";
+      for (let i = 0; i < visibleCount; i++) {
+        const lineNo = start + i;
+        const lineText = state.lines[lineNo] ?? "";
+        const tokOffset = lineEntries ? lineEntries[i * 4] : 0;
+        const tokCount = lineEntries ? lineEntries[i * 4 + 1] : 0;
+        const lineBracket = bracketLines && i < bracketLines.length ? bracketLines[i] : null;
+        codeHtml += `<div class="code-line">${renderLineFlat(lineText, lineNo, flatTokens, tokOffset, tokCount, lineBracket, match)}</div>`;
+        numHtml += `<div class="line-number">${lineNo + 1}</div>`;
+      }
+
+      const topPx = start * LINE_HEIGHT;
+      const bottomCount = Math.max(totalLines - start - visibleCount, 0);
+      const bottomPx = bottomCount * LINE_HEIGHT;
+
+      els.codeTop.style.height = `${topPx}px`;
+      els.codeBottom.style.height = `${bottomPx}px`;
+      els.lnTop.style.height = `${topPx}px`;
+      els.lnBottom.style.height = `${bottomPx}px`;
+      els.codeBody.innerHTML = codeHtml;
+      els.lnBody.innerHTML = numHtml;
+      renderIndentGuides(indentGuides, start, visibleCount);
+      updateLineNumberWidth(totalLines);
+
+      const end = Math.min(start + visibleCount - 1, totalLines - 1);
+      let meta = `Visible: ${start + 1}-${end + 1} / ${totalLines}`;
+      if (match && match.matched) {
+        const s = match.selfRange.start;
+        const p = match.partnerRange.start;
+        meta += ` | Match: L${s.line + 1}:${s.column + 1} \u2194 L${p.line + 1}:${p.column + 1}`;
+      }
+      els.previewMeta.textContent = meta;
+    }
+
+    function renderPlainVisible() {
+      const vr = visibleRange();
+      const totalLines = Math.max(state.lines.length, 1);
+      const start = vr.startLine;
+      const visibleCount = vr.lineCount;
+      let codeHtml = "";
+      let numHtml = "";
+      for (let i = 0; i < visibleCount; i++) {
+        const lineNo = start + i;
+        const lineText = state.lines[lineNo] ?? "";
+        codeHtml += `<div class="code-line">${lineText.length === 0 ? "&#8203;" : escapeHtml(lineText)}</div>`;
+        numHtml += `<div class="line-number">${lineNo + 1}</div>`;
+      }
+      const topPx = start * LINE_HEIGHT;
+      const bottomPx = Math.max(totalLines - start - visibleCount, 0) * LINE_HEIGHT;
+      els.codeTop.style.height = `${topPx}px`;
+      els.codeBottom.style.height = `${bottomPx}px`;
+      els.lnTop.style.height = `${topPx}px`;
+      els.lnBottom.style.height = `${bottomPx}px`;
+      els.codeBody.innerHTML = codeHtml;
+      els.lnBody.innerHTML = numHtml;
+      els.guideLayer.innerHTML = "";
+      updateLineNumberWidth(totalLines);
+      els.previewMeta.textContent = `Visible: ${start + 1}-${Math.min(start + visibleCount, totalLines)} / ${totalLines}`;
+    }
+
+    function applyTheme() {
+      const theme = currentTheme();
+      els.previewViewport.style.background = argbToCss(theme.backgroundColor);
+      els.previewViewport.style.color = argbToCss(theme.textColor);
+      refreshVisibleNoChange(true);
+    }
+
+    function createEngine() {
+      const engine = new state.sl.Engine();
+      for (const [name, id] of Object.entries(STYLE_IDS)) {
+        engine.registerStyle(name, id);
+      }
+      engine.defineMacro("WEB");
+      return engine;
+    }
+
+    function disposeAnalyzer() {
+      if (state.analyzer) {
+        state.analyzer.delete();
+        state.analyzer = null;
+      }
+      if (state.doc) {
+        state.doc.delete();
+        state.doc = null;
+      }
+      state.palette = null;
+      state.matchedBracket = null;
+    }
+
+    function disposeManualEngine() {
+      if (state.manualEngine) {
+        state.manualEngine.delete();
+        state.manualEngine = null;
+      }
+      if (state.mode === "localManual") {
+        state.engine = null;
+      }
+    }
+
+    function isRetryableImportError(error) {
+      return error && error.name === "SyntaxCompileError"
+        && error.errorCode === state.sl.ERR_IMPORT_SYNTAX_NOT_FOUND;
+    }
+
+    function wrapSyntaxCompileError(fileName, error) {
+      if (!error || typeof error !== "object") {
+        return new Error(`Failed to compile ${fileName}: ${String(error)}`);
+      }
+      const message = error.message || String(error);
+      if (error.name === "SyntaxCompileError") {
+        return new Error(`Failed to compile ${fileName}: [${error.errorCode}] ${message}`);
+      }
+      return new Error(`Failed to compile ${fileName}: ${message}`);
+    }
+
+    function hasInlineStylesJson(syntaxJson) {
+      try {
+        const parsed = JSON.parse(syntaxJson);
+        return Array.isArray(parsed?.styles) && parsed.styles.length > 0;
+      } catch {
+        return false;
+      }
+    }
+
+    async function loadBuiltinCommonSyntaxEntries() {
+      return Promise.all(BUILTIN_COMMON_SYNTAX_FILES.map(async (fileName) => ({
+        fileName,
+        syntaxJson: await fetchText(`${DEMO_SYNTAX_BASE}${fileName}`)
+      })));
+    }
+
+    async function compileSyntaxEntriesWithRetry(engine, entries) {
+      const total = entries.length;
+      let compiled = 0;
+      let pending = entries.slice();
+      const fileToName = new Map();
+      while (pending.length > 0) {
+        let roundProgress = 0;
+        const nextPending = [];
+        for (const entry of pending) {
+          setStatus(`Compiling ${compiled + 1}/${total}: ${entry.fileName}`);
+          await yieldToUi();
+          try {
+            const info = engine.compileJson(entry.syntaxJson, false);
+            fileToName.set(entry.fileName, info.name);
+            compiled += 1;
+            roundProgress += 1;
+          } catch (error) {
+            if (isRetryableImportError(error)) {
+              nextPending.push(entry);
+              continue;
+            }
+            throw wrapSyntaxCompileError(entry.fileName, error);
+          }
+        }
+        if (roundProgress === 0) {
+          const unresolved = nextPending.map((entry) => entry.fileName).join(", ");
+          throw new Error(`Unresolved syntax imports: ${unresolved}`);
+        }
+        pending = nextPending;
+      }
+      return { compiled, fileToName };
+    }
+
+    async function prepareBuiltInCommonEngine() {
+      const startedAt = performance.now();
+      setStatus(`Loading ${BUILTIN_COMMON_SYNTAX_FILES.length} common syntax files...`);
+      const entries = await loadBuiltinCommonSyntaxEntries();
+      const engine = createEngine();
+      try {
+        const { compiled, fileToName } = await compileSyntaxEntriesWithRetry(engine, entries);
+        state.commonEngine = engine;
+        state.syntaxFileToName = fileToName;
+        state.warmupSummary = {
+          compiledCount: compiled,
+          elapsedMs: performance.now() - startedAt
+        };
+      } catch (error) {
+        engine.delete();
+        throw error;
+      }
+    }
+
+    function updateMatchingBracketFromCaret() {
+      if (!state.analyzer || !state.sl) {
+        state.matchedBracket = null;
+        return;
+      }
+      const pos = indexToPos(state.lineStarts, state.text.length, els.editorInput.selectionStart || 0);
+      const unit = state.sl.ColumnUnit.UTF16_CODE_UNITS;
+      let match = state.analyzer.findMatchingBracket(pos.line, pos.column, unit);
+      if (!match.matched && pos.column > 0) {
+        match = state.analyzer.findMatchingBracket(pos.line, pos.column - 1, unit);
+      }
+      state.matchedBracket = match.matched ? match : null;
+    }
+
+    function buildDocumentAnalyzer(engine, syntaxOverride = null) {
+      const doc = new state.sl.Document(documentUri(state.fileName), state.text);
+      const config = { tabSize: 4, enableIndentGuides: true, enableBracketPairs: true };
+      const analyzer = syntaxOverride
+        ? engine.createDocumentAnalyzer(doc, syntaxOverride, config)
+        : engine.createDocumentAnalyzer(doc, config);
+      if (!analyzer) {
+        doc.delete();
+        return false;
+      }
+      state.doc = doc;
+      state.analyzer = analyzer;
+      state.palette = analyzer.palette();
+      return true;
+    }
+
+    function rebuildAutoAnalyzer(reason = "Auto route") {
+      if (!state.commonEngine) {
+        setStatus("Common syntax engine is not ready.", "bad");
+        return;
+      }
+      disposeAnalyzer();
+      disposeManualEngine();
+      state.mode = "auto";
+      state.engine = state.commonEngine;
+
+      if (!buildDocumentAnalyzer(state.engine)) {
+        state.lastVisibleKey = "";
+        renderPlainVisible();
+        setStatus(`No routed syntax matched ${state.fileName}.`, "bad");
+        return;
+      }
+
+      const t0 = performance.now();
+      const initial = state.analyzer.analyze(state.sl.ColumnUnit.UTF16_CODE_UNITS);
+      initial.delete();
+      const analyzeMs = performance.now() - t0;
+
+      updateMatchingBracketFromCaret();
+      state.lastVisibleKey = "";
+      refreshVisibleNoChange(true);
+      setStatus(`${reason}: auto route ${state.fileName} | full analyze ${analyzeMs.toFixed(2)} ms | lines ${state.lines.length}`, "good");
+    }
+
+    function rebuildBuiltinManualAnalyzer(reason = "Manual syntax") {
+      if (!state.commonEngine || !state.syntaxName) {
+        setStatus("No built-in manual syntax selected.", "bad");
+        return;
+      }
+      disposeAnalyzer();
+      disposeManualEngine();
+      state.mode = "builtinManual";
+      state.engine = state.commonEngine;
+
+      if (!buildDocumentAnalyzer(state.engine, state.syntaxName)) {
+        state.lastVisibleKey = "";
+        renderPlainVisible();
+        setStatus(`Manual syntax ${state.syntaxFile} (${state.syntaxName}) could not be resolved.`, "bad");
+        return;
+      }
+
+      const t0 = performance.now();
+      const initial = state.analyzer.analyze(state.sl.ColumnUnit.UTF16_CODE_UNITS);
+      initial.delete();
+      const analyzeMs = performance.now() - t0;
+
+      updateMatchingBracketFromCaret();
+      state.lastVisibleKey = "";
+      refreshVisibleNoChange(true);
+      setStatus(`${reason}: ${state.syntaxFile} (${state.syntaxName}) | full analyze ${analyzeMs.toFixed(2)} ms | lines ${state.lines.length}`, "good");
+    }
+
+    function rebuildLocalManualAnalyzer(reason = "Manual syntax") {
+      if (!state.syntaxJson) {
+        setStatus("No local syntax JSON loaded.", "bad");
+        return;
+      }
+      disposeAnalyzer();
+      disposeManualEngine();
+      state.mode = "localManual";
+      state.manualEngine = createEngine();
+      state.engine = state.manualEngine;
+
+      const compileStartedAt = performance.now();
+      let info;
+      try {
+        info = state.manualEngine.compileJson(state.syntaxJson, hasInlineStylesJson(state.syntaxJson));
+      } catch (error) {
+        throw wrapSyntaxCompileError(state.syntaxFile || "local syntax", error);
+      }
+      const compileMs = performance.now() - compileStartedAt;
+      state.syntaxName = info.name;
+
+      if (!buildDocumentAnalyzer(state.engine, info.name)) {
+        state.lastVisibleKey = "";
+        renderPlainVisible();
+        setStatus(`Local syntax ${state.syntaxFile || info.name} could not initialize analyzer.`, "bad");
+        return;
+      }
+
+      const t0 = performance.now();
+      const initial = state.analyzer.analyze(state.sl.ColumnUnit.UTF16_CODE_UNITS);
+      initial.delete();
+      const analyzeMs = performance.now() - t0;
+
+      updateMatchingBracketFromCaret();
+      state.lastVisibleKey = "";
+      refreshVisibleNoChange(true);
+      setStatus(`${reason}: ${state.syntaxFile || info.name} | compile ${compileMs.toFixed(2)} ms | full analyze ${analyzeMs.toFixed(2)} ms | lines ${state.lines.length}`, "good");
+    }
+
+    function rebuildAnalyzer(reason = "Rebuild") {
+      if (!state.sl) { return; }
+      try {
+        if (state.mode === "builtinManual") {
+          rebuildBuiltinManualAnalyzer(reason);
+          return;
+        }
+        if (state.mode === "localManual") {
+          rebuildLocalManualAnalyzer(reason);
+          return;
+        }
+        rebuildAutoAnalyzer(reason);
+      } catch (error) {
+        console.error(error);
+        setStatus(error.message, "bad");
+      }
+    }
+
+    async function fetchText(path) {
+      const res = await fetch(path, { cache: "no-store" });
+      if (!res.ok) { throw new Error(`HTTP ${res.status} on ${path}`); }
+      return res.text();
+    }
+
+    function refreshVisibleNoChange(force = false) {
+      if (!state.analyzer || !state.sl) {
+        renderPlainVisible();
+        return;
+      }
+      const vr = visibleRange();
+      const matchKey = state.matchedBracket
+        ? `${state.matchedBracket.selfRange.start.line}:${state.matchedBracket.selfRange.start.column}`
+        : "";
+      const key = `${vr.startLine}:${vr.lineCount}:${state.text.length}:${matchKey}`;
+      if (!force && key === state.lastVisibleKey) { return; }
+      state.lastVisibleKey = key;
+
+      const unit = state.sl.ColumnUnit.UTF16_CODE_UNITS;
+      const slice = state.analyzer.analyzeRange(vr, unit, state.sl.HighlightMode.EXACT);
+      try {
+        const bracketSlice = state.analyzer.analyzeBracketPairsRange(vr, unit);
+        const indentGuides = state.analyzer.analyzeIndentGuidesRange(vr);
+        renderSlice(slice, bracketSlice, indentGuides);
+      } finally {
+        slice.delete();
+      }
+    }
+
+    function scheduleVisibleRefresh() {
+      if (state.scrollRaf) { return; }
+      state.scrollRaf = requestAnimationFrame(() => {
+        state.scrollRaf = 0;
+        try {
+          refreshVisibleNoChange();
+        } catch (err) {
+          console.error(err);
+          setStatus(`Visible refresh failed: ${err.message}`, "bad");
+        }
+      });
+    }
+
+    function incrementalAnalyze(newText) {
+      if (!state.analyzer || !state.sl) {
+        setTextCaches(newText);
+        renderPlainVisible();
+        return;
+      }
+
+      const oldText = state.text;
+      const oldStarts = state.lineStarts;
+      const patch = diffPatch(oldText, newText);
+      setTextCaches(newText);
+
+      const startPos = indexToPos(oldStarts, oldText.length, patch.startIndex);
+      const endPos = indexToPos(oldStarts, oldText.length, patch.oldEnd);
+      const vr = visibleRange();
+      const unit = state.sl.ColumnUnit.UTF16_CODE_UNITS;
+
+      const t0 = performance.now();
+      const slice = state.analyzer.patchAndAnalyzeRange({ start: startPos, end: endPos }, patch.inserted, vr, unit);
+      try {
+        const bracketSlice = state.analyzer.analyzeBracketPairsRange(vr, unit);
+        const indentGuides = state.analyzer.analyzeIndentGuidesRange(vr);
+        updateMatchingBracketFromCaret();
+        const ms = performance.now() - t0;
+        state.lastVisibleKey = "";
+        renderSlice(slice, bracketSlice, indentGuides);
+        setStatus(`Incremental: ${ms.toFixed(2)} ms | start ${patch.startIndex} | replaced ${patch.oldEnd - patch.startIndex} | inserted ${patch.inserted.length}`, "good");
+      } finally {
+        slice.delete();
+      }
+    }
+
+    function activateBuiltinManualSyntax(syntaxFile) {
+      const syntaxName = state.syntaxFileToName.get(syntaxFile);
+      if (!syntaxName) {
+        setStatus(`Built-in syntax ${syntaxFile} is not available.`, "bad");
+        return;
+      }
+      state.syntaxFile = syntaxFile;
+      state.syntaxName = syntaxName;
+      state.syntaxJson = "";
+      rebuildBuiltinManualAnalyzer(`Manual syntax ${syntaxFile}`);
+    }
+
+    function activateLocalManualSyntax(syntaxFile, syntaxJson) {
+      try {
+        state.syntaxFile = syntaxFile;
+        state.syntaxJson = syntaxJson;
+        els.syntaxSelect.value = "";
+        rebuildLocalManualAnalyzer(`Local syntax ${syntaxFile}`);
+      } catch (error) {
+        console.error(error);
+        setStatus(`Local syntax failed: ${error.message}`, "bad");
+      }
+    }
+
+    async function loadExample(fileName) {
+      const token = ++state.loadingToken;
+      setStatus(`Loading ${fileName} ...`);
+      try {
+        const code = await fetchText(`${DEMO_EXAMPLE_BASE}${fileName}`);
+        if (token !== state.loadingToken) { return; }
+        state.fileName = fileName;
+        state.syntaxFile = "";
+        state.syntaxName = "";
+        state.syntaxJson = "";
+        els.syntaxSelect.value = "";
+        els.editorInput.value = code;
+        setTextCaches(els.editorInput.value);
+        rebuildAutoAnalyzer(`Loaded ${fileName}`);
+      } catch (err) {
+        console.error(err);
+        setStatus(`Load failed: ${err.message}`, "bad");
+      }
+    }
+
+    function setupSelectors() {
+      EXAMPLE_FILES.forEach((name) => {
+        const op = document.createElement("option");
+        op.value = name;
+        op.textContent = name;
+        if (name === "example.java") { op.selected = true; }
+        els.exampleSelect.appendChild(op);
+      });
+
+      const autoOption = document.createElement("option");
+      autoOption.value = "";
+      autoOption.textContent = "Auto route (built-in flow)";
+      autoOption.selected = true;
+      els.syntaxSelect.appendChild(autoOption);
+
+      BUILTIN_COMMON_SYNTAX_FILES.forEach((name) => {
+        const op = document.createElement("option");
+        op.value = name;
+        op.textContent = name;
+        els.syntaxSelect.appendChild(op);
+      });
+
+      THEMES.forEach((theme, idx) => {
+        const op = document.createElement("option");
+        op.value = String(idx);
+        op.textContent = theme.name;
+        if (idx === 0) { op.selected = true; }
+        els.themeSelect.appendChild(op);
+      });
+    }
+
+    function handleCaretMove() {
+      if (!state.analyzer) { return; }
+      const prev = state.matchedBracket;
+      updateMatchingBracketFromCaret();
+      const next = state.matchedBracket;
+      const changed = (!!prev !== !!next)
+        || (prev && next && (
+          prev.selfRange.start.line !== next.selfRange.start.line
+          || prev.selfRange.start.column !== next.selfRange.start.column
+        ));
+      if (changed) {
+        refreshVisibleNoChange(true);
+      }
+    }
+
+    function setupEvents() {
+      els.loadExampleBtn.addEventListener("click", () => loadExample(els.exampleSelect.value));
+      els.exampleSelect.addEventListener("change", () => loadExample(els.exampleSelect.value));
+      els.syntaxSelect.addEventListener("change", () => {
+        const syntaxFile = els.syntaxSelect.value;
+        if (!syntaxFile) {
+          rebuildAutoAnalyzer("Returned to auto route");
+          return;
+        }
+        activateBuiltinManualSyntax(syntaxFile);
+      });
+
+      els.themeSelect.addEventListener("change", () => {
+        state.themeIndex = Number(els.themeSelect.value) || 0;
+        applyTheme();
+      });
+
+      els.recompileBtn.addEventListener("click", () => rebuildAnalyzer("Rebuild"));
+
+      els.openCodeBtn.addEventListener("click", () => {
+        els.localCodeInput.value = "";
+        els.localCodeInput.click();
+      });
+
+      els.openSyntaxBtn.addEventListener("click", () => {
+        els.localSyntaxInput.value = "";
+        els.localSyntaxInput.click();
+      });
+
+      els.localCodeInput.addEventListener("change", async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) { return; }
+        try {
+          const text = await file.text();
+          state.fileName = file.name;
+          state.syntaxFile = "";
+          state.syntaxName = "";
+          state.syntaxJson = "";
+          els.syntaxSelect.value = "";
+          els.editorInput.value = text;
+          setTextCaches(els.editorInput.value);
+          rebuildAutoAnalyzer(`Loaded local file ${file.name}`);
+        } catch (error) {
+          console.error(error);
+          setStatus(`Local file load failed: ${error.message}`, "bad");
+        }
+      });
+
+      els.localSyntaxInput.addEventListener("change", async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) { return; }
+        try {
+          const syntaxJson = await file.text();
+          activateLocalManualSyntax(file.name, syntaxJson);
+        } catch (error) {
+          console.error(error);
+          setStatus(`Local syntax load failed: ${error.message}`, "bad");
+        }
+      });
+
+      els.editorInput.addEventListener("input", () => {
+        if (state.renderRaf) { cancelAnimationFrame(state.renderRaf); }
+        state.renderRaf = requestAnimationFrame(() => {
+          state.renderRaf = 0;
+          try {
+            incrementalAnalyze(els.editorInput.value);
+          } catch (err) {
+            console.error(err);
+            setStatus(`Incremental failed: ${err.message}`, "bad");
+          }
+        });
+      });
+
+      els.editorInput.addEventListener("click", handleCaretMove);
+      els.editorInput.addEventListener("keyup", handleCaretMove);
+      els.editorInput.addEventListener("select", handleCaretMove);
+
+      els.editorInput.addEventListener("keydown", (event) => {
+        if (event.key !== "Tab") { return; }
+        event.preventDefault();
+        const input = els.editorInput;
+        const start = input.selectionStart;
+        const end = input.selectionEnd;
+        input.value = `${input.value.slice(0, start)}\t${input.value.slice(end)}`;
+        input.selectionStart = input.selectionEnd = start + 1;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+
+      els.previewViewport.addEventListener("scroll", scheduleVisibleRefresh);
+      window.addEventListener("resize", () => {
+        measureCharWidth();
+        scheduleVisibleRefresh();
+      });
+    }
+
+    async function init() {
+      setupSelectors();
+      setupEvents();
+      measureCharWidth();
+      applyTheme();
+      setTextCaches("");
+      renderPlainVisible();
+      setControlsEnabled(false);
+
+      try {
+        state.sl = await createSweetLine();
+        els.moduleState.textContent = "WASM: ready";
+        await prepareBuiltInCommonEngine();
+        const summary = state.warmupSummary;
+        setStatus(`Compiled ${summary.compiledCount} common syntax files in ${summary.elapsedMs.toFixed(2)} ms. Loading default example...`, "good");
+        await loadExample("example.java");
+        setControlsEnabled(true);
+      } catch (err) {
+        console.error(err);
+        els.moduleState.textContent = "WASM: failed";
+        setStatus(`Failed to load WASM module: ${err.message}`, "bad");
+        if (state.commonEngine) {
+          setControlsEnabled(true);
+        }
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>

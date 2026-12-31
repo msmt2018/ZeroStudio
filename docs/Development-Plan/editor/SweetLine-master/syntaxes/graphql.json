@@ -1,0 +1,118 @@
+{
+  "name": "graphql",
+  "fileSuffixes": [".graphql", ".gql", ".graphqls"],
+  "variables": {
+    "identifier": "[_A-Za-z][_0-9A-Za-z]*",
+    "typeIdentifier": "[A-Z][_0-9A-Za-z]*",
+    "whiteSpace": "[ \\t\\f]",
+    "any": "[\\S\\s]"
+  },
+  "keywords": {
+    "keyword": ["schema", "extend", "implements", "on", "repeatable"],
+    "builtin": ["Int", "Float", "String", "Boolean", "ID"],
+    "builtin2": {
+      "style": "builtin",
+      "words": ["true", "false", "null"]
+    }
+  },
+  "delimited": [
+    {
+      "name": "lineComment",
+      "kind": "lineComment",
+      "start": "#",
+      "style": "comment",
+      "innerState": "urlOnly"
+    },
+    {
+      "name": "tripleDoubleString",
+      "kind": "string",
+      "start": "\"\"\"",
+      "end": "\"\"\"",
+      "multiLine": true,
+      "style": "string",
+      "innerState": "urlOnly"
+    },
+    {
+      "name": "doubleString",
+      "kind": "string",
+      "start": "\"",
+      "end": "\"",
+      "escape": "\\",
+      "multiLine": true,
+      "style": "string",
+      "innerState": "urlOnly"
+    }
+  ],
+  "fragments": {
+    "urlRule": [
+      {
+        "pattern": "(?:(?:https?|ftp)://|www\\.)[A-Za-z0-9._~:/?#\\[\\]@!$&()*+,;=%-]*[A-Za-z0-9_~/#@%=+-]",
+        "style": "url"
+      }
+    ],
+    "directiveRule": [
+      {
+        "pattern": "(@)(${identifier})",
+        "styles": [1, "punctuation", 2, "annotation"]
+      }
+    ],
+    "variableRule": [
+      {
+        "pattern": "(\\$)(${identifier})",
+        "styles": [1, "punctuation", 2, "variable"]
+      }
+    ]
+  },
+  "states": {
+    "default": [
+      {
+        "useDelimited": ["tripleDoubleString", "doubleString", "lineComment"]
+      },
+      {
+        "pattern": "(query|mutation|subscription|fragment)${whiteSpace}+(${identifier})",
+        "styles": [1, "keyword", 2, "class"]
+      },
+      {
+        "pattern": "(type|interface|union|enum|input|scalar|directive)${whiteSpace}+(${typeIdentifier}|${identifier})",
+        "styles": [1, "keyword", 2, "class"]
+      },
+      {
+        "useKeywords": "keyword"
+      },
+      {
+        "include": "directiveRule"
+      },
+      {
+        "include": "variableRule"
+      },
+      {
+        "pattern": "(?:${identifier})(?=${whiteSpace}*:)",
+        "style": "property"
+      },
+      {
+        "pattern": "(?:${identifier})(?=${whiteSpace}*\\()",
+        "style": "method"
+      },
+      {
+        "useKeywords": ["builtin", "builtin2"]
+      },
+      {
+        "pattern": "\\b${typeIdentifier}\\b",
+        "style": "class"
+      },
+      {
+        "pattern": "\\b-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?\\b",
+        "style": "number"
+      },
+      {
+        "pattern": "\\.\\.\\.|[!$():=@\\[\\]{},|&]",
+        "style": "punctuation"
+      }
+    ],
+    "urlOnly": [
+      {
+        "include": "urlRule"
+      }
+    ]
+  }
+}

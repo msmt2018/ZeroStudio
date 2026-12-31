@@ -1,0 +1,96 @@
+{
+  "name": "jsonc",
+  "fileSuffixes": [".jsonc"],
+  "variables": {
+    "whiteSpace": "[ \\t\\f]",
+    "any": "[\\S\\s]"
+  },
+  "delimited": [
+    {
+      "name": "lineComment",
+      "kind": "lineComment",
+      "start": "//",
+      "style": "comment",
+      "innerState": "urlOnly"
+    },
+    {
+      "name": "doubleString",
+      "kind": "string",
+      "start": "\"",
+      "end": "\"",
+      "escape": "\\",
+      "multiLine": true,
+      "style": "string",
+      "innerState": "urlOnly",
+      "skipInBracket": false
+    },
+    {
+      "name": "blockComment",
+      "kind": "blockComment",
+      "start": "/*",
+      "end": "*/",
+      "multiLine": true,
+      "style": "comment",
+      "innerState": "urlOnly"
+    }
+  ],
+  "fragments": {
+    "urlRule": [
+      {
+        "pattern": "(?:(?:https?|ftp)://|www\\.)[A-Za-z0-9._~:/?#\\[\\]@!$&()*+,;=%-]*[A-Za-z0-9_~/#@%=+-]",
+        "style": "url"
+      }
+    ]
+  },
+  "states": {
+    "default": [
+      {
+        "pattern": "(\")((?:[^\"\\\\]|\\\\.)*)(\")${whiteSpace}*(:)",
+        "styles": [1, "keyword", 3, "keyword", 4, "punctuation"],
+        "subStates": [2, "keyStringContent"]
+      },
+      {
+        "useDelimited": "doubleString"
+      },
+      {
+        "pattern": "(^|[^A-Za-z0-9_$])(true|false|null)(?=[^A-Za-z0-9_$]|$)",
+        "styles": [2, "keyword"]
+      },
+      {
+        "pattern": "-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?\\b",
+        "style": "number"
+      },
+      {
+        "useDelimited": ["blockComment", "lineComment"]
+      },
+      {
+        "pattern": "[\\[\\]{}(),:]",
+        "style": "punctuation"
+      }
+    ],
+    "keyStringContent": [
+      {
+        "pattern": "\\\\.",
+        "style": "keyword"
+      },
+      {
+        "pattern": "${any}",
+        "style": "keyword"
+      }
+    ],
+    "urlOnly": [
+      {
+        "include": "urlRule"
+      }
+    ]
+  },
+  "bracketRules": {
+    "skips": [
+      { "kind": "string", "start": "\"", "end": "\"", "escape": "\\" }
+    ],
+    "pairs": [
+      { "start": "[", "end": "]" },
+      { "start": "{", "end": "}" }
+    ]
+  }
+}

@@ -1,0 +1,233 @@
+name: Build Native Prebuilts (Reusable)
+
+on:
+  workflow_call:
+    inputs:
+      artifact_name:
+        description: Name of the combined verified prebuilt artifact
+        required: false
+        type: string
+        default: prebuilt-native
+      retention_days:
+        description: Artifact retention in days
+        required: false
+        type: number
+        default: 7
+      include_static_sdk:
+        description: Also build desktop static libraries and Windows import library for the Release SDK
+        required: false
+        type: boolean
+        default: false
+
+jobs:
+  build-windows:
+    name: Build Windows (x64)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build Windows native libraries
+        shell: pwsh
+        env:
+          INCLUDE_STATIC_SDK: ${{ inputs.include_static_sdk }}
+        run: |
+          $params = @{
+            Platform = "windows"
+            Build    = "build"
+            Output   = "prebuilt-out"
+          }
+          if ($env:INCLUDE_STATIC_SDK -eq "true") {
+            $params["IncludeStatic"] = $true
+          }
+          & scripts/build-shared.ps1 @params
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.artifact_name }}-windows
+          path: prebuilt-out/windows
+          retention-days: 1
+          if-no-files-found: error
+
+  build-linux:
+    name: Build Linux (x86_64 + aarch64)
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Linux cross-build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build gcc-aarch64-linux-gnu g++-aarch64-linux-gnu
+
+      - name: Build Linux native libraries
+        env:
+          INCLUDE_STATIC_SDK: ${{ inputs.include_static_sdk }}
+        run: |
+          extra_args=()
+          if [ "$INCLUDE_STATIC_SDK" = "true" ]; then
+            extra_args+=(--with-static)
+          fi
+          bash scripts/build-shared.sh -p linux -b build -o prebuilt-out "${extra_args[@]}"
+
+      - name: Upload Linux artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.artifact_name }}-linux
+          path: prebuilt-out/linux
+          retention-days: 1
+          if-no-files-found: error
+
+  build-apple:
+    name: Build Apple (macOS + iOS + XCFrameworks)
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build macOS & iOS libraries and XCFrameworks
+        env:
+          INCLUDE_STATIC_SDK: ${{ inputs.include_static_sdk }}
+        run: |
+          extra_args=()
+          if [ "$INCLUDE_STATIC_SDK" = "true" ]; then
+            extra_args+=(--with-static)
+          fi
+          bash scripts/build-shared.sh -p all -b build -o prebuilt-out "${extra_args[@]}"
+
+      - name: Upload Apple artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.artifact_name }}-apple
+          path: |
+            prebuilt-out/macos
+            prebuilt-out/ios
+          retention-days: 1
+          if-no-files-found: error
+
+  build-android:
+    name: Build Android (arm64-v8a + x86_64 C API)
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Ninja & Android NDK 28.2.13676358
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build
+          if [ ! -d "$ANDROID_HOME/ndk/28.2.13676358" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358"
+          fi
+
+      - name: Build Android shared libraries
+        run: |
+          bash scripts/build-shared.sh \
+            -p android \
+            -b build \
+            -o prebuilt-out \
+            --android-ndk "$ANDROID_HOME/ndk/28.2.13676358"
+
+      - name: Upload Android artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.artifact_name }}-android
+          path: prebuilt-out/android
+          retention-days: 1
+          if-no-files-found: error
+
+  build-wasm:
+    name: Build WebAssembly (Emscripten)
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Ninja
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build
+
+      - name: Setup Emscripten SDK
+        uses: mymindstorm/setup-emsdk@v14
+
+      - name: Build WebAssembly artifacts
+        run: |
+          bash scripts/build-shared.sh -p wasm -b build -o prebuilt-out
+          cp -f prebuilt/wasm/sweetline.d.ts prebuilt-out/wasm/sweetline.d.ts
+
+      - name: Upload WASM artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.artifact_name }}-wasm
+          path: prebuilt-out/wasm
+          retention-days: 1
+          if-no-files-found: error
+
+  verify-and-bundle:
+    name: Verify C ABI & Bundle Prebuilts
+    runs-on: ubuntu-22.04
+    needs: [build-windows, build-linux, build-apple, build-android, build-wasm]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download Windows artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.artifact_name }}-windows
+          path: merged-prebuilt/windows
+
+      - name: Download Linux artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.artifact_name }}-linux
+          path: merged-prebuilt/linux
+
+      - name: Download Apple artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.artifact_name }}-apple
+          path: merged-prebuilt
+
+      - name: Download Android artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.artifact_name }}-android
+          path: merged-prebuilt/android
+
+      - name: Download WASM artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.artifact_name }}-wasm
+          path: merged-prebuilt/wasm
+
+      - name: Install LLVM binary inspection tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y llvm unzip
+
+      - name: Verify C ABI exported symbols across all CI-built platforms
+        env:
+          INCLUDE_STATIC_SDK: ${{ inputs.include_static_sdk }}
+        run: |
+          extra_args=()
+          if [ "$INCLUDE_STATIC_SDK" = "true" ]; then
+            extra_args+=(--require-static-sdk)
+          fi
+          bash scripts/verify-native-abi.sh \
+            --prebuilt-dir merged-prebuilt \
+            --header include/sweetline/c_sweetline.h \
+            --platforms windows,linux,macos,ios,android,wasm \
+            "${extra_args[@]}"
+
+      - name: Upload combined verified prebuilts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.artifact_name }}
+          path: merged-prebuilt
+          retention-days: ${{ inputs.retention_days }}
+          if-no-files-found: error
