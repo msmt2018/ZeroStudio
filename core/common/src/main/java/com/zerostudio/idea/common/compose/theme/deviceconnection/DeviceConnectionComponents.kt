@@ -1,4 +1,4 @@
-package com.zerostudio.idea.ui.theme.deviceconnection
+package com.zerostudio.idea.common.compose.theme.deviceconnection
 
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat

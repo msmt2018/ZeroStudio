@@ -15,13 +15,15 @@
  *   along with AndroidIDE.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package com.zerostudio.idea.ui.themes.old
+package com.zerostudio.idea.legacy.theme
 
 import android.app.Activity
 import android.util.TypedValue
 import com.google.android.material.color.DynamicColors
 import com.google.auto.service.AutoService
 import com.zerostudio.idea.preferences.internal.GeneralPreferences
+import com.zerostudio.idea.ui.themes.old.IDETheme
+import com.zerostudio.idea.ui.themes.old.IThemeManager
 import com.zerostudio.idea.utils.isSystemInDarkMode
 import com.zerostudio.idea.utils.updateSystemBarColors
 

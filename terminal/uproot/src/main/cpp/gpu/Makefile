@@ -17,7 +17,9 @@
 #     - Guest ICD loaders (caller): libglvnd (EGL), Vulkan-Loader, libva (VA-API)  [MIT / Apache-2.0]
 #     - Optional native SoC bypass (--gpu=turnip/panvk): user-installed Mesa ICDs  [MIT]
 
-HOST_CC  ?= clang
+HOST_CC  ?= cc
+TEST_CC  ?= cc
+BIONIC_CC ?= clang
 GUEST_CC ?= gcc
 MUSL_CC  ?= musl-gcc
 CFLAGS   := -std=c11 -O2 -Wall -Wextra -Werror
@@ -40,7 +42,7 @@ fi
 
 all: host guest vk mc vaapi
 
-# Standalone Termux Native Bionic guest ICDs (compiled directly with HOST_CC / Android Bionic).
+# Standalone Termux Native Bionic guest ICDs (compiled with the Android NDK BIONIC_CC).
 bionic: guest-bionic vk-bionic mc-bionic vaapi-bionic
 
 codegen:
@@ -249,7 +251,7 @@ libEGL_uproot_bionic.so.0: common/uproot_gpu_proto.h common/uproot_gpu_ring.h co
                            common/uproot_gpu_ring.c guest/gles_egl_types.h guest/uproot_egl.h \
                            guest/uproot_egl.c guest/uproot_gles.c guest/gles_guest_gen.inc \
                            guest/gles_direct_exports.inc guest/wsi.h guest/wsi_x11.c guest/wsi_wayland.c
-	$(HOST_CC) $(GFLAGS) -DUGPU_EXPORT_DIRECT_API=1 -Wl,-soname,libEGL_uproot.so.0 \
+	$(BIONIC_CC) $(GFLAGS) -DUGPU_EXPORT_DIRECT_API=1 -Wl,-soname,libEGL_uproot.so.0 \
 	  common/uproot_gpu_ring.c guest/uproot_egl.c guest/uproot_gles.c \
 	  guest/wsi_x11.c guest/wsi_wayland.c -pthread -ldl -o $@ && chmod 0755 $@
 
@@ -258,7 +260,7 @@ vk-bionic: libvulkan_uproot_bionic.so
 libvulkan_uproot_bionic.so: common/uproot_gpu_proto.h common/uproot_gpu_ring.h common/vk_proto.h \
                             common/uproot_gpu_ring.c guest/uproot_vk.c guest/wsi.h \
                             guest/wsi_x11.c guest/wsi_wayland.c
-	$(HOST_CC) $(GFLAGS) -Wl,-soname,libvulkan_uproot.so \
+	$(BIONIC_CC) $(GFLAGS) -Wl,-soname,libvulkan_uproot.so \
 	  common/uproot_gpu_ring.c guest/uproot_vk.c \
 	  guest/wsi_x11.c guest/wsi_wayland.c -pthread -ldl -o $@ && chmod 0755 $@
 
@@ -266,7 +268,7 @@ mc-bionic: libuproot_mediacodec_bionic.so
 
 libuproot_mediacodec_bionic.so: common/uproot_gpu_proto.h common/uproot_gpu_ring.h common/mc_proto.h \
                                 common/uproot_gpu_ring.c guest/uproot_mediacodec.h guest/uproot_mediacodec.c
-	$(HOST_CC) $(GFLAGS) -Wl,-soname,libuproot_mediacodec.so \
+	$(BIONIC_CC) $(GFLAGS) -Wl,-soname,libuproot_mediacodec.so \
 	  common/uproot_gpu_ring.c guest/uproot_mediacodec.c -pthread -o $@ && chmod 0755 $@
 
 vaapi-bionic: uproot_drv_video_bionic.so
@@ -274,14 +276,14 @@ vaapi-bionic: uproot_drv_video_bionic.so
 uproot_drv_video_bionic.so: common/uproot_gpu_proto.h common/uproot_gpu_ring.h common/mc_proto.h \
                             common/uproot_gpu_ring.c guest/uproot_mediacodec.h guest/uproot_mediacodec.c \
                             guest/va_abi.h guest/uproot_vaapi.c
-	$(HOST_CC) $(GFLAGS) -DUMC_NO_PUBLIC_EXPORTS -Wl,-soname,uproot_drv_video.so \
+	$(BIONIC_CC) $(GFLAGS) -DUMC_NO_PUBLIC_EXPORTS -Wl,-soname,uproot_drv_video.so \
 	  common/uproot_gpu_ring.c guest/uproot_mediacodec.c guest/uproot_vaapi.c -pthread -o $@ && chmod 0755 $@
 
 test: tests/test_tahap1_transport
 	./tests/test_tahap1_transport
 
 tests/test_tahap1_transport: common/uproot_gpu_ring.c tests/test_tahap1_transport.c
-	$(HOST_CC) $(CFLAGS) -pthread common/uproot_gpu_ring.c tests/test_tahap1_transport.c -ldl -o $@
+	$(TEST_CC) $(CFLAGS) -pthread common/uproot_gpu_ring.c tests/test_tahap1_transport.c -ldl -o $@
 
 install: host guest vk mc vaapi
 	install -d "$(PREFIX)/bin" "$(PREFIX)/lib/uproot"

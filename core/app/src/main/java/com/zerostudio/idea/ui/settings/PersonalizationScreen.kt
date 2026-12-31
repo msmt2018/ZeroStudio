@@ -5,7 +5,6 @@
  */
 package com.zerostudio.idea.ui.settings
 
-import android.content.Context
 import android.graphics.Color as AndroidColor
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -50,9 +49,9 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -65,7 +64,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import android.widget.Toast
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.height
 import com.zerostudio.idea.common.compose.adaptive.ZeroStudioFoldAwareTwoPaneLayout
 import com.zerostudio.idea.common.compose.adaptive.rememberZeroStudioFoldableInfo
@@ -74,7 +72,6 @@ import com.zerostudio.idea.common.compose.adaptive.rememberZeroStudioWindowClass
 import com.zerostudio.idea.common.compose.theme.ZeroStudioColorMode
 import com.zerostudio.idea.common.compose.theme.ZeroStudioMonetTheme
 import com.zerostudio.idea.common.compose.theme.ZeroStudioPresetTheme
-import com.zerostudio.idea.common.compose.theme.ZeroStudioTheme
 import com.zerostudio.idea.common.compose.theme.ZeroStudioThemePreferenceStore
 import com.zerostudio.idea.common.compose.theme.ZeroStudioThemeSettings
 import org.json.JSONObject
@@ -84,15 +81,12 @@ import org.json.JSONObject
 fun PersonalizationScreen(onPredictiveBackChanged: (Boolean) -> Unit = {}) {
   val context = LocalContext.current
   val haptic = LocalHapticFeedback.current
-  var settings by remember {
-    mutableStateOf(ZeroStudioThemePreferenceStore.read(context))
-  }
+  val settings by ZeroStudioThemePreferenceStore.observe(context).collectAsStateWithLifecycle()
   var showCreateDialog by rememberSaveable { mutableStateOf(false) }
-  var customName by rememberSaveable { mutableStateOf(settings.customThemeName) }
+  var customName by rememberSaveable(settings.customThemeName) { mutableStateOf(settings.customThemeName) }
   var customHex by rememberSaveable { mutableStateOf("#6750A4") }
 
   fun updateSettings(next: ZeroStudioThemeSettings) {
-    settings = next
     ZeroStudioThemePreferenceStore.write(context, next)
   }
 
@@ -123,170 +117,161 @@ fun PersonalizationScreen(onPredictiveBackChanged: (Boolean) -> Unit = {}) {
     }
   }
 
-  ZeroStudioTheme(
-    colorMode = settings.colorMode,
-    preset = settings.preset,
-    monet = settings.monet,
-    dynamicColor = settings.dynamicColor,
-    amoledDark = settings.amoledDark,
-    seedColor = settings.customSeedColor
+  Column(
+    modifier = Modifier
+      .fillMaxSize()
+      .verticalScroll(rememberScrollState())
+      .padding(horizontal = 14.dp, vertical = 10.dp),
+    verticalArrangement = Arrangement.spacedBy(14.dp)
   ) {
-    Column(
-      modifier = Modifier
-        .fillMaxSize()
-        .verticalScroll(rememberScrollState())
-        .padding(horizontal = 14.dp, vertical = 10.dp),
-      verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-      PersonalizationHeader(
-        selectedName = settings.customThemeName.takeIf { settings.customSeedArgb != null }
-          ?: settings.monet?.label
-          ?: settings.preset.label
-      )
+    PersonalizationHeader(
+      selectedName = settings.customThemeName.takeIf { settings.customSeedArgb != null }
+        ?: settings.monet?.label
+        ?: settings.preset.label
+    )
 
-      ColorModeSection(
-        selected = settings.colorMode,
-        onSelected = { mode ->
-          haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
-          updateSettings(settings.copy(colorMode = mode))
-        }
-      )
-
-      ThemeSystemOptions(
-        dynamicColor = settings.dynamicColor,
-        amoledDark = settings.amoledDark,
-        isDark = settings.colorMode == ZeroStudioColorMode.DARK ||
-          (settings.colorMode == ZeroStudioColorMode.SYSTEM && androidx.compose.foundation.isSystemInDarkTheme()),
-        onDynamicColorChanged = { enabled ->
-          updateSettings(settings.copy(dynamicColor = enabled, monet = null, customSeedArgb = null))
-        },
-        onAmoledChanged = { enabled ->
-          updateSettings(settings.copy(amoledDark = enabled))
-        }
-      )
-
-      val foldableInfo = rememberZeroStudioFoldableInfo()
-      val windowClass = if (foldableInfo.isSeparating) ZeroStudioWindowClass.EXPANDED else rememberZeroStudioWindowClass()
-      if (windowClass == ZeroStudioWindowClass.EXPANDED) {
-        ZeroStudioFoldAwareTwoPaneLayout(
-          masterWidth = 430.dp,
-          master = {
-            Column(
-              modifier = Modifier.verticalScroll(rememberScrollState()).padding(end = 12.dp),
-              verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-              ThemePresetSection(
-                settings = settings,
-                onSelect = { theme ->
-                  val next = settings.copy(
-                    preset = theme,
-                    monet = null,
-                    dynamicColor = false,
-                    customThemeName = "",
-                    customSeedArgb = null
-                  )
-                  updateSettings(next)
-                }
-              )
-              MonetThemeSection(
-                selected = settings.monet,
-                onSelect = { monet ->
-                  updateSettings(settings.copy(monet = monet, dynamicColor = false, customSeedArgb = null))
-                }
-              )
-            }
-          },
-          detail = {
-            Column(
-              modifier = Modifier.verticalScroll(rememberScrollState()).padding(start = 14.dp),
-              verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-              CustomThemeSection(
-                customThemeName = settings.customThemeName,
-                customSeedColor = settings.customSeedColor,
-                onImport = { importLauncher.launch(arrayOf("application/json")) },
-                onCreate = { showCreateDialog = true }
-              )
-              ThemePreviewCard(settings = settings)
-            }
-          }
-        )
-      } else {
-        ThemePresetSection(
-          settings = settings,
-          onSelect = { theme ->
-            val next = settings.copy(
-              preset = theme,
-              monet = null,
-              dynamicColor = false,
-              customThemeName = "",
-              customSeedArgb = null
-            )
-            updateSettings(next)
-          }
-        )
-        MonetThemeSection(
-          selected = settings.monet,
-          onSelect = { monet ->
-            updateSettings(settings.copy(monet = monet, dynamicColor = false, customSeedArgb = null))
-          }
-        )
-        CustomThemeSection(
-          customThemeName = settings.customThemeName,
-          customSeedColor = settings.customSeedColor,
-          onImport = { importLauncher.launch(arrayOf("application/json")) },
-          onCreate = { showCreateDialog = true }
-        )
-        ThemePreviewCard(settings = settings)
+    ColorModeSection(
+      selected = settings.colorMode,
+      onSelected = { mode ->
+        haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+        updateSettings(settings.copy(colorMode = mode))
       }
-    }
+    )
 
-    PredictiveBackPreference(onChanged = onPredictiveBackChanged)
+    ThemeSystemOptions(
+      dynamicColor = settings.dynamicColor,
+      amoledDark = settings.amoledDark,
+      isDark = settings.colorMode == ZeroStudioColorMode.DARK ||
+        (settings.colorMode == ZeroStudioColorMode.SYSTEM && androidx.compose.foundation.isSystemInDarkTheme()),
+      onDynamicColorChanged = { enabled ->
+        updateSettings(settings.copy(dynamicColor = enabled, monet = null, customSeedArgb = null))
+      },
+      onAmoledChanged = { enabled ->
+        updateSettings(settings.copy(amoledDark = enabled))
+      }
+    )
 
-    if (showCreateDialog) {
-      AlertDialog(
-        onDismissRequest = { showCreateDialog = false },
-        title = { Text("创建自定义主题") },
-        text = {
-          Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedTextField(
-              value = customName,
-              onValueChange = { customName = it },
-              label = { Text("主题名称") },
-              singleLine = true
-            )
-            OutlinedTextField(
-              value = customHex,
-              onValueChange = { customHex = it },
-              label = { Text("主色 HEX") },
-              placeholder = { Text("#6750A4") },
-              singleLine = true
-            )
-          }
-        },
-        confirmButton = {
-          TextButton(onClick = {
-            runCatching { Color(AndroidColor.parseColor(customHex.trim())) }
-              .onSuccess { color ->
+    val foldableInfo = rememberZeroStudioFoldableInfo()
+    val windowClass = if (foldableInfo.isSeparating) ZeroStudioWindowClass.EXPANDED else rememberZeroStudioWindowClass()
+    if (windowClass == ZeroStudioWindowClass.EXPANDED) {
+      ZeroStudioFoldAwareTwoPaneLayout(
+        masterWidth = 430.dp,
+        master = {
+          Column(
+            modifier = Modifier.verticalScroll(rememberScrollState()).padding(end = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+          ) {
+            ThemePresetSection(
+              settings = settings,
+              onSelect = { theme ->
                 val next = settings.copy(
-                  preset = ZeroStudioPresetTheme.CLAUDE,
+                  preset = theme,
                   monet = null,
                   dynamicColor = false,
-                  customThemeName = customName.ifBlank { "自定义主题" },
-                  customSeedArgb = color.value.toLong()
+                  customThemeName = "",
+                  customSeedArgb = null
                 )
                 updateSettings(next)
-                showCreateDialog = false
               }
-              .onFailure {
-                Toast.makeText(context, "颜色格式无效，请使用 #RRGGBB 或 #AARRGGBB。", Toast.LENGTH_SHORT).show()
+            )
+            MonetThemeSection(
+              selected = settings.monet,
+              onSelect = { monet ->
+                updateSettings(settings.copy(monet = monet, dynamicColor = false, customSeedArgb = null))
               }
-          }) { Text("保存") }
+            )
+          }
         },
-        dismissButton = { TextButton(onClick = { showCreateDialog = false }) { Text("取消") }
+        detail = {
+          Column(
+            modifier = Modifier.verticalScroll(rememberScrollState()).padding(start = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+          ) {
+            CustomThemeSection(
+              customThemeName = settings.customThemeName,
+              customSeedColor = settings.customSeedColor,
+              onImport = { importLauncher.launch(arrayOf("application/json")) },
+              onCreate = { showCreateDialog = true }
+            )
+            ThemePreviewCard(settings = settings)
+          }
         }
       )
+    } else {
+      ThemePresetSection(
+        settings = settings,
+        onSelect = { theme ->
+          val next = settings.copy(
+            preset = theme,
+            monet = null,
+            dynamicColor = false,
+            customThemeName = "",
+            customSeedArgb = null
+          )
+          updateSettings(next)
+        }
+      )
+      MonetThemeSection(
+        selected = settings.monet,
+        onSelect = { monet ->
+          updateSettings(settings.copy(monet = monet, dynamicColor = false, customSeedArgb = null))
+        }
+      )
+      CustomThemeSection(
+        customThemeName = settings.customThemeName,
+        customSeedColor = settings.customSeedColor,
+        onImport = { importLauncher.launch(arrayOf("application/json")) },
+        onCreate = { showCreateDialog = true }
+      )
+      ThemePreviewCard(settings = settings)
     }
+  }
+
+  PredictiveBackPreference(onChanged = onPredictiveBackChanged)
+
+  if (showCreateDialog) {
+    AlertDialog(
+      onDismissRequest = { showCreateDialog = false },
+      title = { Text("创建自定义主题") },
+      text = {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+          OutlinedTextField(
+            value = customName,
+            onValueChange = { customName = it },
+            label = { Text("主题名称") },
+            singleLine = true
+          )
+          OutlinedTextField(
+            value = customHex,
+            onValueChange = { customHex = it },
+            label = { Text("主色 HEX") },
+            placeholder = { Text("#6750A4") },
+            singleLine = true
+          )
+        }
+      },
+      confirmButton = {
+        TextButton(onClick = {
+          runCatching { Color(AndroidColor.parseColor(customHex.trim())) }
+            .onSuccess { color ->
+              val next = settings.copy(
+                preset = ZeroStudioPresetTheme.CLAUDE,
+                monet = null,
+                dynamicColor = false,
+                customThemeName = customName.ifBlank { "自定义主题" },
+                customSeedArgb = color.value.toLong()
+              )
+              updateSettings(next)
+              showCreateDialog = false
+            }
+            .onFailure {
+              Toast.makeText(context, "颜色格式无效，请使用 #RRGGBB 或 #AARRGGBB。", Toast.LENGTH_SHORT).show()
+            }
+        }) { Text("保存") }
+      },
+      dismissButton = { TextButton(onClick = { showCreateDialog = false }) { Text("取消") }
+      }
+    )
   }
 }
 

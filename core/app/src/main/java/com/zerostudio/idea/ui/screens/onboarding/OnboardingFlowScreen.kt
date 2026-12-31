@@ -6,7 +6,6 @@
 package com.zerostudio.idea.ui.screens.onboarding
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -29,16 +28,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.common.compose.components.rememberZeroStudioHazeState
+import com.zerostudio.idea.app.ComposeActivitySpecialAccessCoordinator
 import com.zerostudio.idea.common.compose.adaptive.ZeroStudioContentWidth
 import com.zerostudio.idea.common.compose.components.LiquidGlassLevel
 import com.zerostudio.idea.common.compose.components.LiquidGlassSurface
-import com.zerostudio.idea.common.compose.theme.ZeroStudioColorMode
-import com.zerostudio.idea.common.compose.theme.ZeroStudioOnboardingTheme
-import com.zerostudio.idea.common.compose.theme.ZeroStudioThemePreferenceStore
-import com.zerostudio.idea.common.compose.theme.rememberZeroStudioThemeSettings
+import com.zerostudio.idea.common.compose.theme.LocalZeroStudioDarkMode
 import com.zerostudio.idea.viewmodel.onboarding.OnboardingHostUiState
 import com.zerostudio.idea.startup.model.OnboardingToolchainSelection
 import com.zerostudio.idea.onboarding.workflow.OnboardingWorkflowContract
@@ -59,10 +55,10 @@ fun OnboardingFlowScreen(
   onClearCompletionError: () -> Unit,
   onStepChanged: (String) -> Unit,
   onStepCompleted: (String) -> Unit,
-  onToolchainOptionsConfirmed: suspend (ToolchainInstallOptions) -> Boolean
+  onToolchainOptionsConfirmed: suspend (ToolchainInstallOptions) -> Boolean,
+  specialAccess: ComposeActivitySpecialAccessCoordinator,
 ) {
-  val context = LocalContext.current
-  val themeSettings = rememberZeroStudioThemeSettings()
+  val isDark = LocalZeroStudioDarkMode.current
   val initialPage = OnboardingWorkflowContract.pageForStep(hostState.currentStepId)
   val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { 5 })
   LaunchedEffect(initialPage) {
@@ -116,14 +112,7 @@ fun OnboardingFlowScreen(
   var capabilityCaption by rememberSaveable {
     mutableStateOf("轻触上方胶囊体验触觉反馈与环境说明")
   }
-  val isDark = when (themeSettings.colorMode) {
-    ZeroStudioColorMode.SYSTEM -> isSystemInDarkTheme()
-    ZeroStudioColorMode.LIGHT -> false
-    ZeroStudioColorMode.DARK -> true
-  }
-
-  ZeroStudioOnboardingTheme {
-    val blockingError = hostState.blockingError
+  val blockingError = hostState.blockingError
     if (blockingError != null) {
       OnboardingAmbientBackground(
         pageIndex = pagerState.currentPage,
@@ -149,14 +138,6 @@ fun OnboardingFlowScreen(
             OnboardingHeader(
               stepText = "${(pagerState.currentPage + 1).toString().padStart(2, '0')} / 05",
               hapticLabel = telemetryLabel,
-              darkTheme = isDark,
-              onThemeToggle = {
-                val nextMode = if (isDark) ZeroStudioColorMode.LIGHT else ZeroStudioColorMode.DARK
-                ZeroStudioThemePreferenceStore.write(
-                  context,
-                  themeSettings.copy(colorMode = nextMode)
-                )
-              },
               onTelemetry = { telemetryLabel = it }
             )
 
@@ -186,7 +167,8 @@ fun OnboardingFlowScreen(
                 1 -> OnboardingPermissionsScreen(
                   onPrevious = { scope.launch { pagerState.animateScrollToPage(0) } },
                   onNext = { onStepCompleted(OnboardingWorkflowContract.STEP_PERMISSIONS); scope.launch { pagerState.animateScrollToPage(2) } },
-                  onTelemetry = { telemetryLabel = it }
+                  onTelemetry = { telemetryLabel = it },
+                  specialAccess = specialAccess
                 )
                 2 -> OnboardingTerminalScreen(
                   viewModel = terminalViewModel,
@@ -228,7 +210,6 @@ fun OnboardingFlowScreen(
         }
       }
     }
-  }
 }
 private fun OnboardingToolchainSelection.toToolchainInstallOptions() =
   ToolchainInstallOptions(

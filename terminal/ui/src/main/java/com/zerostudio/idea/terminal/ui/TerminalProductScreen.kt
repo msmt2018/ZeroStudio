@@ -32,6 +32,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -67,6 +68,20 @@ fun TerminalProductScreen(
     val context = LocalContext.current
     val controller = remember(context) { TerminalUiController(context) }
     val state by controller.state.collectAsState()
+    var didAutoStartSession by remember(controller) { mutableStateOf(false) }
+
+    LaunchedEffect(autoStartSession, state.isLoading, state.sessions.size, state.isStartingSession) {
+        if (
+            autoStartSession &&
+            !state.isLoading &&
+            state.sessions.isEmpty() &&
+            !state.isStartingSession &&
+            !didAutoStartSession
+        ) {
+            didAutoStartSession = true
+            controller.startSession()
+        }
+    }
 
     DisposableEffect(controller, initialRootfsId, initialBackendId, autoStartSession, rootAccessConfirmed) {
         controller.load(

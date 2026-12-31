@@ -10,14 +10,14 @@ import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.content.pm.PermissionInfo
 import android.os.Build
-import android.os.Handler
 import android.os.Looper
-import android.os.Process
 import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.MainThread
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import java.io.Closeable
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CompletableDeferred
@@ -60,7 +60,7 @@ data class ComposePermissionState(
 
 /**
  * Activity-scoped permission owner. The Activity Result launcher is registered while the
- * Activity is CREATED, and the PackageManager listener is removed with this resource.
+ * Activity is CREATED, and permission state is refreshed whenever the Activity resumes.
  *
  * This coordinator handles dangerous runtime permissions. Special access such as all-files
  * access, exact alarms, notification listener access and overlay access must use their dedicated
@@ -72,7 +72,6 @@ class ComposeActivityPermissionCoordinator(
 
   private val appContext: Context = activity.applicationContext
   private val preferences = appContext.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
-  private val mainHandler = Handler(Looper.getMainLooper())
   private val requestMutex = Mutex()
   private val closed = AtomicBoolean(false)
   private var pendingResult: CompletableDeferred<Map<String, Boolean>>? = null
@@ -89,17 +88,14 @@ class ComposeActivityPermissionCoordinator(
       handleRequestResult(result)
     }
 
-  private val permissionChangeListener =
-    PackageManager.OnPermissionsChangedListener { uid ->
-      if (uid == Process.myUid() && !closed.get()) {
-        mainHandler.post {
-          if (!closed.get()) refresh()
-        }
-      }
+  private val permissionLifecycleObserver = LifecycleEventObserver { _, event ->
+    if (event == Lifecycle.Event.ON_RESUME && !closed.get()) {
+      refresh()
     }
+  }
 
   init {
-    appContext.packageManager.addOnPermissionsChangedListener(permissionChangeListener)
+    activity.lifecycle.addObserver(permissionLifecycleObserver)
     refresh()
   }
 
@@ -261,7 +257,7 @@ class ComposeActivityPermissionCoordinator(
     val manager = appContext.packageManager
     return runCatching {
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        manager.getPermissionInfo(permission, PackageManager.PermissionInfoFlags.of(0))
+        manager.getPermissionInfo(permission, 0)
       } else {
         @Suppress("DEPRECATION")
         manager.getPermissionInfo(permission, 0)
@@ -294,7 +290,7 @@ class ComposeActivityPermissionCoordinator(
 
   override fun close() {
     if (!closed.compareAndSet(false, true)) return
-    appContext.packageManager.removeOnPermissionsChangedListener(permissionChangeListener)
+    activity.lifecycle.removeObserver(permissionLifecycleObserver)
     launcher.unregister()
     pendingResult?.cancel()
     pendingResult = null

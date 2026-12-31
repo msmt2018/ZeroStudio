@@ -1,9 +1,12 @@
+/*
+ * This file is part of ZeroStudio.
+ * Copyright (C) 2026 android_zero
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
 package com.zerostudio.idea.activities
 
-import android.os.Bundle
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
-import com.zerostudio.idea.common.ui.theme.ZeroStudioTheme
+import androidx.compose.runtime.Composable
+import com.zerostudio.idea.app.ComposeBaseActivity
 import com.zerostudio.idea.terminal.ui.TerminalProductScreen
 
 /** Host entry point for the terminal product; Linux processes remain owned by Terminal Runtime. */

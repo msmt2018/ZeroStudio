@@ -44,12 +44,15 @@ import java.io.IOException
 import java.io.PipedInputStream
 import java.io.PipedOutputStream
 import java.util.UUID
+import org.json.JSONArray
+import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
@@ -86,6 +89,18 @@ class RuntimeEmbeddedTerminalClient(
     @Volatile
     private var sessionId: String? = null
 
+    @Volatile
+    private var processId: Int = 0
+
+    @Volatile
+    private var processGroupId: Int = 0
+
+    @Volatile
+    private var activeRootfsId: String? = null
+
+    @Volatile
+    private var activeBackendId: String? = null
+
     private var outputReader: PipedInputStream? = null
     private var outputWriter: PipedOutputStream? = null
     private var eventJob: Job? = null
@@ -121,6 +136,10 @@ class RuntimeEmbeddedTerminalClient(
             )
         )
         sessionId = started.sessionId
+        processId = started.processId
+        processGroupId = started.processGroupId
+        activeRootfsId = rootfsId
+        activeBackendId = backendId
         try {
             runtime.subscribe(started.sessionId, 0L)
             val pipeInput = PipedInputStream(256 * 1024)
@@ -253,6 +272,106 @@ class RuntimeEmbeddedTerminalClient(
             sessionId = null
             throw failure
         }
+    }
+
+    /**
+     * Persists the running Runtime-owned PTY for TerminalUiController to attach,
+     * then releases this onboarding emulator without stopping the remote process.
+     */
+    suspend fun handoffToTerminalUi(label: String): Boolean {
+        val id = sessionId ?: return false
+        val rootfsId = activeRootfsId ?: return false
+        val backendId = activeBackendId ?: return false
+        val pid = processId
+        val pgid = processGroupId
+        if (pid <= 0 || pgid <= 0 || session?.isRunning != true || closed.get()) return false
+
+        val preferences = appContext.getSharedPreferences("terminal-ui-sessions", Context.MODE_PRIVATE)
+        val persisted = withContext(Dispatchers.IO) {
+            val existing = runCatching {
+                JSONArray(preferences.getString(KEY_SESSIONS, null).orEmpty())
+            }.getOrDefault(JSONArray())
+            val merged = JSONArray()
+            for (index in 0 until existing.length()) {
+                val item = existing.optJSONObject(index) ?: continue
+                if (item.optString("sessionId") != id) merged.put(item)
+            }
+            merged.put(
+                JSONObject()
+                    .put("sessionId", id)
+                    .put("rootfsId", rootfsId)
+                    .put("backendId", backendId)
+                    .put("processId", pid)
+                    .put("processGroupId", pgid)
+                    .put("label", label.ifBlank { "Linux session" }),
+            )
+            preferences.edit().putString(KEY_SESSIONS, merged.toString()).commit()
+        }
+        if (!persisted || !closed.compareAndSet(false, true)) return false
+
+        withContext(NonCancellable) {
+            withContext(Dispatchers.Main.immediate) {
+                session?.takeIf { it.isRunning }?.finishExternalSession(0)
+            }
+            withContext(Dispatchers.IO) {
+                inputChannel?.close()
+                withTimeoutOrNull(INPUT_DRAIN_TIMEOUT_MILLIS) { inputWriterJob?.join() }
+                inputWriterJob?.cancelAndJoin()
+                inputChannel?.let(::discardQueuedInput)
+                inputChannel = null
+                inputWriterJob = null
+                runCatching { outputWriter?.close() }
+                runCatching { outputReader?.close() }
+                eventJob?.cancelAndJoin()
+                runCatching { runtime.unsubscribe(id) }
+                runtime.releaseSessionEvents(id)
+                runtime.close()
+                scope.cancel()
+            }
+        }
+        session = null
+        sessionId = null
+        outputReader = null
+        outputWriter = null
+        eventJob = null
+        return true
+    }
+
+    /**
+     * Stops an onboarding PTY when it cannot be handed off, and releases every
+     * client-side worker before the product screen starts a replacement session.
+     */
+    suspend fun closeAndStopSession() {
+        if (!closed.compareAndSet(false, true)) return
+        val id = sessionId
+        withContext(NonCancellable + Dispatchers.IO) {
+            inputChannel?.close()
+            withTimeoutOrNull(INPUT_DRAIN_TIMEOUT_MILLIS) { inputWriterJob?.join() }
+            inputWriterJob?.cancelAndJoin()
+            inputChannel?.let(::discardQueuedInput)
+            inputChannel = null
+            inputWriterJob = null
+            if (id != null) {
+                runCatching { runtime.stopSession(id) }
+            }
+            withContext(Dispatchers.Main.immediate) {
+                session?.takeIf { it.isRunning }?.finishExternalSession(125)
+            }
+            runCatching { outputWriter?.close() }
+            runCatching { outputReader?.close() }
+            eventJob?.cancelAndJoin()
+            if (id != null) {
+                runCatching { runtime.unsubscribe(id) }
+                runtime.releaseSessionEvents(id)
+            }
+            runtime.close()
+            scope.cancel()
+        }
+        session = null
+        sessionId = null
+        outputReader = null
+        outputWriter = null
+        eventJob = null
     }
 
     suspend fun pauseSession(): Boolean {
@@ -393,6 +512,7 @@ class RuntimeEmbeddedTerminalClient(
     }
 
     private companion object {
+        const val KEY_SESSIONS = "active_sessions"
         const val MAX_PENDING_INPUT_BYTES = 1024L * 1024L
         const val INPUT_DRAIN_TIMEOUT_MILLIS = 750L
     }

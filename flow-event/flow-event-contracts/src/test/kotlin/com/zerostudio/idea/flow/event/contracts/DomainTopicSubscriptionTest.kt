@@ -248,6 +248,10 @@ class DomainTopicSubscriptionTest {
         EventScopeType.APPLICATION, EventScopeType.WINDOW,
       )
       assertHierarchicalTopicDelivers(
+        bus, InteractionTopics.events, ActionTriggered(ActionId("activity.command.palette")),
+        EventScopeType.APPLICATION, EventScopeType.ACTIVITY,
+      )
+      assertHierarchicalTopicDelivers(
         bus, EditorTopics.events,
         DocumentDirtyChanged(DocumentId("document:hierarchy"), EventVersion(2), dirty = true),
         EventScopeType.PROJECT, EventScopeType.DOCUMENT,
@@ -328,6 +332,10 @@ class DomainTopicSubscriptionTest {
         EventScopeType.APPLICATION, EventScopeType.WINDOW,
       )
       assertHierarchicalTopicDelivers(
+        bus, LifecycleTopics.events, AppModeChanged(AppMode.NORMAL),
+        EventScopeType.APPLICATION, EventScopeType.ACTIVITY,
+      )
+      assertHierarchicalTopicDelivers(
         bus, CollaborationTopics.events,
         PresenceChanged(SessionId("collaboration:hierarchy"), ActorId("actor:hierarchy"),
           Presence.ACTIVE, EventVersion(2)),
@@ -345,8 +353,9 @@ class DomainTopicSubscriptionTest {
     ancestorType: EventScopeType,
     leafType: EventScopeType,
   ) = coroutineScope {
-    val parent = EventScope(ScopeId("contracts:parent:${topic.id}"), ancestorType)
-    val leaf = EventScope(ScopeId("contracts:leaf:${topic.id}"), leafType, parent)
+    val scopeSuffix = "${topic.id}:${ancestorType.name}:${leafType.name}"
+    val parent = EventScope(ScopeId("contracts:parent:$scopeSuffix"), ancestorType)
+    val leaf = EventScope(ScopeId("contracts:leaf:$scopeSuffix"), leafType, parent)
     val collector = async(start = CoroutineStart.UNDISPATCHED) {
       bus.eventsScoped(topic, parent, EventScopeMatcher.Mode.SELF_AND_DESCENDANTS).first()
     }

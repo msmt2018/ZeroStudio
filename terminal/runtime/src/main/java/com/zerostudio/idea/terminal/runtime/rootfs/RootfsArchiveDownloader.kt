@@ -209,16 +209,16 @@ class RootfsArchiveDownloader private constructor(
         for (i in 0 until 8) {
             File(workspaceDirectory, "rootfs-$sourceKey.seg.$i").delete()
         }
+        // Keep the verified archive, its completion digest and the optional checksum manifest.
+        // A later installation attempt must re-hash this file and extract it without downloading
+        // the same multi-hundred-megabyte Rootfs again.
         listOf(
-            "rootfs-$sourceKey.archive",
             "rootfs-$sourceKey.archive.part",
             "rootfs-$sourceKey.archive.properties",
-            "rootfs-$sourceKey.archive.complete",
             "rootfs-$sourceKey.archive.properties.tmp",
+            "rootfs-$sourceKey.archive.assembling",
             "rootfs-$sourceKey.segments.properties",
-            "rootfs-$sourceKey-$checksumKey.SHA256SUMS",
             "rootfs-$sourceKey-$checksumKey.SHA256SUMS.part",
-            "rootfs-$sourceKey-$checksumKey.SHA256SUMS.missing",
             "rootfs-$sourceKey-$checksumKey.SHA256SUMS.missing.tmp",
         ).forEach { File(workspaceDirectory, it).delete() }
     }

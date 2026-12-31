@@ -64,7 +64,6 @@ import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -103,9 +102,9 @@ import com.zerostudio.idea.fragments.editor.components.FrostedSlider
 import com.zerostudio.idea.fragments.editor.components.FrostedText
 import com.zerostudio.idea.fragments.editor.components.FrostedToggleIconButton
 import com.zerostudio.idea.ui.SymbolInputVisibilityManager
-import com.zerostudio.idea.ui.compose.LocalDarkMode
-import com.zerostudio.idea.ui.compose.ProvideDarkMode
-import java.io.File
+import com.zerostudio.idea.common.compose.theme.LocalZeroStudioDarkMode
+import com.zerostudio.idea.common.compose.theme.ZeroStudioAppTheme
+import import java.io.File
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -128,7 +127,7 @@ import org.slf4j.LoggerFactory
  *
  * ## 主题感知
  * 所有 UI 控件全部用磨砂玻璃效果 (FrostedGlass), blur radius 固定不随主题切换,
- * 仅 tint 透明度 + 图标/文本颜色随 [LocalDarkMode] 变化,
+ * 仅 tint 透明度 + 图标/文本颜色随 [LocalZeroStudioDarkMode] 变化,
  * 保证黑白主题下磨砂玻璃视觉效果一致, 图标清晰可见。
  *
  * @author ZeroStudio
@@ -185,10 +184,8 @@ class AudioPreviewFragment : Fragment() {
         return ComposeView(ctx).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
-                MaterialTheme {
-                    ProvideDarkMode {
-                        AudioPreviewScreen(filePath = path, controller = ctrl)
-                    }
+                ZeroStudioAppTheme {
+                    AudioPreviewScreen(filePath = path, controller = ctrl)
                 }
             }
         }
@@ -280,7 +277,7 @@ private fun AudioPreviewScreen(filePath: String?, controller: AudioPlaybackContr
     }
 
     val playbackState by controller.state.collectAsState()
-    val isDark = LocalDarkMode.current
+    val isDark = LocalZeroStudioDarkMode.current
 
     // 延迟初始化 visualizer / equalizer (需要 audioSessionId, 在 player prepared 后才有)
     var visualizer by remember { mutableStateOf<AudioVisualizer?>(null) }
@@ -445,7 +442,7 @@ private fun SpectrumCanvas(
     modifier: Modifier = Modifier,
 ) {
     val waveform by visualizer.waveform.collectAsState()
-    val isDark = LocalDarkMode.current
+    val isDark = LocalZeroStudioDarkMode.current
 
     val barColor = if (isDark) Color(0xCC82B1FF) else Color(0xCC2979FF)
     val barColorDim = if (isDark) Color(0x3382B1FF) else Color(0x332979FF)
@@ -507,7 +504,7 @@ private fun LyricsView(
         LyricSyncController.currentLine(positionMs, lyrics)
     }
     val listState = rememberLazyListState()
-    val isDark = LocalDarkMode.current
+    val isDark = LocalZeroStudioDarkMode.current
 
     // 当前行变化时滚动到当前行
     LaunchedEffect(currentLine) {
@@ -553,7 +550,7 @@ private fun LyricsView(
 @Composable
 private fun EqualizerPanel(controller: EqualizerController) {
     val eqState by controller.state.collectAsState()
-    val isDark = LocalDarkMode.current
+    val isDark = LocalZeroStudioDarkMode.current
     val scrollState = rememberScrollState()
 
     FrostedGlass(
@@ -849,7 +846,7 @@ private fun IconTinted(
     icon: ImageVector,
     modifier: Modifier = Modifier,
 ) {
-    val isDark = LocalDarkMode.current
+    val isDark = LocalZeroStudioDarkMode.current
     val color = if (isDark) Color.White.copy(alpha = 0.95f) else Color.Black.copy(alpha = 0.85f)
     Icon(
         imageVector = icon,
@@ -864,7 +861,7 @@ private fun IconTinted(
  */
 @Composable
 private fun AudioErrorState(message: String) {
-    val isDark = LocalDarkMode.current
+    val isDark = LocalZeroStudioDarkMode.current
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),

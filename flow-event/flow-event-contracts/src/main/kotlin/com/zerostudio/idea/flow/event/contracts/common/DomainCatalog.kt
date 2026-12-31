@@ -82,7 +82,7 @@ public class DomainContractDescriptor<T : Event>(
 public object DomainContractCatalog {
   private val descriptors: List<DomainContractDescriptor<out Event>> = listOf(
     descriptor(BusinessEventDomain.INTERACTION, InteractionTopics.events, EventScopeType.WINDOW,
-      setOf(EventScopeType.APPLICATION, EventScopeType.WINDOW), DeliveryMode.BROADCAST, ReliabilityLevel.EPHEMERAL, 2_048, PrivacyTier.OPAQUE_IDENTIFIER, false, "No UI handles, titles, route arguments, or clipboard content."),
+      setOf(EventScopeType.APPLICATION, EventScopeType.ACTIVITY, EventScopeType.WINDOW), DeliveryMode.BROADCAST, ReliabilityLevel.EPHEMERAL, 2_048, PrivacyTier.OPAQUE_IDENTIFIER, false, "No UI handles, titles, route arguments, or clipboard content."),
     descriptor(BusinessEventDomain.EDITOR, EditorTopics.events, EventScopeType.DOCUMENT,
       setOf(EventScopeType.PROJECT, EventScopeType.DOCUMENT, EventScopeType.EDITOR_INSTANCE), DeliveryMode.BROADCAST, ReliabilityLevel.EPHEMERAL, 4_096, PrivacyTier.OPAQUE_IDENTIFIER, true, "No document text, mutable buffers, cursor coordinates, or edit deltas."),
     descriptor(BusinessEventDomain.WORKSPACE, WorkspaceTopics.events, EventScopeType.WORKSPACE,
@@ -114,7 +114,7 @@ public object DomainContractCatalog {
     descriptor(BusinessEventDomain.PREVIEW, PreviewTopics.events, EventScopeType.CUSTOM,
       setOf(EventScopeType.WINDOW, EventScopeType.WORKSPACE, EventScopeType.DOCUMENT, EventScopeType.CUSTOM), DeliveryMode.BROADCAST, ReliabilityLevel.EPHEMERAL, 2_048, PrivacyTier.OPAQUE_IDENTIFIER, false, "No WebView/renderer objects, DOM trees, private URLs, or property values."),
     descriptor(BusinessEventDomain.LIFECYCLE, LifecycleTopics.events, EventScopeType.APPLICATION,
-      setOf(EventScopeType.APPLICATION, EventScopeType.WINDOW, EventScopeType.SESSION), DeliveryMode.BROADCAST, ReliabilityLevel.EPHEMERAL, 1_024, PrivacyTier.PUBLIC_STRUCTURAL, false, "No Android lifecycle owners, Activity, Context, or platform handles."),
+      setOf(EventScopeType.APPLICATION, EventScopeType.ACTIVITY, EventScopeType.WINDOW, EventScopeType.SESSION), DeliveryMode.BROADCAST, ReliabilityLevel.EPHEMERAL, 1_024, PrivacyTier.PUBLIC_STRUCTURAL, false, "No Android lifecycle owners, Activity, Context, or platform handles."),
     descriptor(BusinessEventDomain.COLLABORATION, CollaborationTopics.events, EventScopeType.SESSION,
       setOf(EventScopeType.WORKSPACE, EventScopeType.DOCUMENT, EventScopeType.SESSION), DeliveryMode.BROADCAST, ReliabilityLevel.EPHEMERAL, 4_096, PrivacyTier.OPAQUE_IDENTIFIER, true, "No collaboration text, CRDT/OT payloads, or personal profiles."),
   )

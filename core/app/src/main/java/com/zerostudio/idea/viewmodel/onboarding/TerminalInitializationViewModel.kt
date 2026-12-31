@@ -486,6 +486,19 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
       }
     }
   }
+  suspend fun handoffTerminalSessionToProduct(): Boolean {
+    val state = _uiState.value
+    val distro = distros.firstOrNull { it.id == state.selectedDistroId } ?: return false
+    val label = "${distro.label} ${distro.versionLabel(state.selectedVersion)} · ${state.selectedBackendId}"
+    val handedOff = terminalClient.handoffToTerminalUi(label)
+    if (!handedOff) {
+      terminalClient.closeAndStopSession()
+    }
+    _terminalSession.value = null
+    _terminalPaused.value = false
+    return handedOff
+  }
+
   fun pauseTerminalSession(): Boolean {
     if (_terminalSession.value?.isRunning != true) return false
     viewModelScope.launch { runCatchingCancellable { terminalClient.pauseSession() } }

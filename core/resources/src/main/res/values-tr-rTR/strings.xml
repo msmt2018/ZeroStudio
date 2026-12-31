@@ -69,7 +69,7 @@
   <string name="msg_get_package_failed">Apk dosyası ayıklanamadı!</string>
   <string name="msg_need_help">Eğer ZeroStudio\'yi kullanırken sorunlar yaşıyorsan veya uygulama inşa ederken, soeu sormak için Telegram Grubumuza katılabilirsin.\n\nVe yine öneriler için email gönderebilirsin.</string>
   <string name="need_help">Yardım mı lazım?</string>
-  <string name="ide_preferences">IDE tercihleri</string>
+  <string name="ide_settings">IDE tercihleri</string>
   <string name="discussions_on_telegram">Telegram\'daki Tartışmalar</string>
   <string name="official_tg_channel">Resmi Telegram Kanalı</string>
   <string name="msg_empty_view">Veri bulunamadı</string>

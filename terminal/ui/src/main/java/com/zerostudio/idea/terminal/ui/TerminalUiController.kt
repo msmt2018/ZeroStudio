@@ -132,7 +132,6 @@ class TerminalUiController(context: Context) : Closeable {
                     else -> null
                 }
                 mutableState.value = mutableState.value.copy(
-                    isLoading = false,
                     installedRootfs = data.first,
                     installOptions = data.second,
                     backends = backends,
@@ -429,9 +428,13 @@ class TerminalUiController(context: Context) : Closeable {
                 bridge.close()
             }
         }
+        val activeSession = restored.lastOrNull()
         mutableState.value = mutableState.value.copy(
             sessions = restored,
-            selectedSessionId = restored.lastOrNull()?.id,
+            selectedSessionId = activeSession?.id,
+            selectedRootfsId = activeSession?.rootfsId ?: mutableState.value.selectedRootfsId,
+            selectedBackendId = activeSession?.backendId?.takeIf { it in mutableState.value.backends }
+                ?: mutableState.value.selectedBackendId,
         )
         persistSessions(restored)
     }

@@ -46,6 +46,8 @@ import androidx.appcompat.app.ActionBarDrawerToggle
 import androidx.collection.MutableIntIntMap
 import androidx.core.graphics.Insets
 import androidx.core.view.GravityCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
@@ -68,7 +70,7 @@ import com.zerostudio.idea.R.string
 import com.zerostudio.idea.actions.ActionItem.Location.EDITOR_FILE_TABS
 import com.zerostudio.idea.actions.menu.EditorLineOperations
 import com.zerostudio.idea.adapters.SearchListAdapter
-import com.zerostudio.idea.app.EdgeToEdgeIDEActivity
+import com.zerostudio.idea.app.IDEActivity
 import com.zerostudio.idea.databinding.ActivityEditorBinding
 import com.zerostudio.idea.databinding.ContentEditorBinding
 import com.zerostudio.idea.events.InstallationResultEvent
@@ -133,7 +135,9 @@ import org.slf4j.LoggerFactory
  */
 @Suppress("MemberVisibilityCanBePrivate")
 abstract class BaseEditorActivity :
-    EdgeToEdgeIDEActivity(), TabLayout.OnTabSelectedListener {
+    IDEActivity(), TabLayout.OnTabSelectedListener {
+
+  override var enableSystemBarTheming: Boolean = false
 
   protected val mLifecycleObserver = EditorActivityLifecyclerObserver()
   protected var filesTreeFragment: FileTreeFragment? = null
@@ -239,14 +243,16 @@ abstract class BaseEditorActivity :
   }
 
   private var isImeVisible = false
+  private var systemBarInsets: Insets? = null
+  private var editorAppBarBaseTopPadding: Int? = null
+  private var editorToolbarBaseHorizontalPadding: Pair<Int, Int>? = null
 
   /**
    * 缓存 contentCard 在没有任何 IME 弹出时的原始高度.
    *
    * 【关键】必须用这个值作为基线手动调整 contentCard.height, 而不是依赖
-   * `windowSoftInputMode="adjustResize"`. 原因: BaseEditorActivity 继承自
-   * EdgeToEdgeIDEActivity, 后者在 onCreate 里调用了
-   * `WindowCompat.setDecorFitsSystemWindows(window, false)`, 也就是 edge-to-edge
+   * `windowSoftInputMode="adjustResize"`. BaseEditorActivity 在 onCreate 中调用
+   * AndroidX `WindowCompat.enableEdgeToEdge(window)`, 也就是 edge-to-edge
    * 模式. 在 edge-to-edge 模式下, `adjustResize` **不会自动 resize activity
    * 内容视图** 来给 IME 让位 (这是 Android 11+ 官方行为, 见
    * https://developer.android.com/develop/ui/views/layout/edge-to-edge#resize).
@@ -356,12 +362,10 @@ abstract class BaseEditorActivity :
     return this.binding.root
   }
 
-  override fun onApplyWindowInsets(insets: WindowInsetsCompat) {
-    super.onApplyWindowInsets(insets)
+  private fun handleWindowInsets(insets: WindowInsetsCompat) {
     if (_binding == null) return
 
     val imeInsets = insets.getInsets(WindowInsetsCompat.Type.ime())
-    val navInsets = insets.getInsets(WindowInsetsCompat.Type.systemBars())
     val isImeVisibleNow = insets.isVisible(WindowInsetsCompat.Type.ime())
     val imeBottom = imeInsets.bottom
 
@@ -392,17 +396,23 @@ abstract class BaseEditorActivity :
     }
   }
 
-  override fun onApplySystemBarInsets(insets: Insets) {
-    super.onApplySystemBarInsets(insets)
+  private fun handleSystemBarInsets(insets: Insets) {
     if (_binding == null) return
     this._binding?.apply {
       drawerSidebar.getFragment<EditorSidebarFragment>().onApplyWindowInsets(insets)
 
       content.apply {
-        editorAppBarLayout.updatePadding(top = insets.top)
+        val appBarBaseTop = editorAppBarBaseTopPadding
+          ?: editorAppBarLayout.paddingTop.also { editorAppBarBaseTopPadding = it }
+        editorAppBarLayout.updatePadding(top = appBarBaseTop + insets.top)
+
+        val toolbarBasePadding = editorToolbarBaseHorizontalPadding
+          ?: (editorToolbar.paddingStart to editorToolbar.paddingEnd).also {
+            editorToolbarBaseHorizontalPadding = it
+          }
         editorToolbar.updatePaddingRelative(
-            start = editorToolbar.paddingStart + insets.left,
-            end = editorToolbar.paddingEnd + insets.right,
+          start = toolbarBasePadding.first + insets.left,
+          end = toolbarBasePadding.second + insets.right,
         )
       }
     }
@@ -445,6 +455,18 @@ abstract class BaseEditorActivity :
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    WindowCompat.enableEdgeToEdge(window)
+
+    ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { _, insets ->
+      handleWindowInsets(insets)
+      val systemBars = insets.getInsets(
+        WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
+      )
+      systemBarInsets = systemBars
+      handleSystemBarInsets(systemBars)
+      insets
+    }
+    ViewCompat.requestApplyInsets(window.decorView)
 
     // Editor-only color scheme initialization is deferred until the editor feature is entered.
     EditorColorScheme.setDefault(SchemeAndroidIDE.newInstance(null))
@@ -598,6 +620,7 @@ abstract class BaseEditorActivity :
     preDestroy()
     cursorPositionReceipt?.unsubscribe()
     cursorPositionReceipt = null
+    ViewCompat.setOnApplyWindowInsetsListener(window.decorView, null)
     super.onDestroy()
     postDestroy()
   }

@@ -159,7 +159,7 @@ Activity
 以下只用于说明调用边界，不是要求照抄的最终源码：
 
 ```kotlin
-abstract class ComposeBaseActivity : ComponentActivity() {
+abstract class ComposeBaseActivity : AppCompatActivity() {
     final override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         installCommonWindowBehavior()
@@ -175,7 +175,7 @@ abstract class ComposeBaseActivity : ComponentActivity() {
 }
 ```
 
-实际实现应评估 Kotlin/Compose 对抽象 Composable 成员的兼容性、Activity Result 注册时机、SavedState、主题状态来源和测试替身。若抽象 Composable 设计不合适，可采用 final `setContent` + 子类提供 Composable lambda/内容描述的模式。
+实际实现应评估 Kotlin/Compose 对抽象 Composable 成员的兼容性、Activity Result 注册时机、SavedState、主题状态来源和测试替身。ZeroStudio 使用 AppCompatActivity 作为 Compose 宿主是有意的：AppCompatActivity 本身继承 ComponentActivity，仍可通过 activity-compose.setContent 承载 Compose；同时提供 AppCompatDelegate 的应用语言与资源配置集成。这里不是自定义 ComposeActivity 与 AndroidX Activity 的二选一，因为 Jetpack Compose 并未提供独立的 ComposeActivity 平台基类。若抽象 Composable 设计不合适，可采用 final `setContent` + 子类提供 Composable lambda/内容描述的模式。
 
 子类目标使用方式应尽量精简，例如只提供页面内容和必要的页面级配置，不重复调用 `enableEdgeToEdge()`、不重复建立 MaterialTheme、不重复收集全局主题/语言/窗口状态。
 
@@ -400,13 +400,80 @@ abstract class ComposeBaseActivity : ComponentActivity() {
 
 实现边界：
 
-- 新基类直接继承 AppCompatActivity，以保留现有 AppCompat 应用语言/资源配置兼容；UI 内容由 `activity-compose` 的 `setContent` 托管。
+- 新基类直接继承 AppCompatActivity。AppCompatActivity 是 ComponentActivity 的子类，Compose 通过 `activity-compose` 的 `setContent` 安装；保留 AppCompatDelegate 的应用语言与资源配置能力，不额外发明 ComposeActivity 平台类。
+- `EdgeToEdgeIDEActivity` 保留原源码与继承关系，并标记 `@Deprecated`；仅供尚未迁移的旧 View Activity 维持构建兼容。新 Compose Activity 不得继承或调用它；迁移完成后再另行评估删除。
+- Compose Activity 只能由 `ComposeActivityWindowController` 使用 AndroidX `WindowCompat.enableEdgeToEdge(window)` 统一配置 Window，不得复制旧类的 WindowInsets/系统栏实现。
+- 仍采用 View 的旧页面可暂时继续继承已 Deprecated 的 `EdgeToEdgeIDEActivity`，以保证迁移期间兼容；新建或已迁移的 View 页面应独立使用 AndroidX Window API，不得让 ComposeBaseActivity 继承旧 View Activity 基类。
 - 新基类不继承旧 `BaseIDEActivity`，不提供旧 View 布局绑定，也不自动注册 Greenrobot EventBus。
 - 新基类持有 Activity 级任务调度器；STARTED 收集器、WindowInfoTracker 折叠特征观察均受生命周期约束。
 - Material 3 主题复用现有 `ZeroStudioThemePreferenceStore` 和 `ZeroStudioTheme`，不重复创建主题持久化机制。
 - 窗口尺寸类别通过当前 Compose 根约束计算，并通过 `LocalAdaptiveWindowInfo` 提供给页面；Insets 仍由页面/组件在正确层级消费。
 - Activity Result 与 Back callback 提供统一注册入口，具体业务契约仍由子类声明。
-- 新基类当前属于第一阶段基础宿主实现；在构建、测试和设备验证完成前，不应把尚未实现的 Insets/IME 控制器、Locale 策略、权限协调、对比度审计或完整诊断能力视为已交付。
-- MainActivity 和其他现有 Activity 的迁移必须在基类回归验证后逐个进行；不得一次性删除旧基类或破坏仍依赖 View 的 Activity。
+- `onBeforeSuperOnCreate`、`onComposeHostCreated` 与 `onActivityResumed` 是唯一允许子类接入对应生命周期阶段的受控 Hook；生命周期入口本身保持 final，避免子类绕过统一资源和状态刷新。
+- 新基类及其独立控制器已经包含 Window/Insets、IME、Locale、运行时与特殊权限、Material 3 主题/对比度审计、Flow Event 和启动/首帧诊断的初版实现；在 Gradle 编译、自动化测试和设备矩阵验证完成前，这些能力仍不得标记为最终验收。
+- MainActivity 与 SdkManagerActivity 已迁移到 ComposeBaseActivity；其他现有 Activity 仍须在逐项审计其 View/Compose、Window、Insets、主题和生命周期职责后迁移。迁移期间保留 Deprecated 的 EdgeToEdgeIDEActivity，确保未迁移 View Activity 可继续构建。
 
 **变更规则：** 新增或调整 BaseActivity 的公共职责、主题优先级、窗口策略和状态来源时，必须同步更新本文。不得通过在各个 Activity 复制逻辑绕过公共架构。
+
+
+## 13. MainActivity 与 SettingActivity 的统一主题契约
+
+`ComposeBaseActivity` 是新 Compose Activity 的唯一全局 UI 根入口。其内部 `ComposeActivityRoot` 只订阅一次 `ZeroStudioThemePreferenceStore`，并将最终主题策略应用到 Material 3、系统栏外观和全局 CompositionLocal。主题持久化仍由 `ZeroStudioThemePreferenceStore` 管理，不得在 Activity 或页面中创建第二套主题存储。
+
+| 责任 | 唯一所有者 | 页面侧约束 |
+| --- | --- | --- |
+| Activity 生命周期、Window、Insets/IME、Activity 级资源 | `ComposeBaseActivity` 及其控制器 | Activity 不得重复调用 `enableEdgeToEdge()` 或自行安装公共 Window 监听 |
+| 全局主题设置观察 | `ComposeActivityRoot` | 页面通过主题 CompositionLocal / `MaterialTheme` 消费，不再套 `ZeroStudioTheme` |
+| Light / Dark / System 解析 | `ComposeActivityThemeController` | 页面不得自行解析系统主题并应用另一套主题 |
+| Android 12+ 动态取色及静态回退 | `ComposeActivityThemeController` + `ZeroStudioTheme` | 页面只修改 `ZeroStudioThemePreferenceStore` 的设置 |
+| AMOLED 暗色表面策略 | `ComposeActivityThemeController` + `ZeroStudioTheme` | 页面不得覆盖全局 Surface/ColorScheme |
+| 字体、Shapes、Material 3 ColorScheme | `ZeroStudioTheme` | 页面只使用 `MaterialTheme` 和 ZeroStudio 扩展 CompositionLocal |
+| 页面导航与业务状态 | 对应 Screen / ViewModel | 不持有全局主题控制器，不重复持久化主题 |
+
+### 13.1 MainActivity
+
+`MainActivity` 直接继承 `ComposeBaseActivity`，只实现启动/主页面的 `ScreenContent` 与必要生命周期 Hook。它不再承担主题初始化、动态取色、全局模式解析或 edge-to-edge 安装；这些行为均由 Compose 根环境统一提供。
+
+### 13.2 SettingActivity
+
+`SettingActivity` 直接继承 `ComposeBaseActivity`。`onComposeHostCreated` 只负责确保 `IDEPreferences` 根分组初始化，`ScreenContent` 只呈现 `SettingsNavigationHost`。不再直接继承 `ComponentActivity`，也不再调用 `enableEdgeToEdge`、`setContent` 或 `ZeroStudioIDETheme`。
+
+### 13.3 PersonalizationScreen
+
+个性化页是全局主题设置的编辑器，而不是第二个主题宿主：
+
+- 使用 `ZeroStudioThemePreferenceStore.observe(context)` 与 `collectAsStateWithLifecycle()` 观察唯一的主题状态。
+- 用户操作只调用 `ZeroStudioThemePreferenceStore.write(context, next)`；StateFlow 更新后，`ComposeActivityRoot` 与当前页面同时收到新状态。
+- 不在页面内部嵌套 `ZeroStudioTheme`，预览直接读取当前全局 `MaterialTheme.colorScheme`。
+- 系统模式、动态取色、AMOLED、预设主题、Monet 和自定义种子色均由全局主题控制器统一应用。
+- `MainActivity`、`SettingActivity` 及其它 `ComposeBaseActivity` 子类共享同一套主题状态和策略；页面不得各自缓存主题副本或重复包装 MaterialTheme。
+
+新建 Compose Activity 的验收标准：只继承 `ComposeBaseActivity` 并实现 `ScreenContent`；除非是有明确隔离目的的特殊 UI（例如固定视觉规范的 onboarding 仪表盘），否则不得创建第二层应用主题入口。
+
+
+## 14. core/app UI 主题实现收敛到 core/common
+
+`core/app/src/main/java/com/zerostudio/idea/ui/` 不再维护应用级主题实现、暗色模式状态或第二套 MaterialTheme。主题 API 的唯一实现位置为 `core/common`：
+
+- `common.compose.theme.ZeroStudioTheme`：全局 Material 3 ColorScheme、Typography、Shapes、动态取色、Monet、预设/自定义种子色、AMOLED 和解析后的 `LocalZeroStudioDarkMode`。
+- `common.compose.theme.ZeroStudioThemePreferenceStore`：全局主题设置持久化及 StateFlow 广播。
+- `common.compose.theme.ZeroStudioAppTheme`：非 `ComposeBaseActivity` View/Fragment Compose 宿主使用的共享主题入口。
+- `common.app.ComposeActivityThemeController`：`ComposeBaseActivity` 根环境使用的策略解析、主题安装和 WCAG 对比度审计。
+- `common.compose.theme.deviceconnection`：设备连接功能的语义颜色适配器；`DeviceConnectionTheme` 只从当前 `MaterialTheme.colorScheme` 派生功能色，不覆盖 MaterialTheme、不强制深色。
+
+迁移约束：
+
+1. 删除 app 层 `ZeroStudioIDETheme` 包装，不再保留仅转发 common 主题的空壳。
+2. 删除 app 层基于 `AppCompatDelegate` 的 `LocalDarkMode` / `ProvideDarkMode`。需要判断明暗的组件统一读取 common 的 `LocalZeroStudioDarkMode`。
+3. 编辑器音频、视频、Web 预览等仍由 View/Fragment 托管的 Compose 内容，使用 common `ZeroStudioAppTheme`；不得在宿主中再套默认 `MaterialTheme` 或自建夜间模式状态。
+4. `SettingsScreen`、`PersonalizationScreen` 等 Screen 不负责安装全局主题，只消费父级提供的 `MaterialTheme`；主题设置页面只写入 `ZeroStudioThemePreferenceStore`。
+5. app 中仍需保留的旧 AppCompat 主题兼容实现移至 `core/app/.../legacy/theme`，不得放在 `ui/`，也不得进入新 Compose UI 调用链。
+6. `core/common` 是公共主题和 UI 基础能力的唯一归属；feature 级颜色只允许作为从全局 `MaterialTheme` 派生的语义适配层，不得覆盖应用全局模式。
+
+
+### 14.1 Activity 与设置页面落实情况
+
+- `MainActivity`、`SettingActivity`、`TerminalRuntimeActivity` 均直接继承 `ComposeBaseActivity`；页面不再自行安装根主题。
+- `GeneralSettingsScreen` 不再提供 Appearance / Dynamic color 的第二套入口；全局外观仅由 `PersonalizationScreen` 修改 `ZeroStudioThemePreferenceStore`。
+- 旧 `common.ui.theme.ZeroStudioThemeRepository` 数据源已从活动代码路径移除；首次观察主题时由 common 唯一主题 Store 将旧 DataStore 的模式/动态取色值迁移到当前存储，现有当前存储值优先。
+- `ZeroStudioAppTheme` 使用 `collectAsStateWithLifecycle()`，用于仍由 View/Fragment 托管的 Compose 预览内容。

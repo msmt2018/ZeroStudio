@@ -6,30 +6,24 @@
 package com.zerostudio.idea.activities
 
 import android.os.Bundle
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.Composable
+import com.zerostudio.idea.app.ComposeBaseActivity
 import com.zerostudio.idea.preferences.IDEPreferences
 import com.zerostudio.idea.preferences.addRootPreferences
 import com.zerostudio.idea.ui.settings.SettingsNavigationHost
-import com.zerostudio.idea.ui.theme.ZeroStudioIDETheme
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
-class PreferencesActivity : ComponentActivity() {
+class SettingActivity : ComposeBaseActivity() {
 
-  override fun onCreate(savedInstanceState: Bundle?) {
-    super.onCreate(savedInstanceState)
-    enableEdgeToEdge()
-
+  override fun onComposeHostCreated(savedInstanceState: Bundle?) {
     if (IDEPreferences.children.isEmpty()) {
       IDEPreferences.addRootPreferences()
     }
+  }
 
-    setContent {
-      ZeroStudioIDETheme {
-        SettingsNavigationHost(onExit = { finish() })
-      }
-    }
+  @Composable
+  override fun ScreenContent() {
+    SettingsNavigationHost(onExit = { finish() })
   }
 }

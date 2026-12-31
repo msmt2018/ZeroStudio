@@ -62,7 +62,6 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -88,8 +87,8 @@ import com.zerostudio.idea.fragments.editor.components.FrostedIconButton
 import com.zerostudio.idea.fragments.editor.components.FrostedText
 import com.zerostudio.idea.fragments.editor.components.FrostedToggleIconButton
 import com.zerostudio.idea.ui.SymbolInputVisibilityManager
-import com.zerostudio.idea.ui.compose.ProvideDarkMode
-import com.zerostudio.webpreview.backend.BackendRuntime
+import com.zerostudio.idea.common.compose.theme.ZeroStudioAppTheme
+import import com.zerostudio.webpreview.backend.BackendRuntime
 import com.zerostudio.webpreview.backend.RuntimeSession
 import com.zerostudio.webpreview.backend.TermuxBackendRuntime
 import com.zerostudio.webpreview.device.DevicePresets
@@ -119,7 +118,7 @@ import org.slf4j.LoggerFactory
  * - Chrome DevTools: 三段式桥接 (CDP socket → LocalSocket forwarder → DevTools 前端 WebView)
  *   显示完整 Chrome DevTools UI (Elements / Console / Sources / Network)
  * - 后端控制栏 (底部可隐藏): 启动/停止 Termux 中的后端服务, 自动加载本地 URL
- * - 主题暗色适配 (WebSettingsCompat.setForceDark + LocalDarkMode)
+ * - 主题暗色适配 (WebSettingsCompat.setForceDark + LocalZeroStudioDarkMode)
  *
  * ## 主题感知
  * 所有 UI 控件全部用磨砂玻璃效果 (FrostedGlass), 图标颜色随主题自适应。
@@ -184,16 +183,14 @@ class WebPreviewFragment : Fragment() {
         return ComposeView(ctx).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
-                MaterialTheme {
-                    ProvideDarkMode {
-                        WebPreviewScreen(
+                ZeroStudioAppTheme {
+                    WebPreviewScreen(
                             state = state,
                             filePath = path,
                             devToolsBridge = bridge,
                             backendRuntime = runtime,
                             onBackendSessionChange = { session -> backendSession = session },
                         )
-                    }
                 }
             }
         }

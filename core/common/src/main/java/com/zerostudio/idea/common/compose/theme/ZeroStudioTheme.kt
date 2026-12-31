@@ -84,6 +84,14 @@ data class ZeroStudioExtendedColors(
   val progressIdle: Color
 )
 
+/**
+ * Resolved dark appearance for components that need non-Material visual adaptation.
+ *
+ * This value is derived from the same theme mode that produces [MaterialTheme.colorScheme],
+ * so feature components must not independently inspect AppCompat or system night-mode state.
+ */
+val LocalZeroStudioDarkMode = staticCompositionLocalOf { false }
+
 private val LocalZeroStudioExtendedColors = staticCompositionLocalOf {
   ZeroStudioExtendedColors(
     terminalSurface = Color(0xFF0F0D13),
@@ -352,7 +360,10 @@ fun ZeroStudioTheme(
     progressIdle = if (dark) Color.White.copy(alpha = 0.16f) else Color(0x1F787880)
   )
 
-  CompositionLocalProvider(LocalZeroStudioExtendedColors provides extended) {
+  CompositionLocalProvider(
+    LocalZeroStudioExtendedColors provides extended,
+    LocalZeroStudioDarkMode provides dark,
+  ) {
     MaterialTheme(
       colorScheme = colorScheme,
       typography = ZeroStudioTypography,
