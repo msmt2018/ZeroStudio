@@ -23,8 +23,6 @@ data class RuntimeRootfsInstallProgress(
 class RuntimeRootfsArchiveInstaller(
     private val rootfsBaseDirectory: File,
     private val deploymentWorkspaceDirectory: File,
-    private val patcher: RuntimeRootfsPatcher = RuntimeRootfsPatcher(),
-    private val initializeRootfs: (String, File, String, String, Boolean, (RuntimeRootfsInstallProgress) -> Unit) -> Unit,
     private val archiveDownloaderFactory: (File) -> RootfsArchiveTransfer = { directory -> RootfsArchiveDownloader(directory) },
 ) {
     fun install(
@@ -33,9 +31,6 @@ class RuntimeRootfsArchiveInstaller(
         onProgress: (RuntimeRootfsInstallProgress) -> Unit = {},
         expectedSha256: String? = null,
         checksumUrl: String? = null,
-        backendId: String,
-        architecture: String,
-        rootAccessConfirmed: Boolean,
         verifyRootfs: (File) -> Unit = {},
     ) {
         val archiveUrl = validateArchiveUrl(url)
@@ -186,9 +181,9 @@ class RuntimeRootfsArchiveInstaller(
 
             try {
                 require(stagingDir.renameTo(linuxDir)) { "Failed to activate staged Rootfs" }
-                patcher.patch(linuxDir)
-                validateRootfsLayout(linuxDir)
-                initializeRootfs(root, linuxDir, backendId, architecture, rootAccessConfirmed, onProgress)
+                // Deployment owns archive verification, extraction and atomic activation only.
+                // Backend-specific mounts, identity mapping and process startup belong to the
+                // terminal session runtime, not to the installer.
                 validateRootfsLayout(linuxDir)
                 verifyRootfs(linuxDir)
                 writeActivationState(activationMarker, "COMMITTED")
@@ -218,11 +213,6 @@ class RuntimeRootfsArchiveInstaller(
                 if (!backupDir.exists()) activationMarker.delete()
             }
         }
-    }
-
-    internal fun patchExistingRootfs(rootfsDirectory: File) {
-        require(rootfsDirectory.isDirectory) { "Existing Rootfs directory is missing: $rootfsDirectory" }
-        patcher.patch(rootfsDirectory)
     }
 
     internal fun cleanupCachedArchive(root: String, archiveUrl: String, checksumUrl: String?) {
