@@ -248,12 +248,31 @@ int ugpu_recv_fds(int sock_fd, void *data, size_t len, int *fds, int max_fds, in
     if (n <= 0) return -1;
 
     int got_fds = 0;
-    for (struct cmsghdr *cm = CMSG_FIRSTHDR(&msg); cm != NULL; cm = CMSG_NXTHDR(&msg, cm)) {
+    /*
+     * Walk ancillary records using explicit size_t bounds. musl's CMSG_NXTHDR
+     * macro compares an unsigned cmsg length with a signed pointer difference;
+     * Clang diagnoses that expansion under -Werror=sign-compare.
+     */
+    unsigned char *control = (unsigned char *)msg.msg_control;
+    size_t control_length = msg.msg_controllen;
+    size_t control_offset = 0;
+    while (control_offset <= control_length &&
+           control_length - control_offset >= sizeof(struct cmsghdr)) {
+        struct cmsghdr *cm =
+            (struct cmsghdr *)(void *)(control + control_offset);
+        size_t record_length = (size_t)cm->cmsg_len;
+        size_t header_length = (size_t)CMSG_LEN(0);
+        size_t remaining = control_length - control_offset;
+
+        if (record_length < header_length || record_length > remaining) {
+            break;
+        }
+
         if (cm->cmsg_level == SOL_SOCKET && cm->cmsg_type == SCM_RIGHTS) {
-            size_t dlen = cm->cmsg_len - CMSG_LEN(0);
-            int cnt = (int)(dlen / sizeof(int));
-            int *src = (int *)CMSG_DATA(cm);
-            for (int i = 0; i < cnt; i++) {
+            size_t data_length = record_length - header_length;
+            size_t descriptor_count = data_length / sizeof(int);
+            int *src = (int *)(void *)CMSG_DATA(cm);
+            for (size_t i = 0; i < descriptor_count; i++) {
                 if (fds && got_fds < max_fds) {
                     fds[got_fds++] = src[i];
                 } else {
@@ -261,6 +280,12 @@ int ugpu_recv_fds(int sock_fd, void *data, size_t len, int *fds, int max_fds, in
                 }
             }
         }
+
+        size_t aligned_length = (size_t)CMSG_ALIGN(record_length);
+        if (aligned_length == 0 || aligned_length > remaining) {
+            break;
+        }
+        control_offset += aligned_length;
     }
     if (out_nfds) *out_nfds = got_fds;
 
