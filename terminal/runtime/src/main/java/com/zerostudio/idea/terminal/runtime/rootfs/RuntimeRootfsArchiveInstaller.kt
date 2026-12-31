@@ -9,7 +9,7 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 
-enum class RuntimeRootfsInstallStage { DOWNLOADING, DOWNLOADING_CHECKSUM, VERIFYING, EXTRACTING, INITIALIZING, INSTALLED }
+enum class RuntimeRootfsInstallStage { DOWNLOADING, DOWNLOADING_CHECKSUM, VERIFYING, EXTRACTING, INSTALLED }
 
 data class RuntimeRootfsInstallProgress(
     val stage: RuntimeRootfsInstallStage,
