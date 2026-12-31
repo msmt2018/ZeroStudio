@@ -190,7 +190,8 @@ class UprootBackendTest {
         val plan = UprootBackend(hostMounts = { emptyList() }).createLaunchPlan(
             fixture.request(arguments = listOf("--gpu-sock", "external-gpu.sock")),
         )
-        assertTrue(plan.arguments.any { it == "--gpu-sock=" + File(fixture.appFiles, "external-gpu.sock").canonicalPath })
+        assertTrue(plan.arguments.any { it == "--gpu-sock" })
+        assertTrue(plan.arguments.any { it == File(fixture.appFiles, "external-gpu.sock").canonicalPath })
         assertTrue(plan.arguments.any { it.contains(":/usr/lib/libuproot_mediacodec.so:ro") })
         plan.cleanupResources()
     }
