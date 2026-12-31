@@ -429,7 +429,8 @@ val buildUprootAndroidBinaries = tasks.register<UprootAndroidBinariesTask>("buil
             val guestCompiler = createZigWrapper("guest-${target.abi}", target.glibcTriple)
             val muslCompiler = createZigWrapper("musl-${target.abi}", target.muslTriple)
             val gpuEnvironment = mapOf(
-                "HOST_CC" to clangWrapper.canonicalPath,
+                // The GPU daemon is a native runner-host executable; only Bionic targets use NDK Clang.
+                "HOST_CC" to "cc",
                 "TEST_CC" to "cc",
                 "BIONIC_CC" to clangWrapper.canonicalPath,
                 "GUEST_CC" to guestCompiler.path,
@@ -443,7 +444,7 @@ val buildUprootAndroidBinaries = tasks.register<UprootAndroidBinariesTask>("buil
             runUprootBuildCommand(
                 listOf(
                     makeCommand, "-C", gpuDirectory.absolutePath,
-                    "HOST_CC=${clangWrapper.canonicalPath}",
+                    "HOST_CC=cc",
                     "TEST_CC=cc",
                     "BIONIC_CC=${clangWrapper.canonicalPath}",
                     "GUEST_CC=${guestCompiler.path}",
