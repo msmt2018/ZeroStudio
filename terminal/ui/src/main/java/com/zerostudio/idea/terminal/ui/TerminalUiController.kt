@@ -95,7 +95,12 @@ class TerminalUiController(context: Context) : Closeable {
     private var deploymentObserver: Job? = null
     private val sessionClients = LinkedHashMap<String, RuntimeTerminalViewClient>()
 
-    fun load() {
+    fun load(
+        initialRootfsId: String? = null,
+        initialBackendId: String? = null,
+        autoStartSession: Boolean = false,
+        rootAccessConfirmed: Boolean = false,
+    ) {
         if (closed || mutableState.value.isLoading.not()) return
         scope.launch {
             try {
@@ -116,24 +121,49 @@ class TerminalUiController(context: Context) : Closeable {
                 }
                 runtime.connect()
                 val backends = runtime.listBackends().map { it.id.persistedValue }.ifEmpty { listOf("proot") }
-                val preferredBackendId = appContext
-                    .getSharedPreferences("Settings", Context.MODE_PRIVATE)
-                    .getString("rootfs_execution_backend", null)
-                    ?.takeIf { it in backends }
+                val requestedRootfsAvailable = initialRootfsId == null ||
+                    data.first.any { it.rootfsId == initialRootfsId }
+                val requestedBackendAvailable = initialBackendId == null || initialBackendId in backends
+                val launchError = when {
+                    !requestedRootfsAvailable ->
+                        "The Rootfs selected during onboarding is not registered as installed."
+                    !requestedBackendAvailable ->
+                        "The execution backend selected during onboarding is unavailable."
+                    else -> null
+                }
                 mutableState.value = mutableState.value.copy(
                     installedRootfs = data.first,
                     installOptions = data.second,
                     backends = backends,
-                    selectedRootfsId = data.first.firstOrNull()?.rootfsId,
+                    selectedRootfsId = if (initialRootfsId != null) {
+                        initialRootfsId.takeIf { requestedRootfsAvailable }
+                    } else {
+                        data.first.firstOrNull()?.rootfsId
+                    },
                     selectedInstallRootfsId = data.second.firstOrNull()?.rootfsId,
-                    selectedBackendId = preferredBackendId
+                    selectedBackendId = initialBackendId?.takeIf { requestedBackendAvailable }
                         ?: data.first.firstOrNull()?.backendId?.takeIf { it in backends }
                         ?: backends.firstOrNull()
                         ?: "proot",
+                    error = launchError,
                 )
                 recoverDeployment()
                 restoreSessions()
-                mutableState.value = mutableState.value.copy(isLoading = false)
+                if (autoStartSession && launchError == null) {
+                    val existingSession = mutableState.value.sessions.lastOrNull { session ->
+                        (initialRootfsId == null || session.rootfsId == initialRootfsId) &&
+                            (initialBackendId == null || session.backendId == initialBackendId)
+                    }
+                    if (existingSession != null) {
+                        mutableState.value = mutableState.value.copy(
+                            selectedSessionId = existingSession.id,
+                            selectedRootfsId = existingSession.rootfsId,
+                            selectedBackendId = existingSession.backendId,
+                        )
+                    } else {
+                        startSession(rootAccessConfirmed = rootAccessConfirmed)
+                    }
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Throwable) {

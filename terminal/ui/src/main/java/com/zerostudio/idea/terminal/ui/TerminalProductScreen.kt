@@ -60,7 +60,10 @@ import com.zerostudio.idea.terminal.view.TerminalView
 fun TerminalProductScreen(
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
+    initialRootfsId: String? = null,
+    initialBackendId: String? = null,
     autoStartSession: Boolean = false,
+    rootAccessConfirmed: Boolean = false,
 ) {
     val context = LocalContext.current
     val controller = remember(context) { TerminalUiController(context) }
@@ -80,8 +83,13 @@ fun TerminalProductScreen(
         }
     }
 
-    DisposableEffect(controller) {
-        controller.load()
+    DisposableEffect(controller, initialRootfsId, initialBackendId, autoStartSession, rootAccessConfirmed) {
+        controller.load(
+            initialRootfsId = initialRootfsId,
+            initialBackendId = initialBackendId,
+            autoStartSession = autoStartSession,
+            rootAccessConfirmed = rootAccessConfirmed,
+        )
         onDispose { controller.close() }
     }
 

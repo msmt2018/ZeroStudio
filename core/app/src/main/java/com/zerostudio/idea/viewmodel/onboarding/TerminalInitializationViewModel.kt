@@ -303,6 +303,9 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
 
   fun selectedBackendId(): String = _uiState.value.selectedBackendId
 
+  fun selectedRootfsId(): String? =
+    resolveSelectedArtifact(_uiState.value)?.rootfsId?.value
+
   fun toolchainRuntimeSelection(): OnboardingRuntimeSelection {
     val state = _uiState.value
     return OnboardingRuntimeSelection(

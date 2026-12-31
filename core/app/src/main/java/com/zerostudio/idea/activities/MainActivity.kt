@@ -72,7 +72,6 @@ class MainActivity : ComposeBaseActivity() {
   private var directoryCallback: ((File) -> Unit)? = null
   private var didStartIdeHome = false
   private var didLaunchTerminalAfterOnboarding = false
-  private var isLaunchingTerminalAfterOnboarding = false
 
   private val directoryPicker =
     registerForActivityResult(StartActivityForResult()) { result ->
@@ -172,10 +171,70 @@ class MainActivity : ComposeBaseActivity() {
       savedInstanceState?.getBoolean(KEY_TERMINAL_NAVIGATION_DISPATCHED) ?: false
   }
 
-  override fun onSaveInstanceState(outState: Bundle) {
-    outState.putBoolean(KEY_TERMINAL_NAVIGATION_DISPATCHED, didLaunchTerminalAfterOnboarding)
-    super.onSaveInstanceState(outState)
-  }
+    didLaunchTerminalAfterOnboarding =
+      savedInstanceState?.getBoolean(STATE_TERMINAL_LAUNCHED_AFTER_ONBOARDING) == true
+
+    setContent {
+      val startup by startupViewModel.uiState.collectAsStateWithLifecycle()
+      val onboardingHost by onboardingHostViewModel.uiState.collectAsStateWithLifecycle()
+
+      LaunchedEffect(onboardingHost.navigateToMain) {
+        if (onboardingHost.navigateToMain && !didLaunchTerminalAfterOnboarding) {
+          val rootfsId = terminalViewModel.selectedRootfsId()
+          if (rootfsId.isNullOrBlank()) {
+            didLaunchTerminalAfterOnboarding = true
+            flashError("安装完成，但无法解析所选 Rootfs，未能自动启动终端。")
+          } else {
+            didLaunchTerminalAfterOnboarding = true
+            startActivity(
+              Intent(this@MainActivity, TerminalRuntimeActivity::class.java).apply {
+                putExtra(TerminalRuntimeActivity.EXTRA_ROOTFS_ID, rootfsId)
+                putExtra(
+                  TerminalRuntimeActivity.EXTRA_BACKEND_ID,
+                  terminalViewModel.selectedBackendId(),
+                )
+                putExtra(TerminalRuntimeActivity.EXTRA_AUTO_START_SESSION, true)
+                putExtra(
+                  TerminalRuntimeActivity.EXTRA_ROOT_ACCESS_CONFIRMED,
+                  terminalViewModel.isChrootRootAccessConfirmed(),
+                )
+              },
+            )
+          }
+        }
+      }
+
+      MaterialTheme {
+        Surface(modifier = Modifier.fillMaxSize()) {
+          StartupRootScreen(
+            destination = startup.destination,
+            loading = { StartupLoadingScreen() },
+            onboarding = {
+              val hostState by onboardingHostViewModel.uiState.collectAsStateWithLifecycle()
+              OnboardingFlowScreen(
+                setupViewModel = setupViewModel,
+                terminalViewModel = terminalViewModel,
+                hostState = hostState,
+                onFinish = onboardingHostViewModel::completeSetup,
+                onExit = { finish() },
+                onClearCompletionError = onboardingHostViewModel::clearCompletionError,
+                onStepChanged = { step -> onboardingHostViewModel.updateStepProgress(step) },
+                onStepCompleted = { step ->
+                  onboardingHostViewModel.updateStepProgress(hostState.currentStepId ?: step, step)
+                },
+                onToolchainOptionsConfirmed = onboardingHostViewModel::confirmToolchainSelection
+              )
+            },
+            ideHome = {
+              val mainViewModel = viewModel
+              val currentScreen by mainViewModel.currentScreen.observeAsState(MainViewModel.SCREEN_MAIN)
+              val homeScreen = remember(this, mainViewModel) {
+                MainHomeScreenState(
+                  activity = this,
+                  viewModel = mainViewModel,
+                  onPickDirectory = ::pickDirectory
+                )
+              }
 
   override fun onActivityResumed() {
     if (startupViewModel.uiState.value.destination == StartupDestination.ONBOARDING) {
@@ -275,41 +334,19 @@ class MainActivity : ComposeBaseActivity() {
           }
         }
 
-        when (currentScreen) {
-          MainViewModel.SCREEN_MAIN -> homeScreen.Content()
-          MainViewModel.SCREEN_TEMPLATE_LIST -> {
-            TemplateListScreen(
-              mainViewModel = mainViewModel,
-              onBack = { mainViewModel.setScreen(MainViewModel.SCREEN_MAIN) },
-            )
-          }
-          MainViewModel.SCREEN_TEMPLATE_DETAILS -> {
-            TemplateDetailsScreen(
-              mainViewModel = mainViewModel,
-              onBack = { mainViewModel.setScreen(MainViewModel.SCREEN_TEMPLATE_LIST) },
-              onProjectCreated = { projectDir ->
-                openProject(projectDir)
-                flashSuccess(R.string.project_created_successfully)
-              },
-            )
-          }
-          else -> homeScreen.Content()
-        }
-      },
-      recovery = {
-        RecoveryScreen(
-          message = startup.initializationFailure
-            ?: "安装状态或关键组件完整性验证失败。请重新执行环境检查与修复流程。",
-          onResumeOnboarding = startupViewModel::resumeOnboardingFromRecovery,
-        )
-      },
-      migration = {
-        RecoveryScreen(
-          message = "安装状态需要迁移。请重新执行引导流程以建立当前版本所需的安装状态。",
-          onResumeOnboarding = startupViewModel::resumeOnboardingFromRecovery,
-        )
-      },
+  override fun onSaveInstanceState(outState: Bundle) {
+    outState.putBoolean(
+      STATE_TERMINAL_LAUNCHED_AFTER_ONBOARDING,
+      didLaunchTerminalAfterOnboarding,
     )
+    super.onSaveInstanceState(outState)
+  }
+
+  override fun onResume() {
+    super.onResume()
+    if (startupViewModel.uiState.value.destination == StartupDestination.ONBOARDING) {
+      onboardingHostViewModel.validateAndNavigateIfReady()
+    }
   }
 
 
@@ -341,5 +378,7 @@ class MainActivity : ComposeBaseActivity() {
     const val KEY_TERMINAL_NAVIGATION_DISPATCHED = "terminal_navigation_dispatched"
     const val ANDROID_DOCUMENTS_AUTHORITY = "com.android.externalstorage.documents"
     const val ANDROIDIDE_DOCUMENTS_AUTHORITY = "com.zerostudio.idea.documents"
+    const val STATE_TERMINAL_LAUNCHED_AFTER_ONBOARDING =
+      "main_activity.terminal_launched_after_onboarding"
   }
 }
