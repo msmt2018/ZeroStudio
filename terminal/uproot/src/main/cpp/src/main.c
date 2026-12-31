@@ -1171,14 +1171,16 @@ static int uproot_is_reg_file(const char *path, int need_exec) {
     return 1;
 }
 
-static int uproot_probe_gpu_asset(
+static int uproot_probe_gpu_asset_candidates(
     const char *override_path,
     const char *bin_dir,
     const char *rel1,
     const char *rel2,
     const char *rel3,
+    const char *rel4,
     const char *abs1,
     const char *abs2,
+    const char *abs3,
     int         need_exec,
     char       *out,
     size_t      out_sz
@@ -1192,9 +1194,9 @@ static int uproot_probe_gpu_asset(
         }
         return 0;
     }
-    const char *rels[3] = { rel1, rel2, rel3 };
+    const char *rels[4] = { rel1, rel2, rel3, rel4 };
     if (bin_dir && bin_dir[0] == '/') {
-        for (int k = 0; k < 3; k++) {
+        for (int k = 0; k < 4; k++) {
             if (!rels[k]) continue;
             size_t bl = u_strlen(bin_dir);
             size_t rl = u_strlen(rels[k]);
@@ -1223,8 +1225,8 @@ static int uproot_probe_gpu_asset(
             }
         }
     }
-    const char *abss[2] = { abs1, abs2 };
-    for (int k = 0; k < 2; k++) {
+    const char *abss[3] = { abs1, abs2, abs3 };
+    for (int k = 0; k < 3; k++) {
         if (!abss[k]) continue;
         char real[512];
         if (uproot_realpath(abss[k], real, sizeof(real)) == 0 &&
@@ -1234,6 +1236,30 @@ static int uproot_probe_gpu_asset(
         }
     }
     return 0;
+}
+
+/*
+ * Backward-compatible three-relative/two-absolute candidate probe. Existing
+ * call sites keep their compact contract; extended probes use the candidate
+ * helper when APK extraction requires additional aliases.
+ */
+static int uproot_probe_gpu_asset(
+    const char *override_path,
+    const char *bin_dir,
+    const char *rel1,
+    const char *rel2,
+    const char *rel3,
+    const char *abs1,
+    const char *abs2,
+    int         need_exec,
+    char       *out,
+    size_t      out_sz
+) {
+    return uproot_probe_gpu_asset_candidates(
+        override_path, bin_dir,
+        rel1, rel2, rel3, NULL,
+        abs1, abs2, NULL,
+        need_exec, out, out_sz);
 }
 
 static int uproot_guest_path_exists(const char *rel, int want_dir) {
@@ -1840,7 +1866,7 @@ void uproot_setup_gpu_sidecar(
     lib_path[0] = '\0';
     int found_lib = 0;
     if (is_musl) {
-        found_lib = uproot_probe_gpu_asset(
+        found_lib = uproot_probe_gpu_asset_candidates(
             opt_lib, bin_dir,
             "gpu/libEGL_uproot_musl.so.0",
             "gpu/libEGL_uproot_musl.so",
@@ -1868,7 +1894,7 @@ void uproot_setup_gpu_sidecar(
             return;
         }
     } else {
-        found_lib = uproot_probe_gpu_asset(
+        found_lib = uproot_probe_gpu_asset_candidates(
             opt_lib, bin_dir,
             "gpu/libEGL_uproot.so.0",
             "gpu/libEGL_uproot.so",
@@ -1944,7 +1970,7 @@ void uproot_setup_gpu_sidecar(
 
     char gpud_path[256];
     gpud_path[0] = '\0';
-    if (!uproot_probe_gpu_asset(
+    if (!uproot_probe_gpu_asset_candidates(
             NULL, bin_dir,
             "gpu/uproot-gpud",
             "gpu/libuproot-gpud.so",
