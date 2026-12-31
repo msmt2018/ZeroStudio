@@ -417,7 +417,7 @@ val buildUprootAndroidBinaries = tasks.register<UprootAndroidBinariesTask>("buil
                 } else {
                     wrapper.writeText(
                         "#!/bin/sh\nexec ${shellQuote(pythonCommand)} -m ziglang cc " +
-                            "-target=${targetTriple} -I${shellQuote(zigVulkanIncludeRoot.absolutePath)} \"$@\"\n"
+                            "-target ${targetTriple} -I${shellQuote(zigVulkanIncludeRoot.absolutePath)} \"$@\"\n"
                     )
                     check(wrapper.setExecutable(true, false)) {
                         "Unable to mark Zig cross-compiler wrapper executable: $wrapper"
@@ -442,6 +442,10 @@ val buildUprootAndroidBinaries = tasks.register<UprootAndroidBinariesTask>("buil
             runUprootBuildCommand(
                 listOf(
                     makeCommand, "-C", gpuDirectory.absolutePath,
+                    "HOST_CC=cc",
+                    "BIONIC_CC=${clangWrapper.canonicalPath}",
+                    "GUEST_CC=${guestCompiler.path}",
+                    "MUSL_CC=${muslCompiler.path}",
                     "host", "guest", "vk", "mc", "vaapi",
                     "guest-musl", "vk-musl", "mc-musl", "vaapi-musl",
                     "bionic",
