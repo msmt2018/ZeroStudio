@@ -131,7 +131,7 @@ fun ZeroCodeEditor(
   var viewportSize by remember { mutableStateOf(IntSize.Zero) }
   var rootOrigin by remember { mutableStateOf(Offset.Zero) }
   var caretVisible by remember { mutableStateOf(true) }
-  var latestLayout by remember { mutableStateOf<EditorLayoutSnapshot?>(null) }
+  var latestLayout by remember(state.document.id) { mutableStateOf<EditorLayoutSnapshot?>(null) }
   var imeView by remember { mutableStateOf<ZeroEditorImeAnchorView?>(null) }
   var decorationGeneration by remember { mutableLongStateOf(1L) }
   var geometryRevision by remember { mutableLongStateOf(1L) }
@@ -155,7 +155,7 @@ fun ZeroCodeEditor(
     (configuration.fontSizeSp * 0.85f).coerceAtLeast(10f).sp.toPx()
   }
 
-  val layoutEngine = remember(textMeasurer, fontFamily, configuration.fontSizeSp) {
+  val layoutEngine = remember(state.document.id, textMeasurer, fontFamily, configuration.fontSizeSp) {
     TextLayoutEngine(
       textMeasurer = textMeasurer,
       baseTextStyle = TextStyle(fontFamily = fontFamily),
