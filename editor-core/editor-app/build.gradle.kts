@@ -41,6 +41,7 @@ dependencies {
   implementation(libs.bundles.compose)
   implementation(libs.androidx.compose.foundation)
   implementation(libs.common.kotlin.coroutines.android)
+  implementation(libs.androidx.lifecycle.runtime.ktx)
 
   testImplementation(libs.tests.junit)
 }
