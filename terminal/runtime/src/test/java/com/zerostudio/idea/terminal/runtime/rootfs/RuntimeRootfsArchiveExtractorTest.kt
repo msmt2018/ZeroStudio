@@ -111,12 +111,12 @@ class RuntimeRootfsArchiveExtractorTest {
                     tar.closeArchiveEntry()
 
                     val first = TarArchiveEntry("usr/bin/X11", TarArchiveEntry.LF_SYMLINK)
-                    first.linkName = "."
+                    first.linkName = ".."
                     tar.putArchiveEntry(first)
                     tar.closeArchiveEntry()
 
                     val replacement = TarArchiveEntry("usr/bin/X11", TarArchiveEntry.LF_SYMLINK)
-                    replacement.linkName = ".."
+                    replacement.linkName = "../.."
                     tar.putArchiveEntry(replacement)
                     tar.closeArchiveEntry()
                 }
@@ -129,7 +129,7 @@ class RuntimeRootfsArchiveExtractorTest {
             ) { _, _ -> }
 
             assertTrue(Files.isSymbolicLink(File(root, "usr/bin/X11").toPath()))
-            assertEquals("..", Files.readSymbolicLink(File(root, "usr/bin/X11").toPath()).toString())
+            assertEquals("../..", Files.readSymbolicLink(File(root, "usr/bin/X11").toPath()).toString())
         } finally {
             workspace.deleteRecursively()
         }
