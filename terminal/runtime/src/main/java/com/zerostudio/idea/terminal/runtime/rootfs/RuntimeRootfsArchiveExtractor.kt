@@ -60,10 +60,14 @@ internal class RuntimeRootfsArchiveExtractor {
                     val target = safeResolve(root, entryPath)
                     when {
                         entry.isDirectory -> {
+                            ensureSafeParent(root, target.parentFile)
+                            if (Files.isSymbolicLink(target.toPath()) || (target.exists() && !target.isDirectory)) {
+                                deleteEntryTarget(target)
+                            }
                             check(target.isDirectory || target.mkdirs()) {
                                 "Unable to create Rootfs directory: ${target.absolutePath}"
                             }
-                            // Keep writable during extraction; restore exact mode bottom-up afterwards.
+                            // Keep writable during extraction; restore exact mode and mtime bottom-up.
                             runCatching {
                                 target.setReadable(true, true)
                                 target.setWritable(true, true)
@@ -78,10 +82,9 @@ internal class RuntimeRootfsArchiveExtractor {
                             pendingHardLinks += PendingHardLink(target, linkPath)
                         }
                         entry.isFile -> {
-                            target.parentFile?.let { parent ->
-                                check(parent.isDirectory || parent.mkdirs()) {
-                                    "Unable to create Rootfs parent directory: ${parent.absolutePath}"
-                                }
+                            ensureSafeParent(root, target.parentFile)
+                            if (Files.isSymbolicLink(target.toPath()) || target.isDirectory) {
+                                deleteEntryTarget(target)
                             }
                             val availableBytes = target.parentFile?.usableSpace ?: root.usableSpace
                             if (entry.size < 0L || availableBytes <= MIN_FREE_SPACE_RESERVE_BYTES ||
@@ -107,7 +110,9 @@ internal class RuntimeRootfsArchiveExtractor {
         // Apply directory modes deepest-first so read-only parents never block child chmod.
         directoryModes.entries
             .sortedByDescending { it.key.path.length }
-            .forEach { (directory, mode) -> applyMode(directory, mode) }
+            .forEach { (directory, mode) ->
+                applyMode(directory, mode)
+            }
 
         listOf("dev/pts", "dev/shm", "proc", "sys", "run", "tmp", "var/tmp", "root", "etc/profile.d").forEach { relative ->
             val dir = File(root, relative)
@@ -171,11 +176,7 @@ internal class RuntimeRootfsArchiveExtractor {
     private fun createGuestSymlink(root: File, link: File, linkName: String) {
         require(linkName.isNotBlank()) { "Rootfs symlink target is blank: ${link.path}" }
         require(!linkName.contains('\u0000')) { "Rootfs symlink target contains an invalid character" }
-        link.parentFile?.let { parent ->
-            check(parent.isDirectory || parent.mkdirs()) {
-                "Unable to create symlink parent directory: ${parent.absolutePath}"
-            }
-        }
+        ensureSafeParent(root, link.parentFile)
         val rootPath = root.toPath().toAbsolutePath().normalize()
         val linkPath = link.toPath().toAbsolutePath().normalize()
         val parent = requireNotNull(linkPath.parent) { "Rootfs symlink has no parent directory: ${link.path}" }
@@ -247,14 +248,53 @@ internal class RuntimeRootfsArchiveExtractor {
         }
     }
 
+    /**
+     * Resolve archive names lexically. canonicalFile is deliberately not used for the leaf:
+     * it follows an already-created guest symlink, so deleting/replacing that archive entry
+     * would delete its destination rather than the symlink itself (e.g. usr/bin/X11).
+     */
     private fun safeResolve(root: File, path: String): File {
         val normalized = normalizeArchivePath(path)
-        val target = File(root, normalized).canonicalFile
-        val rootPath = root.canonicalPath
-        require(target.path == rootPath || target.path.startsWith(rootPath + File.separator)) {
+        val rootPath = root.toPath().toAbsolutePath().normalize()
+        val targetPath = rootPath.resolve(normalized).normalize()
+        require(targetPath.startsWith(rootPath)) {
             "Rootfs entry escapes target directory: $path"
         }
-        return target
+        return targetPath.toFile()
+    }
+
+    /**
+     * Parent directories may contain guest symlinks, but their resolved destination must
+     * remain inside this Rootfs. This permits normal Linux link layouts without allowing
+     * an archive entry to write through a symlink into the host application filesystem.
+     */
+    private fun ensureSafeParent(root: File, parent: File?) {
+        if (parent == null) return
+        val rootPath = root.canonicalFile.toPath()
+        if (!parent.exists()) {
+            check(parent.mkdirs()) {
+                "Unable to create Rootfs parent directory: ${parent.absolutePath}"
+            }
+        }
+        require(parent.isDirectory) {
+            "Rootfs parent is not a directory: ${parent.absolutePath}"
+        }
+        val resolvedParent = parent.canonicalFile.toPath()
+        require(resolvedParent.startsWith(rootPath)) {
+            "Rootfs entry parent escapes target directory: ${parent.absolutePath}"
+        }
+    }
+
+    private fun deleteEntryTarget(target: File) {
+        if (Files.isSymbolicLink(target.toPath())) {
+            Files.deleteIfExists(target.toPath())
+        } else if (target.isDirectory) {
+            check(target.deleteRecursively()) {
+                "Unable to replace existing Rootfs directory: ${target.absolutePath}"
+            }
+        } else {
+            Files.deleteIfExists(target.toPath())
+        }
     }
 
     private fun normalizeArchivePath(path: String): String {
