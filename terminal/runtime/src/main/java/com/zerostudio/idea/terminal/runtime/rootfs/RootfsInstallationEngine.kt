@@ -1,7 +1,6 @@
 package com.zerostudio.idea.terminal.runtime.rootfs
 
 import android.content.Context
-import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendPaths
 import com.zerostudio.idea.terminal.runtime.deployment.DeploymentEngine
 import com.zerostudio.idea.terminal.runtime.deployment.DeploymentEngineEvent
 import com.zerostudio.idea.terminal.runtime.deployment.DeploymentEngineResult
@@ -44,14 +43,6 @@ class RootfsInstallationEngine(
         emit: suspend (DeploymentEngineEvent) -> Unit,
     ): DeploymentEngineResult = coroutineScope {
         validateRequest(request)
-
-        val orphanedChrootMarkers = File(applicationContext.filesDir, TerminalBackendPaths.CHROOT_NAMESPACE_MARKERS)
-            .listFiles()
-            .orEmpty()
-            .filter { it.isFile && it.name.endsWith(".mntns") }
-        check(orphanedChrootMarkers.isEmpty()) {
-            "Rootfs installation is blocked by an orphaned Chroot mount namespace. Start Chroot and confirm root access to recover it first."
-        }
 
         val canonicalLinuxSystemDirectory = linuxSystemDirectory.canonicalFile
         val rootfsDirectory = File(canonicalLinuxSystemDirectory, request.rootfsId).canonicalFile
@@ -272,9 +263,6 @@ class RootfsInstallationEngine(
         require(request.checksumUrl == null || request.checksumUrl.startsWith("https://", ignoreCase = true)) {
             "Rootfs checksum URL must use HTTPS"
         }
-        require(request.backendId.lowercase() in SUPPORTED_SESSION_BACKENDS) {
-            "Unsupported Rootfs session backend: ${request.backendId}"
-        }
         check(linuxSystemDirectory.isDirectory || linuxSystemDirectory.mkdirs()) {
             "Unable to create managed LinuxSystem directory"
         }
@@ -285,6 +273,5 @@ class RootfsInstallationEngine(
         const val DOWNLOAD_PROGRESS_TIME_INTERVAL_NANOS = 250_000_000L
         const val EXTRACTION_PROGRESS_ENTRY_INTERVAL = 128
         const val EXTRACTION_PROGRESS_TIME_INTERVAL_NANOS = 500_000_000L
-        val SUPPORTED_SESSION_BACKENDS = setOf("proot", "proroot", "chroot")
     }
 }
