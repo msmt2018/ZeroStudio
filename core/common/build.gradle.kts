@@ -46,7 +46,7 @@ dependencies {
 
   api(libs.androidx.core.ktx)
   api(libs.androidx.activity.compose)
-  api("androidx.activity:activity:1.13.0")
+  api(libs.androidx.activity)
   api(libs.androidx.lifecycle.runtime.compose)
   api(libs.androidx.lifecycle.runtime.ktx)
   api(libs.common.kotlin)
