@@ -6,10 +6,12 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.net.Uri
 import android.os.Binder
 import android.os.Build
 import android.os.IBinder
+import androidx.core.app.ServiceCompat
 import com.zerostudio.idea.editor.api.document.DocumentOpenResult
 import com.zerostudio.idea.editor.document.io.load.DocumentLoadProgress
 import java.util.concurrent.atomic.AtomicInteger
@@ -51,7 +53,12 @@ class EditorDocumentForegroundService : Service() {
   }
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-    startForeground(NOTIFICATION_ID, buildNotification("准备打开文件", null))
+    ServiceCompat.startForeground(
+      this,
+      NOTIFICATION_ID,
+      buildNotification("准备打开文件", null),
+      ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
+    )
     return START_NOT_STICKY
   }
 
