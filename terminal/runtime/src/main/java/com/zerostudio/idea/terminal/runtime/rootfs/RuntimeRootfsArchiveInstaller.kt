@@ -215,7 +215,7 @@ class RuntimeRootfsArchiveInstaller(
         }
     }
 
-    internal fun cleanupCachedArchive(root: String, archiveUrl: String, checksumUrl: String?) {
+    internal fun cleanupTransientDownloadFiles(root: String, archiveUrl: String, checksumUrl: String?) {
         if (archiveUrl.startsWith("file:", ignoreCase = true)) return
         val tempDirectory = managedTemporaryDirectory(root, create = false) ?: return
         archiveDownloaderFactory(tempDirectory).cleanup(archiveUrl, checksumUrl)
