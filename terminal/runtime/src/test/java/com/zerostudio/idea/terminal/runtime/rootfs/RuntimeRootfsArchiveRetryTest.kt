@@ -40,7 +40,6 @@ class RuntimeRootfsArchiveRetryTest {
             val installer = RuntimeRootfsArchiveInstaller(
                 rootfsBaseDirectory = rootfsBase,
                 deploymentWorkspaceDirectory = deploymentWorkspace,
-                initializeRootfs = { _, _, _, _, _, _ -> },
                 archiveDownloaderFactory = { transfer },
             )
 
@@ -48,9 +47,6 @@ class RuntimeRootfsArchiveRetryTest {
                 installer.install(
                     root = "ubuntu",
                     url = "https://downloads.example.invalid/ubuntu-rootfs.tar.gz",
-                    backendId = "proot",
-                    architecture = "arm64-v8a",
-                    rootAccessConfirmed = false,
                     verifyRootfs = { throw IllegalStateException("dynamic loader verification failed") },
                 )
             }.exceptionOrNull()
@@ -118,7 +114,6 @@ class RuntimeRootfsArchiveRetryTest {
             val installer = RuntimeRootfsArchiveInstaller(
                 rootfsBaseDirectory = File(workspace, "LinuxSystem"),
                 deploymentWorkspaceDirectory = File(workspace, "deployment"),
-                initializeRootfs = { _, _, _, _, _, _ -> },
                 archiveDownloaderFactory = { transfer },
             )
 
@@ -127,9 +122,6 @@ class RuntimeRootfsArchiveRetryTest {
                     installer.install(
                         root = "ubuntu",
                         url = "https://downloads.example.invalid/ubuntu-rootfs.tar.gz",
-                        backendId = "proot",
-                        architecture = "arm64-v8a",
-                        rootAccessConfirmed = false,
                     )
                 }.exceptionOrNull()
                 assertTrue("Corrupt test archive must fail extraction", failure != null)

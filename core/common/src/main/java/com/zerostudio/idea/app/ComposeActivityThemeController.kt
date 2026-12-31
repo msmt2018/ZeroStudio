@@ -12,7 +12,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
@@ -191,10 +190,9 @@ object ComposeActivityThemeController {
       amoledDark = policy.amoledDark,
       seedColor = settings.customSeedColor,
     ) {
+      val colorScheme = MaterialTheme.colorScheme
       val extendedColors = ZeroStudioExtendedTheme.colors
-      val contrastReport = remember(MaterialTheme.colorScheme, extendedColors) {
-        WcagAaContrastAuditor.audit(MaterialTheme.colorScheme, extendedColors)
-      }
+      val contrastReport = WcagAaContrastAuditor.audit(colorScheme, extendedColors)
       CompositionLocalProvider(
         LocalComposeThemeContrastReport provides contrastReport,
         content = content,

@@ -241,10 +241,11 @@ dependencies {
   implementation(libs.androidx.work.ktx)
   implementation(projects.core.rootfsCatalog)
   implementation(projects.terminal.ui)
-    // 强制约束: 防止传递依赖将 core-ktx 升级到 1.19.0 (需要 SDK 37)
+    // WindowCompat.enableEdgeToEdge(Window) is available from AndroidX Core 1.17.0.
+    // Keep the resolved API floor high enough for ComposeBaseActivity and migrated View hosts.
     constraints {
-        implementation("androidx.core:core-ktx:1.16.0")
-        implementation("androidx.core:core:1.16.0")
+        implementation("androidx.core:core-ktx:1.17.0")
+        implementation("androidx.core:core:1.17.0")
     }
 
 

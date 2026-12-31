@@ -50,7 +50,6 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.fragment.app.FragmentActivity
 import androidx.fragment.app.FragmentContainerView
 import androidx.fragment.app.commit
-import com.zerostudio.idea.common.ui.theme.ZeroStudioTheme
 import com.zerostudio.idea.fragments.IDEPreferencesFragment
 import com.zerostudio.idea.preferences.IPreference
 import com.zerostudio.idea.preferences.ProjectSettingPreferencesScreen
@@ -79,8 +78,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
     destination = SettingsDestination.GENERAL
   }
 
-  ZeroStudioTheme {
-    Scaffold(
+  Scaffold(
       topBar = {
         TopAppBar(
           title = { Text("Settings") },
@@ -143,7 +141,6 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
         }
       }
     }
-  }
 }
 
 @Composable

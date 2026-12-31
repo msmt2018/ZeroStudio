@@ -69,7 +69,7 @@
   <string name="msg_get_package_failed">Fehler beim Extrahieren des Paketnamens!</string>
   <string name="msg_need_help">Wenn Sie bei der Verwendung von ZeroStudio oder beim Erstellen von Android-Apps auf Probleme sto&#xDF;en, k&#xF6;nnen Sie unserer Telegram-Gruppe beitreten und dort um Hilfe bitten.\n\nSie k&#xF6;nnen uns auch Vorschl&#xE4;ge per E-Mail senden.</string>
   <string name="need_help">Brauchen Sie Hilfe?</string>
-  <string name="ide_preferences">IDE-Einstellungen</string>
+  <string name="ide_settings">IDE-Einstellungen</string>
   <string name="discussions_on_telegram">Auf Telegram diskutieren</string>
   <string name="official_tg_channel">Offizieller Telegram-Kanal</string>
   <string name="msg_empty_view">Keine Daten vorhanden</string>

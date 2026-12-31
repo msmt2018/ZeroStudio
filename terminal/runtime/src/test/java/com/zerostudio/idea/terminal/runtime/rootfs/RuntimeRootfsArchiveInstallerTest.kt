@@ -62,7 +62,6 @@ class RuntimeRootfsArchiveInstallerTest {
             val installer = RuntimeRootfsArchiveInstaller(
                 rootfsBaseDirectory = workspace,
                 deploymentWorkspaceDirectory = workspace,
-                initializeRootfs = { _, _, _, _, _, _ -> },
             )
 
             installer.extractTar(
@@ -158,7 +157,6 @@ class RuntimeRootfsArchiveInstallerTest {
             val installer = RuntimeRootfsArchiveInstaller(
                 rootfsBaseDirectory = workspace,
                 deploymentWorkspaceDirectory = workspace,
-                initializeRootfs = { _, _, _, _, _, _ -> },
             )
             assertThrows(IllegalArgumentException::class.java) {
                 installer.extractTar(archive = archive, targetDir = rootfs, onProgress = {})

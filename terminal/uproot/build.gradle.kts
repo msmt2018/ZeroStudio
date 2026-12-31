@@ -397,10 +397,19 @@ val buildUprootAndroidBinaries = tasks.register<UprootAndroidBinariesTask>("buil
             check(gpuDirectory.resolve("Makefile").isFile) {
                 "The upstream uProot GPU Makefile is missing: $gpuDirectory"
             }
+            val zigPythonPath = sequenceOf(
+                System.getenv("ZEROSTUDIO_ZIG_PYTHONPATH"),
+                System.getenv("PYTHONPATH"),
+                System.getenv("RUNNER_TEMP")?.let { File(it, "ziglang-python").absolutePath },
+            ).filterNotNull().firstOrNull { candidate ->
+                candidate.split(File.pathSeparator).any { path -> path.isNotBlank() && File(path).isDirectory }
+            }
+            val zigPythonEnvironment = zigPythonPath?.let { mapOf("PYTHONPATH" to it) } ?: emptyMap()
             val pythonCommand = if (hostTag.startsWith("windows")) "python" else "python3"
             val zigVersion = runUprootBuildCommand(
                 listOf(pythonCommand, "-m", "ziglang", "version"),
                 sourceRoot,
+                zigPythonEnvironment,
             ).trim()
             check(zigVersion == "0.13.0") {
                 "uProot GPU cross-compilation requires Zig 0.13.0; found $zigVersion"
@@ -417,7 +426,7 @@ val buildUprootAndroidBinaries = tasks.register<UprootAndroidBinariesTask>("buil
                 } else {
                     wrapper.writeText(
                         "#!/bin/sh\nexec ${shellQuote(pythonCommand)} -m ziglang cc " +
-                            "-target=${targetTriple} -I${shellQuote(zigVulkanIncludeRoot.absolutePath)} \"$@\"\n"
+                            "-target ${targetTriple} -I${shellQuote(zigVulkanIncludeRoot.absolutePath)} \"$@\"\n"
                     )
                     check(wrapper.setExecutable(true, false)) {
                         "Unable to mark Zig cross-compiler wrapper executable: $wrapper"
@@ -429,10 +438,13 @@ val buildUprootAndroidBinaries = tasks.register<UprootAndroidBinariesTask>("buil
             val guestCompiler = createZigWrapper("guest-${target.abi}", target.glibcTriple)
             val muslCompiler = createZigWrapper("musl-${target.abi}", target.muslTriple)
             val gpuEnvironment = mapOf(
-                "HOST_CC" to clangWrapper.canonicalPath,
+                // The GPU daemon is a native runner-host executable; only Bionic targets use NDK Clang.
+                "HOST_CC" to "cc",
+                "TEST_CC" to "cc",
+                "BIONIC_CC" to clangWrapper.canonicalPath,
                 "GUEST_CC" to guestCompiler.path,
                 "MUSL_CC" to muslCompiler.path,
-            )
+            ) + zigPythonEnvironment
             runUprootBuildCommand(
                 listOf(makeCommand, "-C", gpuDirectory.absolutePath, "clean"),
                 sourceRoot,
@@ -441,6 +453,11 @@ val buildUprootAndroidBinaries = tasks.register<UprootAndroidBinariesTask>("buil
             runUprootBuildCommand(
                 listOf(
                     makeCommand, "-C", gpuDirectory.absolutePath,
+                    "HOST_CC=cc",
+                    "TEST_CC=cc",
+                    "BIONIC_CC=${clangWrapper.canonicalPath}",
+                    "GUEST_CC=${guestCompiler.path}",
+                    "MUSL_CC=${muslCompiler.path}",
                     "host", "guest", "vk", "mc", "vaapi",
                     "guest-musl", "vk-musl", "mc-musl", "vaapi-musl",
                     "bionic",

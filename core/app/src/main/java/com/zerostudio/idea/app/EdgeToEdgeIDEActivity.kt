@@ -42,6 +42,14 @@ import org.slf4j.LoggerFactory
  * @author Smooth E
  * @author Akash Yadav
  */
+/**
+ * @deprecated Retained only for existing View-based Activities that have not yet migrated.
+ * New Compose Activities must extend [ComposeBaseActivity]. New View Activities should use
+ * AndroidX WindowCompat directly and must not add dependencies on this legacy base.
+ */
+@Deprecated(
+  message = "Legacy edge-to-edge Activity. Migrate new Compose screens to ComposeBaseActivity and new View screens to AndroidX WindowCompat.",
+)
 abstract class EdgeToEdgeIDEActivity : IDEActivity() {
 
   /** Whether edge-to-edge should be applied to the activity. */

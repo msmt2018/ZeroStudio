@@ -15,7 +15,7 @@
 2. `OnboardingActivity.onCreate()` 与 `onResume()` 都会调用 `tryNavigateToMainIfSetupIsCompleted()`。该路径调用 `isSetupCompleted()`，其中同步执行 `SdkChecker.isEnvironmentReadySync()` 和权限检查。首次启动/环境已准备好的用户仍可能先进入 Onboarding，再做同步环境判定。
 3. `IDEApplication` 直接继承 `BaseApplication`，并在 `onCreate()` 中直接调用 Termux shared API 初始化运行时。该路径包含 SharedPreferences、properties、shell manager、文件目录可访问性/创建、socket server、环境常量及环境文件写入；这些仍发生在 Application 主线程生命周期内。
 4. `IDEApplication.onCreate()` 继续在主线程启动 Koin 四组 modules、初始化 QuickJS native loader、安装 EventBus 多个索引、设置 AppCompat 夜间模式、读取主题并可能应用 DynamicColors、创建默认 EditorColorScheme。
-5. `MainActivity` 继承链为 `MainActivity → EdgeToEdgeIDEActivity → IDEActivity → BaseIDEActivity → AppCompatActivity`。BaseIDEActivity 在 super.onCreate 前后重复调用 `IThemeManager.applyTheme(this)`，随后设置内容视图。MainActivity 又立即触发 ViewModel、Fragment transaction、Flow collector、last-project 检查及默认页面切换。
+5. 本文记录时的历史实现中，`MainActivity` 继承链为 `MainActivity → EdgeToEdgeIDEActivity → IDEActivity → BaseIDEActivity → AppCompatActivity`。该旧链路已在后续重构中移除：当前 `MainActivity` 直接继承 `ComposeBaseActivity`，`EdgeToEdgeIDEActivity` 已删除；仍保留 View UI 的编辑器 Activity 独立使用其 View 基类，不进入 Compose Activity 生命周期。
 6. 主工程目前没有把面向 `:core:app` 的 Baseline Profile 测试模块接入根 `settings.gradle.kts`。仓库中存在的 `:core:chatai:app:baselineprofile` 目录是聊天模块模板遗留：其测试目标写为 `:app`，生成脚本等待 `chat_input` 并执行聊天发送流程，不是 ZeroStudio 主应用的 Launcher → MainActivity 用户旅程。
 
 因此，优先级最高的不是先堆叠 Profile 规则，而是：移除无效 Activity 中转、把环境探测改为可缓存/异步、拆分 Application 初始化、保证 MainActivity 尽早画出稳定首帧，然后用 Macrobenchmark + Perfetto 找到剩余耗时。Baseline Profile 和 Startup Profile 是第二层优化，能减少启动热路径代码的解释/JIT/类加载布局成本，但不能消除文件 I/O、进程/系统调度、同步锁、磁盘等待或人为保持 Splash 的时间。

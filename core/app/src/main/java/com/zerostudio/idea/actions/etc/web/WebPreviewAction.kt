@@ -43,7 +43,7 @@ import java.io.File
  * 预览 UI 采用半透明高斯模糊磨砂玻璃控件 (FrostedGlass / FrostedIconButton /
  * FrostedToggleIconButton), 内嵌 androidx.webkit WebView + Chrome DevTools
  * (三段式 CDP 桥接: unix socket → LocalSocketForwarder → DevTools 前端)。
- * 图标 / 文本颜色通过 [com.zerostudio.idea.ui.compose.LocalDarkMode] 在黑白
+ * 图标 / 文本颜色通过 [com.zerostudio.idea.common.compose.theme.LocalZeroStudioDarkMode] 在黑白
  * 主题下自适应。
  *
  * @author ZeroStudio

@@ -3,17 +3,19 @@
  * Copyright (C) 2026 android_zero
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
-package com.zerostudio.idea.ui.themes.old
+package com.zerostudio.idea.legacy.theme
 
 import android.app.Application
 import androidx.appcompat.app.AppCompatDelegate
 import com.google.android.material.color.DynamicColors
 import com.zerostudio.idea.preferences.internal.GeneralPreferences
+import com.zerostudio.idea.ui.themes.old.IDETheme
+import com.zerostudio.idea.ui.themes.old.IThemeManager
 
 /**
  * Compatibility boundary for AppCompat's process-wide night-mode runtime.
  *
- * Compose screens must read/write ZeroStudioThemeRepository instead. This bridge exists only
+ * Compose screens must read/write ZeroStudioThemePreferenceStore instead. This bridge exists only
  * while legacy AppCompat Activities and preference screens remain in the application.
  */
 object LegacyThemeRuntime {

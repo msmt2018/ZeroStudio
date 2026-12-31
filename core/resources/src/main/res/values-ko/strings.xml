@@ -66,7 +66,7 @@
 
 또한 이메일로 제안 사항을 보낼 수도 있습니다.</string>
     <string name="need_help">도움이 필요하세요?</string>
-    <string name="ide_preferences">IDE 환경 설정</string>
+    <string name="ide_settings">IDE 환경 설정</string>
     <string name="discussions_on_telegram">텔레그램에서의 논의</string>
     <string name="official_tg_channel">QQ 그룹</string>
     <string name="msg_empty_view">데이터 없음</string>

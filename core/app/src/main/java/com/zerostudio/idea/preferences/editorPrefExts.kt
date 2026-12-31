@@ -89,7 +89,7 @@ class EditorPreferencesScreen(
 // @IgnoredOnParcel
 // private val onClick: ((Preference) -> Boolean) = { pref ->
 // val context = pref.context
-// // AndroidIDE's PreferencesActivity likely inherits from AppCompatActivity/FragmentActivity.
+// // AndroidIDE's SettingActivity likely inherits from AppCompatActivity/FragmentActivity.
 // if (context is FragmentActivity) {
 // context.supportFragmentManager
 // .beginTransaction()

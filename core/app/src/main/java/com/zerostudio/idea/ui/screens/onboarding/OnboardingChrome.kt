@@ -23,12 +23,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.DarkMode
-import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -183,8 +180,6 @@ fun OnboardingAmbientBackground(
 fun OnboardingHeader(
   stepText: String,
   hapticLabel: String,
-  darkTheme: Boolean,
-  onThemeToggle: () -> Unit,
   onTelemetry: (String) -> Unit,
   modifier: Modifier = Modifier
 ) {
@@ -231,22 +226,6 @@ fun OnboardingHeader(
         ) {
           Icon(Icons.Rounded.Vibration, contentDescription = null, modifier = Modifier.size(15.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
           Text(hapticLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-      }
-      LiquidGlassSurface(level = LiquidGlassLevel.PILL, shape = CircleShape) {
-        IconButton(
-          onClick = {
-            haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
-            onTelemetry(if (darkTheme) "ToggleOff" else "ToggleOn")
-            onThemeToggle()
-          },
-          modifier = Modifier.size(40.dp)
-        ) {
-          Icon(
-            imageVector = if (darkTheme) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
-            contentDescription = "切换深浅色主题",
-            tint = MaterialTheme.colorScheme.onSurface
-          )
         }
       }
     }

@@ -116,12 +116,12 @@ UI 必须由 `TerminalInitializationUiState` 驱动，不以多个互相冲突�
 core/common/src/main/java/com/zerostudio/idea/common/compose/
 ├── theme/
 │   ├── ZeroStudioTheme.kt
-│   ├── ZeroStudioColorSchemes.kt
-│   ├── ZeroStudioTypography.kt
-│   ├── ZeroStudioShapes.kt
-│   ├── ZeroStudioThemeTokens.kt
-│   ├── ZeroStudioThemePreferences.kt
-│   └── ZeroStudioThemeState.kt
+│   ├── ZeroStudioThemePreferenceStore.kt
+│   ├── ZeroStudioVisualTokens.kt
+│   └── deviceconnection/
+│       ├── DeviceConnectionTheme.kt
+│       ├── DeviceConnectionColors.kt
+│       └── DeviceConnectionComponents.kt
 ├── adaptive/
 │   ├── ZeroStudioAdaptiveInfo.kt
 │   ├── ZeroStudioAdaptiveLayout.kt
@@ -155,7 +155,7 @@ core/app/src/main/java/com/zerostudio/idea/
 ├── activities/
 │   ├── MainActivity.kt                 # Android 入口、生命周期、setContent
 │   ├── OnboardingActivity.kt            # 生命周期、setContent、完成后 finish
-│   ├── PreferencesActivity.kt           # 生命周期、setContent
+│   ├── SettingActivity.kt                # ComposeBaseActivity 设置宿主
 │   └── AboutActivity.kt                 # 生命周期、setContent
 ├── feature/onboarding/
 │   ├── presentation/
@@ -240,13 +240,15 @@ core/app/src/main/java/com/zerostudio/idea/
 - 检查 MainActivity 启动门禁、StartupStateStore，完成标记只在全部必需步骤成功后写入。
 
 ### Settings / About
-- 盘点 `PreferencesActivity`、`IDEPreferencesFragment`、`IPreference*`、`*PrefExts.kt`、旧 XML preference 布局、`AboutActivity` 和相关 adapter。
+- 盘点 `SettingActivity`、`IDEPreferencesFragment`、`IPreference*`、`*PrefExts.kt`、旧 XML preference 布局、`AboutActivity` 和相关 adapter。
 - 每个 key 做迁移登记；新 Compose UI 先接旧 Repository/存储，确认等价后再移除旧 Preference Fragment 体系。
 - 终端设置以 terminal:app 为唯一来源；删除 core/app 重复项。
 - 关于页面旧 Activity 的数据/Intent/复制逻辑迁移到 About ViewModel/Action，再移除旧 ViewBinding/RecyclerView。
 - 清理未使用 strings/drawables/layout/navigation entries、依赖和 manifest 声明。
 
 ### Theme / Style
+
+当前主题实现已收敛到 `core/common/.../common/compose/theme`；`ComposeBaseActivity` 根环境由 `common.app.ComposeActivityThemeController` 应用主题。app UI 不再拥有主题包装器或暗色模式 CompositionLocal。旧 DataStore 主题模式/动态取色设置在 `ZeroStudioThemePreferenceStore` 首次观察时迁移到唯一 SharedPreferences 源，迁移后不再使用旧 `common.ui.theme` 实现。
 - 清点 `IThemeManager`、`IDETheme`、`ThemeManager`、AppCompatDelegate 夜间模式、旧 XML Theme/Style、动态颜色与 Monet 适配。
 - 新 Compose Theme 成为 Compose UI 的唯一颜色/排版/形状来源；旧主题数据先做迁移映射。
 - 传统 View 页面未迁移前使用明确的兼容桥接，不能提前删除旧主题实现。

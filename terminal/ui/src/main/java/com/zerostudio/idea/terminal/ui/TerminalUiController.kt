@@ -116,19 +116,24 @@ class TerminalUiController(context: Context) : Closeable {
                 }
                 runtime.connect()
                 val backends = runtime.listBackends().map { it.id.persistedValue }.ifEmpty { listOf("proot") }
+                val preferredBackendId = appContext
+                    .getSharedPreferences("Settings", Context.MODE_PRIVATE)
+                    .getString("rootfs_execution_backend", null)
+                    ?.takeIf { it in backends }
                 mutableState.value = mutableState.value.copy(
-                    isLoading = false,
                     installedRootfs = data.first,
                     installOptions = data.second,
                     backends = backends,
                     selectedRootfsId = data.first.firstOrNull()?.rootfsId,
                     selectedInstallRootfsId = data.second.firstOrNull()?.rootfsId,
-                    selectedBackendId = data.first.firstOrNull()?.backendId?.takeIf { it in backends }
+                    selectedBackendId = preferredBackendId
+                        ?: data.first.firstOrNull()?.backendId?.takeIf { it in backends }
                         ?: backends.firstOrNull()
                         ?: "proot",
                 )
                 recoverDeployment()
                 restoreSessions()
+                mutableState.value = mutableState.value.copy(isLoading = false)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Throwable) {
@@ -393,9 +398,13 @@ class TerminalUiController(context: Context) : Closeable {
                 bridge.close()
             }
         }
+        val activeSession = restored.lastOrNull()
         mutableState.value = mutableState.value.copy(
             sessions = restored,
-            selectedSessionId = restored.lastOrNull()?.id,
+            selectedSessionId = activeSession?.id,
+            selectedRootfsId = activeSession?.rootfsId ?: mutableState.value.selectedRootfsId,
+            selectedBackendId = activeSession?.backendId?.takeIf { it in mutableState.value.backends }
+                ?: mutableState.value.selectedBackendId,
         )
         persistSessions(restored)
     }

@@ -64,7 +64,6 @@ import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -98,9 +97,9 @@ import com.zerostudio.idea.fragments.editor.components.FrostedSlider
 import com.zerostudio.idea.fragments.editor.components.FrostedText
 import com.zerostudio.idea.fragments.editor.components.FrostedToggleIconButton
 import com.zerostudio.idea.ui.SymbolInputVisibilityManager
-import com.zerostudio.idea.ui.compose.LocalDarkMode
-import com.zerostudio.idea.ui.compose.ProvideDarkMode
-import java.io.File
+import com.zerostudio.idea.common.compose.theme.LocalZeroStudioDarkMode
+import com.zerostudio.idea.common.compose.theme.ZeroStudioAppTheme
+import import java.io.File
 import java.io.FileOutputStream
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
@@ -125,7 +124,7 @@ import org.slf4j.LoggerFactory
  *
  * ## 主题感知
  * 与 [com.zerostudio.idea.fragments.editor.audio.AudioPreviewFragment] 一致:
- * 所有 UI 控件用磨砂玻璃效果, blur 不随主题切换, 图标颜色随 [LocalDarkMode] 变化。
+ * 所有 UI 控件用磨砂玻璃效果, blur 不随主题切换, 图标颜色随 [LocalZeroStudioDarkMode] 变化。
  *
  * @author ZeroStudio
  */
@@ -179,15 +178,13 @@ class VideoPreviewFragment : Fragment() {
         return ComposeView(ctx).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
-                MaterialTheme {
-                    ProvideDarkMode {
-                        VideoPreviewScreen(
+                ZeroStudioAppTheme {
+                    VideoPreviewScreen(
                             filePath = path,
                             controller = ctrl,
                             onPlayerViewReady = { playerViewRef = it },
                             onScreenshot = { takeScreenshot() },
                         )
-                    }
                 }
             }
         }
@@ -705,7 +702,7 @@ private fun SubtitlePickerPanel(
     onSelectExternal: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val isDark = LocalDarkMode.current
+    val isDark = LocalZeroStudioDarkMode.current
     val activeColor = if (isDark) Color(0xFF82B1FF) else Color(0xFF2979FF)
 
     FrostedGlass(
@@ -795,7 +792,7 @@ private fun SubtitleOptionRow(
  */
 @Composable
 private fun SubtitleOverlay(text: String, modifier: Modifier = Modifier) {
-    val isDark = LocalDarkMode.current
+    val isDark = LocalZeroStudioDarkMode.current
     val bgColor = if (isDark) Color.Black.copy(alpha = 0.7f) else Color.Black.copy(alpha = 0.6f)
     Surface(
         color = bgColor,

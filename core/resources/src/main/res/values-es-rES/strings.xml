@@ -69,7 +69,7 @@
   <string name="msg_get_package_failed">¡Error al extraer el nombre del paquete!</string>
   <string name="msg_need_help">Si estás enfrentando problemas durante el uso de Android IDE o con la creación de aplicaciones Android, puedes unirte al grupo en Telegram para pedir ayuda.\n\nTambién puedes enviar sugerencias a nuestro correo electrónico.</string>
   <string name="need_help">¿Necesitas Ayuda?</string>
-  <string name="ide_preferences">Configuración</string>
+  <string name="ide_settings">Configuración</string>
   <string name="discussions_on_telegram">Debates en Telegram</string>
   <string name="official_tg_channel">Canal Oficial en Telegram</string>
   <string name="msg_empty_view">No data</string>

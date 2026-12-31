@@ -25,7 +25,7 @@ import java.io.File
  *
  * 预览 UI 采用半透明高斯模糊磨砂玻璃控件 (FrostedGlass / FrostedIconButton /
  * FrostedSlider), 磨砂效果本身不随主题切换, 仅图标 / 文本颜色通过
- * [com.zerostudio.idea.ui.compose.LocalDarkMode] 在黑白主题下自适应。
+ * [com.zerostudio.idea.common.compose.theme.LocalZeroStudioDarkMode] 在黑白主题下自适应。
  *
  * @author ZeroStudio
  */
