@@ -102,10 +102,16 @@ internal enum class LeftTool { PROJECT, COMMIT, BRANCHES }
 internal enum class RightTool { AI, PULL_REQUESTS, PIPELINES }
 internal enum class BottomTool { BUILD, GIT, LOGCAT, TERMINAL, PROBLEMS, ENGINE, ACTIONS }
 
+private object EditorAppDocumentIoRuntime {
+  // Open and save coordinators share metadata so a document opened by the foreground service
+  // retains its encoding, BOM, line-ending and provider revision when the Activity saves it.
+  val metadataStore = DocumentIoMetadataStore()
+}
+
 internal class EditorAppDocumentIoHost(context: Context) {
   private val appContext = context.applicationContext
   private val encodings = CompositeTextEncodingRegistry()
-  private val metadataStore = DocumentIoMetadataStore()
+  private val metadataStore = EditorAppDocumentIoRuntime.metadataStore
   private val fileProvider = FileDocumentProvider()
   private val safProvider = AndroidSafDocumentProvider(
     resolver = appContext.contentResolver,
