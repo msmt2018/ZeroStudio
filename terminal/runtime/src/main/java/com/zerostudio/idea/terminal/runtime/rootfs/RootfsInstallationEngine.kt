@@ -79,17 +79,11 @@ class RootfsInstallationEngine(
                 root = request.rootfsId,
                 linuxDirectory = rootfsDirectory,
             )
-            val readyMarkers = listOf(
-                ".zerostudio-runtime-bootstrap-ready",
-                ".zerostudio-apt-bootstrap-ready",
-            ).map { File(rootfsDirectory, it) }
-            if (rootfsDirectory.isDirectory && readyMarkers.any { it.isFile }) {
-                val recovered = try {
+            if (rootfsDirectory.isDirectory) {
+                val existingRootfs = runCatching {
                     integrityVerifier.verify(rootfsDirectory, request)
-                } catch (_: Exception) {
-                    null
-                }
-                if (recovered != null) {
+                }.getOrNull()
+                if (existingRootfs != null) {
                     runCatching {
                         installer.cleanupCachedArchive(
                             root = request.rootfsId,
@@ -100,19 +94,19 @@ class RootfsInstallationEngine(
                     emit(
                         DeploymentEngineEvent.PhaseChanged(
                             DeploymentPhase.VERIFYING_ROOTFS,
-                            "Recovering an already initialized Rootfs after an interrupted registration",
+                            "Verifying the existing installed Rootfs",
                         ),
                     )
                     emit(
                         DeploymentEngineEvent.PhaseChanged(
                             DeploymentPhase.REGISTERING_ROOTFS,
-                            "Re-registering the verified Rootfs without downloading its archive again",
+                            "Registering the verified Rootfs without downloading or extracting the archive",
                         ),
                     )
                     emit(
                         DeploymentEngineEvent.Log(
                             DeploymentLogLevel.INFO,
-                            "Recovered initialized Rootfs from disk; archive download and extraction were skipped",
+                            "A complete, architecture-compatible Rootfs already exists; download and extraction were skipped",
                         ),
                     )
                     return@coroutineScope DeploymentEngineResult.Installed(
