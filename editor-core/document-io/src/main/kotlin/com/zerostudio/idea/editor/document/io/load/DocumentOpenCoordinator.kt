@@ -31,7 +31,11 @@ class DocumentOpenCoordinator(
   }
   private val locks = ConcurrentHashMap<String, LockEntry>()
 
-  suspend fun open(source: DocumentSource, options: DocumentOpenOptions = DocumentOpenOptions()): DocumentOpenResult {
+  suspend fun open(
+    source: DocumentSource,
+    options: DocumentOpenOptions = DocumentOpenOptions(),
+    onProgress: ((DocumentLoadProgress) -> Unit)? = null,
+  ): DocumentOpenResult {
     val key = ProviderIdentityNormalizer.normalize(source)
     val entry = locks.compute(key) { _, existing ->
       (existing ?: LockEntry()).also { it.users.incrementAndGet() }
@@ -76,6 +80,7 @@ class DocumentOpenCoordinator(
           val loaded = loader.load(
             DocumentLoadPlan(source, inputHandle, encodingId, charset, bom, options, inputStream = probed.input),
             metadata,
+            onProgress,
           )
           handle = null
           try {
