@@ -85,7 +85,7 @@ class RootfsInstallationEngine(
                 }.getOrNull()
                 if (existingRootfs != null) {
                     runCatching {
-                        installer.cleanupCachedArchive(
+                        installer.cleanupTransientDownloadFiles(
                             root = request.rootfsId,
                             archiveUrl = request.archiveUrl,
                             checksumUrl = request.checksumUrl,
