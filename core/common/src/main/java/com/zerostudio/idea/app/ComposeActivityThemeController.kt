@@ -191,9 +191,10 @@ object ComposeActivityThemeController {
       amoledDark = policy.amoledDark,
       seedColor = settings.customSeedColor,
     ) {
+      val colorScheme = MaterialTheme.colorScheme
       val extendedColors = ZeroStudioExtendedTheme.colors
-      val contrastReport = remember(MaterialTheme.colorScheme, extendedColors) {
-        WcagAaContrastAuditor.audit(MaterialTheme.colorScheme, extendedColors)
+      val contrastReport = remember(colorScheme, extendedColors) {
+        WcagAaContrastAuditor.audit(colorScheme, extendedColors)
       }
       CompositionLocalProvider(
         LocalComposeThemeContrastReport provides contrastReport,
