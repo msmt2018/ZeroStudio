@@ -145,22 +145,11 @@ class RootfsInstallationEngine(
                             onProgress = { progress ->
                                 val stageChanged = previousStage != progress.stage
                                 if (stageChanged) {
-                                    if (progress.stage == RuntimeRootfsInstallStage.INITIALIZING) {
-                                        kotlinx.coroutines.runBlocking {
-                                            progressEvents.send(
-                                                DeploymentEngineEvent.PhaseChanged(
-                                                    DeploymentPhase.INSTALLING_ROOTFS,
-                                                    "Activating and preparing Rootfs filesystem",
-                                                ),
-                                            )
-                                        }
-                                    }
                                     val phase = when (progress.stage) {
                                         RuntimeRootfsInstallStage.DOWNLOADING -> DeploymentPhase.DOWNLOADING_ROOTFS
                                         RuntimeRootfsInstallStage.DOWNLOADING_CHECKSUM -> DeploymentPhase.DOWNLOADING_CHECKSUM
                                         RuntimeRootfsInstallStage.VERIFYING -> DeploymentPhase.VERIFYING_ARCHIVE
                                         RuntimeRootfsInstallStage.EXTRACTING -> DeploymentPhase.EXTRACTING_ROOTFS
-                                        RuntimeRootfsInstallStage.INITIALIZING -> DeploymentPhase.INITIALIZING_ENVIRONMENT
                                         RuntimeRootfsInstallStage.INSTALLED -> DeploymentPhase.VERIFYING_ROOTFS
                                     }
                                     val message = progress.message ?: when (progress.stage) {
@@ -168,8 +157,7 @@ class RootfsInstallationEngine(
                                         RuntimeRootfsInstallStage.DOWNLOADING_CHECKSUM -> "Downloading optional SHA256SUMS"
                                         RuntimeRootfsInstallStage.VERIFYING -> "Verifying Rootfs archive"
                                         RuntimeRootfsInstallStage.EXTRACTING -> "Extracting Rootfs archive"
-                                        RuntimeRootfsInstallStage.INITIALIZING -> progress.currentEntry ?: "Initializing Linux environment"
-                                        RuntimeRootfsInstallStage.INSTALLED -> "Rootfs installation completed; verifying guest layout"
+                                        RuntimeRootfsInstallStage.INSTALLED -> "Rootfs extraction completed; verifying guest layout"
                                     }
                                     kotlinx.coroutines.runBlocking {
                                         progressEvents.send(DeploymentEngineEvent.PhaseChanged(phase, message))
@@ -191,8 +179,6 @@ class RootfsInstallationEngine(
                                         progress.entriesExtracted == 1 ||
                                             progress.entriesExtracted % EXTRACTION_PROGRESS_ENTRY_INTERVAL == 0 ||
                                             elapsedNanos >= EXTRACTION_PROGRESS_TIME_INTERVAL_NANOS
-                                    RuntimeRootfsInstallStage.INITIALIZING ->
-                                        elapsedNanos >= INITIALIZATION_PROGRESS_TIME_INTERVAL_NANOS
                                     RuntimeRootfsInstallStage.VERIFYING,
                                     RuntimeRootfsInstallStage.INSTALLED -> false
                                 }
@@ -214,7 +200,6 @@ class RootfsInstallationEngine(
                                             completedSteps = progress.entriesExtracted,
                                         )
                                         RuntimeRootfsInstallStage.VERIFYING,
-                                        RuntimeRootfsInstallStage.INITIALIZING,
                                         RuntimeRootfsInstallStage.INSTALLED -> DeploymentProgress()
                                     }
                                     val message = progress.message ?: when (progress.stage) {
@@ -225,8 +210,7 @@ class RootfsInstallationEngine(
                                         RuntimeRootfsInstallStage.DOWNLOADING_CHECKSUM -> "Downloaded ${progress.bytesRead} checksum bytes"
                                         RuntimeRootfsInstallStage.VERIFYING -> "Verifying Rootfs archive"
                                         RuntimeRootfsInstallStage.EXTRACTING -> progress.currentEntry ?: "Extracted ${progress.entriesExtracted} entries"
-                                        RuntimeRootfsInstallStage.INITIALIZING -> progress.currentEntry ?: "Initializing Linux environment"
-                                        RuntimeRootfsInstallStage.INSTALLED -> "Rootfs layout prepared; running final integrity verification"
+                                        RuntimeRootfsInstallStage.INSTALLED -> "Rootfs extraction completed; running final integrity verification"
                                     }
                                     progressEvents.trySend(
                                         DeploymentEngineEvent.ProgressChanged(deploymentProgress, message),
@@ -307,7 +291,6 @@ class RootfsInstallationEngine(
         const val DOWNLOAD_PROGRESS_TIME_INTERVAL_NANOS = 250_000_000L
         const val EXTRACTION_PROGRESS_ENTRY_INTERVAL = 128
         const val EXTRACTION_PROGRESS_TIME_INTERVAL_NANOS = 500_000_000L
-        const val INITIALIZATION_PROGRESS_TIME_INTERVAL_NANOS = 1_000_000_000L
         val SUPPORTED_SESSION_BACKENDS = setOf("proot", "proroot", "chroot")
     }
 }
