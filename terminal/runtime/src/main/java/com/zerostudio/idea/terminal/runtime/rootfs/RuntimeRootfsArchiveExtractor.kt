@@ -77,14 +77,14 @@ internal class RuntimeRootfsArchiveExtractor {
                             }
                             directoryModes[target] = DirectoryMetadata(
                                 mode = entry.mode,
-                                userId = entry.userId,
-                                groupId = entry.groupId,
+                                userId = entry.userId.toLong(),
+                                groupId = entry.groupId.toLong(),
                                 modifiedTimeMillis = entry.lastModifiedDate.time,
                             )
                         }
                         entry.isSymbolicLink -> {
                             createGuestSymlink(root, target, entry.linkName)
-                            applyOwnership(target, entry.userId, entry.groupId, noFollowLinks = true)
+                            applyOwnership(target, entry.userId.toLong(), entry.groupId.toLong(), noFollowLinks = true)
                         }
                         entry.isLink -> {
                             val linkPath = normalizeArchivePath(entry.linkName)
@@ -106,7 +106,7 @@ internal class RuntimeRootfsArchiveExtractor {
                                 )
                             }
                             target.outputStream().use { output -> copyCurrentEntry(tar, output) }
-                            applyOwnership(target, entry.userId, entry.groupId)
+                            applyOwnership(target, entry.userId.toLong(), entry.groupId.toLong())
                             applyMode(target, entry.mode)
                             Files.setLastModifiedTime(target.toPath(), FileTime.fromMillis(entry.lastModifiedDate.time))
                         }
