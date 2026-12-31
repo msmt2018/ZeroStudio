@@ -71,7 +71,7 @@ class RootfsArchiveDownloaderHttpTest {
         val server = LocalHttpServer { request ->
             when (request.path) {
                 "/ubuntu.tar.gz" -> {
-                    archiveRequests.incrementAndGet()
+                    if (request.method != "HEAD") archiveRequests.incrementAndGet()
                     HttpResponse(200, body = bytes)
                 }
                 "/SHA256SUMS" -> HttpResponse(404)
