@@ -104,7 +104,7 @@ import com.zerostudio.idea.fragments.editor.components.FrostedToggleIconButton
 import com.zerostudio.idea.ui.SymbolInputVisibilityManager
 import com.zerostudio.idea.common.compose.theme.LocalZeroStudioDarkMode
 import com.zerostudio.idea.common.compose.theme.ZeroStudioAppTheme
-import import java.io.File
+import java.io.File
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
