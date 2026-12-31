@@ -1790,7 +1790,9 @@ void uproot_setup_gpu_sidecar(
         found_lib = uproot_probe_gpu_asset(
             opt_lib, bin_dir,
             "gpu/libEGL_uproot_musl.so.0",
+            "gpu/libEGL_uproot_musl.so",
             "libEGL_uproot_musl.so.0",
+            "libEGL_uproot_musl.so",
             "../lib/uproot/libEGL_uproot_musl.so.0",
             "/data/data/com.termux/files/usr/lib/uproot/libEGL_uproot_musl.so.0",
             "/usr/lib/uproot/libEGL_uproot_musl.so.0",
@@ -1803,7 +1805,9 @@ void uproot_setup_gpu_sidecar(
         found_lib = uproot_probe_gpu_asset(
             opt_lib, bin_dir,
             "gpu/libEGL_uproot.so.0",
+            "gpu/libEGL_uproot.so",
             "libEGL_uproot.so.0",
+            "libEGL_uproot.so",
             "../lib/uproot/libEGL_uproot.so.0",
             "/data/data/com.termux/files/usr/lib/uproot/libEGL_uproot.so.0",
             "/usr/lib/uproot/libEGL_uproot.so.0",
@@ -1865,7 +1869,9 @@ void uproot_setup_gpu_sidecar(
     if (!uproot_probe_gpu_asset(
             NULL, bin_dir,
             "gpu/uproot-gpud",
+            "gpu/libuproot-gpud.so",
             "uproot-gpud",
+            "libuproot-gpud.so",
             NULL,
             "/data/data/com.termux/files/usr/bin/uproot-gpud",
             "/usr/bin/uproot-gpud",
