@@ -68,15 +68,21 @@ class ComposeActivityOneShotEvent<T> internal constructor(
  * cancel their subscription handles on STOP; the child domain itself is closed on DESTROY.
  */
 class ComposeActivityEventCoordinator(
-  activity: Activity,
+  private val activity: Activity,
   private val taskScheduler: ActivityTaskScheduler,
 ) : Closeable {
 
-  private val entryPoint = EntryPointAccessors.fromApplication(
-    activity.applicationContext,
-    ComposeActivityEventEntryPoint::class.java,
-  )
-  private val cleanupScope = entryPoint.applicationScope()
+  // Activity instances are constructed before Android attaches their Application context.
+  // Resolve the Hilt entry point lazily when start() runs from onCreate().
+  private val entryPoint by lazy(LazyThreadSafetyMode.NONE) {
+    EntryPointAccessors.fromApplication(
+      activity.applicationContext,
+      ComposeActivityEventEntryPoint::class.java,
+    )
+  }
+  private val cleanupScope by lazy(LazyThreadSafetyMode.NONE) {
+    entryPoint.applicationScope()
+  }
   private val closed = AtomicBoolean(false)
   private val started = AtomicBoolean(false)
   private val stateLock = Any()
