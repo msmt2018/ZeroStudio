@@ -7,7 +7,7 @@ package com.zerostudio.idea.app
 
 import android.app.AlarmManager
 import android.content.ActivityNotFoundException
-import android.content.ComponentActivity
+import androidx.activity.ComponentActivity
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
