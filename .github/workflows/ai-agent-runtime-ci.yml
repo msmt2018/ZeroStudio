@@ -63,7 +63,8 @@ jobs:
           set +o pipefail
           yes | "$sdkmanager" --licenses >/dev/null
           set -o pipefail
-          "$sdkmanager" "platforms;android-37.1"
+          "$sdkmanager" --install "platforms;android-37.1"
+          test -f "$ANDROID_HOME/platforms/android-37.1/android.jar"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
