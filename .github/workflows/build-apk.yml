@@ -353,6 +353,19 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y git zip unzip protobuf-compiler python3 python3-pip wget curl
 
+      - name: Install pinned Zig cross compiler for uProot tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          ZIG_PYTHON_DIR="$RUNNER_TEMP/ziglang-python"
+          python3 -m pip install --no-warn-script-location --target "$ZIG_PYTHON_DIR" ziglang==0.13.0
+          echo "ZEROSTUDIO_ZIG_PYTHONPATH=$ZIG_PYTHON_DIR" >> "$GITHUB_ENV"
+          echo "PYTHONPATH=$ZIG_PYTHON_DIR${PYTHONPATH:+:$PYTHONPATH}" >> "$GITHUB_ENV"
+          export ZEROSTUDIO_ZIG_PYTHONPATH="$ZIG_PYTHON_DIR"
+          export PYTHONPATH="$ZIG_PYTHON_DIR${PYTHONPATH:+:$PYTHONPATH}"
+          test -d "$ZIG_PYTHON_DIR/ziglang"
+          python3 -m ziglang version | grep -Fx "0.13.0"
+
       # Run project unit tests on the same JDK as the APK job. The repository-wide
       # `check` lifecycle also invokes Android Lint analysis for every module and
       # test variant; that adds a large amount of repeated static analysis to this

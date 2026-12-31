@@ -221,6 +221,44 @@ static int ugpu_poll_readable(int fd, int timeout_ms) {
     }
 }
 
+/*
+ * Avoid the musl ancillary-header macro's signed/unsigned comparison on
+ * Zig cross targets. Traverse the control buffer with explicit size_t bounds.
+ */
+static struct cmsghdr *ugpu_next_cmsg(const struct msghdr *msg,
+                                      const struct cmsghdr *current) {
+    if (!msg || !current || !msg->msg_control) return NULL;
+
+    const unsigned char *base = (const unsigned char *)msg->msg_control;
+    const uintptr_t base_address = (uintptr_t)base;
+    const uintptr_t current_address = (uintptr_t)current;
+    if (current_address < base_address) return NULL;
+
+    const uintptr_t raw_offset = current_address - base_address;
+    const size_t control_length = (size_t)msg->msg_controllen;
+    if (raw_offset > (uintptr_t)control_length) return NULL;
+
+    size_t offset = (size_t)raw_offset;
+    if (control_length - offset < sizeof(*current)) return NULL;
+
+    const size_t current_length = (size_t)current->cmsg_len;
+    const size_t minimum_length = (size_t)CMSG_LEN(0);
+    if (current_length < minimum_length ||
+        current_length > control_length - offset) {
+        return NULL;
+    }
+
+    const size_t aligned_length = (size_t)CMSG_ALIGN(current_length);
+    if (aligned_length < current_length ||
+        aligned_length > control_length - offset) {
+        return NULL;
+    }
+
+    offset += aligned_length;
+    if (control_length - offset < sizeof(struct cmsghdr)) return NULL;
+    return (struct cmsghdr *)(void *)(base + offset);
+}
+
 int ugpu_recv_fds(int sock_fd, void *data, size_t len, int *fds, int max_fds, int *out_nfds) {
     if (out_nfds) *out_nfds = 0;
     if (sock_fd < 0) return -1;
@@ -248,16 +286,22 @@ int ugpu_recv_fds(int sock_fd, void *data, size_t len, int *fds, int max_fds, in
     if (n <= 0) return -1;
 
     int got_fds = 0;
-    for (struct cmsghdr *cm = CMSG_FIRSTHDR(&msg); cm != NULL; cm = CMSG_NXTHDR(&msg, cm)) {
+    for (struct cmsghdr *cm = CMSG_FIRSTHDR(&msg);
+         cm != NULL;
+         cm = ugpu_next_cmsg(&msg, cm)) {
+        const size_t cmsg_length = (size_t)cm->cmsg_len;
+        const size_t data_offset = (size_t)CMSG_LEN(0);
+        if (cmsg_length < data_offset) break;
+
         if (cm->cmsg_level == SOL_SOCKET && cm->cmsg_type == SCM_RIGHTS) {
-            size_t dlen = cm->cmsg_len - CMSG_LEN(0);
-            int cnt = (int)(dlen / sizeof(int));
-            int *src = (int *)CMSG_DATA(cm);
-            for (int i = 0; i < cnt; i++) {
+            const size_t data_length = cmsg_length - data_offset;
+            const int count = (int)(data_length / sizeof(int));
+            int *received_fds = (int *)CMSG_DATA(cm);
+            for (int i = 0; i < count; i++) {
                 if (fds && got_fds < max_fds) {
-                    fds[got_fds++] = src[i];
+                    fds[got_fds++] = received_fds[i];
                 } else {
-                    close(src[i]);
+                    close(received_fds[i]);
                 }
             }
         }
