@@ -280,23 +280,38 @@ val buildUprootAndroidBinaries = tasks.register<UprootAndroidBinariesTask>("buil
         check(wrapperDirectory.exists() || wrapperDirectory.mkdirs()) {
             "Unable to create NDK wrapper directory: $wrapperDirectory"
         }
-        val ndkVulkanHeaders = ndk.resolve("toolchains/llvm/prebuilt/$hostTag/sysroot/usr/include/vulkan")
+        val ndkSysrootInclude = ndk.resolve("toolchains/llvm/prebuilt/$hostTag/sysroot/usr/include")
+        val ndkVulkanHeaders = ndkSysrootInclude.resolve("vulkan")
+        val ndkVulkanVideoHeaders = ndkSysrootInclude.resolve("vk_video")
         check(ndkVulkanHeaders.isDirectory) {
             "The NDK Vulkan headers are missing: $ndkVulkanHeaders"
+        }
+        check(ndkVulkanVideoHeaders.isDirectory) {
+            "The NDK Vulkan video headers are missing: $ndkVulkanVideoHeaders"
         }
         val zigVulkanIncludeRoot = wrapperDirectory.resolve("zig-vulkan-headers")
         check(zigVulkanIncludeRoot.exists() || zigVulkanIncludeRoot.mkdirs()) {
             "Unable to create Zig Vulkan include directory: $zigVulkanIncludeRoot"
         }
         val copiedVulkanHeaders = zigVulkanIncludeRoot.resolve("vulkan")
+        val copiedVulkanVideoHeaders = zigVulkanIncludeRoot.resolve("vk_video")
         if (copiedVulkanHeaders.exists()) {
             check(copiedVulkanHeaders.deleteRecursively()) {
                 "Unable to clear generated Vulkan header directory: $copiedVulkanHeaders"
             }
         }
+        if (copiedVulkanVideoHeaders.exists()) {
+            check(copiedVulkanVideoHeaders.deleteRecursively()) {
+                "Unable to clear generated Vulkan video header directory: $copiedVulkanVideoHeaders"
+            }
+        }
         ndkVulkanHeaders.copyRecursively(copiedVulkanHeaders, overwrite = true)
-        check(copiedVulkanHeaders.isDirectory) {
-            "Unable to stage NDK Vulkan headers for Zig guest cross-compilation"
+        ndkVulkanVideoHeaders.copyRecursively(copiedVulkanVideoHeaders, overwrite = true)
+        check(
+            copiedVulkanHeaders.isDirectory &&
+                copiedVulkanVideoHeaders.resolve("vulkan_video_codec_h264std.h").isFile
+        ) {
+            "Unable to stage complete NDK Vulkan and Vulkan video headers for Zig guest cross-compilation"
         }
 
         targets.forEach { target ->
