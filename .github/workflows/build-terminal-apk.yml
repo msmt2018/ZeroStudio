@@ -103,6 +103,19 @@ jobs:
           test -x "$ANDROID_HOME/cmake/3.31.1/bin/cmake"
           "$ANDROID_HOME/cmake/3.31.1/bin/cmake" --version
 
+      - name: Install NDK and uProot GPU cross-build toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          "$SDKMANAGER" --install "ndk;29.0.14206865"
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends make python3-pip libvulkan-dev
+          python3 -m pip install --user ziglang==0.13.0
+          python3 -m ziglang version
+          test -d "$ANDROID_HOME/ndk/29.0.14206865"
+          test -f "$ANDROID_HOME/ndk/29.0.14206865/source.properties"
+
       - name: Grant Gradle wrapper execution permission
         run: chmod +x ./gradlew
 
@@ -150,6 +163,51 @@ jobs:
                   if item.file_size == 0:
                       raise SystemExit(f"{name} is empty")
                   print(f"Verified extracted native payload: {name} ({item.file_size} bytes)")
+          PY
+
+      - name: Verify complete uProot and GPU payload for every Android ABI
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$(find terminal/standalone/build/outputs/apk/debug -maxdepth 1 -name '*.apk' -print -quit)"
+          test -n "$APK"
+          python3 - "$APK" <<'PY'
+          import sys
+          import zipfile
+
+          apk = sys.argv[1]
+          abis = ("arm64-v8a", "armeabi-v7a", "x86_64")
+          artifacts = (
+              "libuproot.so",
+              "libuproot-gpud.so",
+              "libEGL_uproot.so",
+              "libEGL_uproot_musl.so",
+              "libEGL_uproot_bionic.so",
+              "libvulkan_uproot.so",
+              "libvulkan_uproot_musl.so",
+              "libvulkan_uproot_bionic.so",
+              "libuproot_mediacodec.so",
+              "libuproot_mediacodec_musl.so",
+              "libuproot_mediacodec_bionic.so",
+              "uproot_drv_video.so",
+              "uproot_drv_video_musl.so",
+              "uproot_drv_video_bionic.so",
+          )
+          with zipfile.ZipFile(apk) as archive:
+              entries = set(archive.namelist())
+              required = tuple(f"lib/{abi}/{name}" for abi in abis for name in artifacts)
+              missing = [name for name in required if name not in entries]
+              if missing:
+                  raise SystemExit("Missing uProot/GPU APK payload: " + ", ".join(missing))
+              for name in required:
+                  item = archive.getinfo(name)
+                  if item.compress_type == zipfile.ZIP_STORED:
+                      raise SystemExit(
+                          f"{name} is stored uncompressed; nativeLibraryDir extraction is required"
+                      )
+                  if item.file_size == 0:
+                      raise SystemExit(f"{name} is empty")
+                  print(f"Verified {name} ({item.file_size} bytes)")
           PY
 
       - name: Upload standalone Terminal APK

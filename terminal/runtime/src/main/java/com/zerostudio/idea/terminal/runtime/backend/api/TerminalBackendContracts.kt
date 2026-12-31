@@ -9,6 +9,7 @@ enum class TerminalBackendId(
 ) {
     PROOT("proot", requiresRoot = false),
     PROROOT("proroot", requiresRoot = false),
+    UPROOT("uproot", requiresRoot = false),
     CHROOT("chroot", requiresRoot = true);
 
     companion object {
