@@ -10,9 +10,7 @@ import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.content.pm.PermissionInfo
 import android.os.Build
-import android.os.Handler
 import android.os.Looper
-import android.os.Process
 import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
@@ -74,7 +72,6 @@ class ComposeActivityPermissionCoordinator(
 
   private val appContext: Context = activity.applicationContext
   private val preferences = appContext.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
-  private val mainHandler = Handler(Looper.getMainLooper())
   private val requestMutex = Mutex()
   private val closed = AtomicBoolean(false)
   private var pendingResult: CompletableDeferred<Map<String, Boolean>>? = null
