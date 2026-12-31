@@ -18,6 +18,7 @@
 #     - Optional native SoC bypass (--gpu=turnip/panvk): user-installed Mesa ICDs  [MIT]
 
 HOST_CC  ?= cc
+TEST_CC  ?= cc
 BIONIC_CC ?= clang
 GUEST_CC ?= gcc
 MUSL_CC  ?= musl-gcc
@@ -282,7 +283,7 @@ test: tests/test_tahap1_transport
 	./tests/test_tahap1_transport
 
 tests/test_tahap1_transport: common/uproot_gpu_ring.c tests/test_tahap1_transport.c
-	$(BIONIC_CC) $(CFLAGS) -pthread common/uproot_gpu_ring.c tests/test_tahap1_transport.c -ldl -o $@
+	$(TEST_CC) $(CFLAGS) -pthread common/uproot_gpu_ring.c tests/test_tahap1_transport.c -ldl -o $@
 
 install: host guest vk mc vaapi
 	install -d "$(PREFIX)/bin" "$(PREFIX)/lib/uproot"
