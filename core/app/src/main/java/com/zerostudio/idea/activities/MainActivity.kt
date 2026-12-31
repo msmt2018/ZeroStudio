@@ -116,7 +116,9 @@ class MainActivity : ComposeBaseActivity() {
           }
         }
 
-        resolution.onSuccess(callback ?: {}).onFailure { failure ->
+        resolution.onSuccess { directory ->
+          callback?.invoke(directory)
+        }.onFailure { failure ->
           flashError(
             failure.message?.takeIf(String::isNotBlank)
               ?: getString(ResourcesR.string.err_invalid_data_by_intent),
