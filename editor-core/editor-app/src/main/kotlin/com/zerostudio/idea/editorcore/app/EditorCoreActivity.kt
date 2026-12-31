@@ -1,9 +1,13 @@
 package com.zerostudio.idea.editorcore.app
 
+import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.content.ServiceConnection
 import android.net.Uri
 import android.os.Bundle
 import android.os.Debug
+import android.os.IBinder
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -31,7 +35,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.lifecycleScope
 import com.zerostudio.idea.editor.api.document.DocumentOpenOptions
 import com.zerostudio.idea.editor.api.document.DocumentOpenResult
 import com.zerostudio.idea.editor.api.document.DocumentSaveHandler
@@ -279,6 +285,7 @@ class EditorCoreActivity : ComponentActivity() {
   private lateinit var menuRuntime: EditorAppMenuRuntime
   private lateinit var ideState: IdeState
   private lateinit var documentIoHost: EditorAppDocumentIoHost
+  private val documentServiceConnections = LinkedHashSet<ServiceConnection>()
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
@@ -298,7 +305,82 @@ class EditorCoreActivity : ComponentActivity() {
     }
   }
 
+  internal fun openDocumentInForeground(
+    uri: Uri,
+    onResult: (DocumentOpenResult) -> Unit,
+  ) {
+    val intent = Intent(this, EditorDocumentForegroundService::class.java)
+    try {
+      ContextCompat.startForegroundService(this, intent)
+    } catch (failure: Throwable) {
+      onResult(DocumentOpenResult.Failed(failure))
+      return
+    }
+
+    lateinit var connection: ServiceConnection
+    var bound = false
+    fun releaseConnection() {
+      if (!bound) return
+      bound = false
+      documentServiceConnections.remove(connection)
+      runCatching { unbindService(connection) }
+    }
+
+    connection = object : ServiceConnection {
+      override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
+        val service = (binder as? EditorDocumentForegroundService.LocalBinder)?.service()
+        if (service == null) {
+          releaseConnection()
+          onResult(DocumentOpenResult.Failed(IllegalStateException("Editor document service binder is unavailable")))
+          return
+        }
+        val task = lifecycleScope.launch {
+          try {
+            onResult(service.openDocument(uri).await())
+          } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+          } catch (failure: Throwable) {
+            onResult(DocumentOpenResult.Failed(failure))
+          } finally {
+            releaseConnection()
+          }
+        }
+        task.invokeOnCompletion {
+          if (isFinishing || isDestroyed) {
+            runOnUiThread { releaseConnection() }
+          }
+        }
+      }
+
+      override fun onServiceDisconnected(name: ComponentName?) {
+        releaseConnection()
+      }
+
+      override fun onBindingDied(name: ComponentName?) {
+        releaseConnection()
+        onResult(DocumentOpenResult.Failed(IllegalStateException("Editor document service binding died")))
+      }
+
+      override fun onNullBinding(name: ComponentName?) {
+        releaseConnection()
+        onResult(DocumentOpenResult.Failed(IllegalStateException("Editor document service returned a null binding")))
+      }
+    }
+
+    documentServiceConnections.add(connection)
+    bound = bindService(intent, connection, Context.BIND_AUTO_CREATE)
+    if (!bound) {
+      documentServiceConnections.remove(connection)
+      stopService(intent)
+      onResult(DocumentOpenResult.Failed(IllegalStateException("Unable to bind editor document service")))
+    }
+  }
+
   override fun onDestroy() {
+    documentServiceConnections.toList().forEach { connection ->
+      runCatching { unbindService(connection) }
+    }
+    documentServiceConnections.clear()
     try {
       if (::ideState.isInitialized) ideState.close()
       if (::menuRuntime.isInitialized) menuRuntime.close()
@@ -321,9 +403,14 @@ private fun IdeEditorAdaptiveScreen(
     contract = ActivityResultContracts.OpenDocument(),
   ) { uri: Uri? ->
     if (uri == null) return@rememberLauncherForActivityResult
-    scope.launch {
-      state.statusMessage = "正在流式打开文件…"
-      when (val opened = ioHost.openUri(uri)) {
+    state.statusMessage = "正在流式打开文件…"
+    val activity = context as? EditorCoreActivity
+    if (activity == null) {
+      state.statusMessage = "打开失败：当前宿主不支持前台文档服务"
+      return@rememberLauncherForActivityResult
+    }
+    activity.openDocumentInForeground(uri) { opened ->
+      when (opened) {
         is DocumentOpenResult.Opened -> {
           val doc = opened.document
           val file = state.attachOpenedDocument(uri, doc)
