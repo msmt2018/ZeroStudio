@@ -60,7 +60,7 @@ data class ComposePermissionState(
 
 /**
  * Activity-scoped permission owner. The Activity Result launcher is registered while the
- * Activity is CREATED, and the PackageManager listener is removed with this resource.
+ * Activity is CREATED, and permission state is refreshed whenever the Activity resumes.
  *
  * This coordinator handles dangerous runtime permissions. Special access such as all-files
  * access, exact alarms, notification listener access and overlay access must use their dedicated
