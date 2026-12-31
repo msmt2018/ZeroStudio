@@ -429,7 +429,8 @@ val buildUprootAndroidBinaries = tasks.register<UprootAndroidBinariesTask>("buil
             val guestCompiler = createZigWrapper("guest-${target.abi}", target.glibcTriple)
             val muslCompiler = createZigWrapper("musl-${target.abi}", target.muslTriple)
             val gpuEnvironment = mapOf(
-                "HOST_CC" to "cc",
+                "HOST_CC" to clangWrapper.canonicalPath,
+                "TEST_CC" to "cc",
                 "BIONIC_CC" to clangWrapper.canonicalPath,
                 "GUEST_CC" to guestCompiler.path,
                 "MUSL_CC" to muslCompiler.path,
@@ -442,7 +443,8 @@ val buildUprootAndroidBinaries = tasks.register<UprootAndroidBinariesTask>("buil
             runUprootBuildCommand(
                 listOf(
                     makeCommand, "-C", gpuDirectory.absolutePath,
-                    "HOST_CC=cc",
+                    "HOST_CC=${clangWrapper.canonicalPath}",
+                    "TEST_CC=cc",
                     "BIONIC_CC=${clangWrapper.canonicalPath}",
                     "GUEST_CC=${guestCompiler.path}",
                     "MUSL_CC=${muslCompiler.path}",
