@@ -1,5 +1,6 @@
 package com.zerostudio.idea.terminal.runtime.rootfs
 
+import android.system.Os
 import java.io.BufferedInputStream
 import java.io.File
 import java.io.IOException
@@ -76,10 +77,15 @@ internal class RuntimeRootfsArchiveExtractor {
                             }
                             directoryModes[target] = DirectoryMetadata(
                                 mode = entry.mode,
+                                userId = entry.userId,
+                                groupId = entry.groupId,
                                 modifiedTimeMillis = entry.lastModifiedDate.time,
                             )
                         }
-                        entry.isSymbolicLink -> createGuestSymlink(root, target, entry.linkName)
+                        entry.isSymbolicLink -> {
+                            createGuestSymlink(root, target, entry.linkName)
+                            applyOwnership(target, entry.userId, entry.groupId, noFollowLinks = true)
+                        }
                         entry.isLink -> {
                             val linkPath = normalizeArchivePath(entry.linkName)
                             require(linkPath.isNotEmpty()) { "Rootfs hard-link target is blank: ${entry.name}" }
@@ -100,6 +106,7 @@ internal class RuntimeRootfsArchiveExtractor {
                                 )
                             }
                             target.outputStream().use { output -> copyCurrentEntry(tar, output) }
+                            applyOwnership(target, entry.userId, entry.groupId)
                             applyMode(target, entry.mode)
                             Files.setLastModifiedTime(target.toPath(), FileTime.fromMillis(entry.lastModifiedDate.time))
                         }
@@ -117,6 +124,7 @@ internal class RuntimeRootfsArchiveExtractor {
             .sortedByDescending { it.key.path.length }
             .forEach { (directory, metadata) ->
                 if (!Files.isSymbolicLink(directory.toPath()) && directory.isDirectory) {
+                    applyOwnership(directory, metadata.userId, metadata.groupId)
                     applyMode(directory, metadata.mode)
                     Files.setLastModifiedTime(
                         directory.toPath(),
@@ -320,7 +328,34 @@ internal class RuntimeRootfsArchiveExtractor {
         return segments.joinToString("/")
     }
 
+    /**
+     * Restore numeric archive ownership when the process has CAP_CHOWN (for example on a
+     * privileged Chroot device). Ordinary Android app sandboxes reject chown; in that case
+     * PRoot's identity virtualization remains responsible for guest-visible ownership.
+     */
+    private fun applyOwnership(file: File, userId: Long, groupId: Long, noFollowLinks: Boolean = false) {
+        if (userId !in 0..Int.MAX_VALUE.toLong() || groupId !in 0..Int.MAX_VALUE.toLong()) return
+        runCatching {
+            if (noFollowLinks) {
+                Os.lchown(file.absolutePath, userId.toInt(), groupId.toInt())
+            } else {
+                Os.chown(file.absolutePath, userId.toInt(), groupId.toInt())
+            }
+        }.onFailure { failure ->
+            val errno = (failure as? android.system.ErrnoException)?.errno
+            if (errno != android.system.OsConstants.EPERM &&
+                errno != android.system.OsConstants.EACCES &&
+                failure !is android.system.ErrnoException
+            ) {
+                throw failure
+            }
+        }
+    }
+
     private fun applyMode(file: File, mode: Int) {
+        // chmod preserves setuid, setgid and sticky bits; the NIO fallback preserves rwx bits.
+        if (runCatching { Os.chmod(file.absolutePath, mode and 0xFFF) }.isSuccess) return
+
         val permissions = EnumSet.noneOf(PosixFilePermission::class.java)
         if (mode and 0b100_000_000 != 0) permissions += PosixFilePermission.OWNER_READ
         if (mode and 0b010_000_000 != 0) permissions += PosixFilePermission.OWNER_WRITE
@@ -347,6 +382,8 @@ internal class RuntimeRootfsArchiveExtractor {
 
     private data class DirectoryMetadata(
         val mode: Int,
+        val userId: Long,
+        val groupId: Long,
         val modifiedTimeMillis: Long,
     )
 
