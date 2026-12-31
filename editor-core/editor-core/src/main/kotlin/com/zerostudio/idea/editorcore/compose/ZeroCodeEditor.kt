@@ -100,7 +100,7 @@ data class ZeroCodeEditorColors(
   val caretArgb: Int = 0xFFCED0D6.toInt(),
   val selectionArgb: Int = 0x55214283,
   val searchMatchArgb: Int = 0x6632593D,
-  val currentSearchMatchArgb: Int = 0x995B7A3B,
+  val currentSearchMatchArgb: Int = 0x995B7A3B.toInt(),
 )
 
 /**
@@ -277,7 +277,7 @@ fun ZeroCodeEditor(
       val endOffset = if (lastLine + 1L < snapshot.lineCount) {
         snapshot.offsetAt(TextCoordinate(lastLine + 1L, 0L, TextCoordinateEncoding.UTF16))
       } else {
-        TextOffset(snapshot.byteLength.toInt())
+        TextOffset(snapshot.byteLength)
       }
       val visibleRange = TextRange(startOffset, endOffset)
       val constraints = EditorLayoutConstraints(
