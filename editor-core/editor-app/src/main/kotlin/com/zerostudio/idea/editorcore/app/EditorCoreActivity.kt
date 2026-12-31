@@ -872,7 +872,7 @@ private suspend fun runPieceTreeBenchmark(context: Context, state: IdeState) {
             }
 
             // 2. 通过 FileDocumentProvider + PieceTreeDocumentBuffer.open 流式打开
-            val source = DocumentSource(sourceFile.toUri())
+            val source = DocumentSource(Uri.fromFile(sourceFile))
             val inputHandle = fileProvider.openInput(source)
             val buffer: PieceTreeDocumentBuffer
             val openMs = measureTimeMillis {
