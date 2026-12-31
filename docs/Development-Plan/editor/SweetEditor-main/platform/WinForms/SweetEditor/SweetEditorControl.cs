@@ -409,7 +409,6 @@ namespace SweetEditor {
 		}
 	}
 
-
 	/// <summary>
 	/// Marker interface for editor metadata.
 	/// External code can implement this interface to attach custom metadata to an editor instance.
@@ -598,7 +597,6 @@ namespace SweetEditor {
 			return keyMap;
 		}
 	}
-
 
 	[Designer("System.Windows.Forms.Design.ControlDesigner, System.Design")]
 	/// <summary>

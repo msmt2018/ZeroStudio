@@ -2249,7 +2249,7 @@ namespace SweetEditor {
 				float dx = point.X - lastTapFallbackPoint.X;
 				float dy = point.Y - lastTapFallbackPoint.Y;
 				float maxDistance = TapFallbackDoubleTapDistanceDip;
-				if ((dx * dx + dy * dy) <= (maxDistance * maxDistance)) {
+				if (((dx * dx) + (dy * dy)) <= (maxDistance * maxDistance)) {
 					tapFallbackArmed = false;
 					if (TryGetPreferredDoubleTapSelection(result.CursorAfter, out TextRange range)) {
 						TryApplyValidatedSelection(range, out _);
@@ -3381,14 +3381,14 @@ namespace SweetEditor {
 			double dx = current.X - origin.X;
 			double dy = current.Y - origin.Y;
 			double threshold = platformBehavior.TouchFocusThreshold;
-			return (dx * dx + dy * dy) >= threshold * threshold;
+			return ((dx * dx) + (dy * dy)) >= threshold * threshold;
 		}
 
 		private bool IsTouchMovementBeyondImeTapThreshold(Point current, Point origin) {
 			double dx = current.X - origin.X;
 			double dy = current.Y - origin.Y;
 			double threshold = platformBehavior.TouchImeTapMaxMovementDip;
-			return (dx * dx + dy * dy) >= threshold * threshold;
+			return ((dx * dx) + (dy * dy)) >= threshold * threshold;
 		}
 
 		private static float NormalizeDirectScale(float scale) {
@@ -4010,6 +4010,5 @@ namespace SweetEditor {
 				owner?.EndInputPerf(tag, startTick);
 			}
 		}
-
 	}
 }

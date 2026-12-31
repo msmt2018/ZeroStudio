@@ -148,7 +148,7 @@ namespace SweetEditor {
 			double c = HandleCenterDistance;
 
 			var points = new(double x, double y)[] {
-				(0, 0), (-r, c), (r, c), (0, c + r), (0, c - r * 0.8),
+				(0, 0), (-r, c), (r, c), (0, c + r), (0, c - (r * 0.8)),
 			};
 
 			double minX = double.MaxValue;
@@ -156,8 +156,8 @@ namespace SweetEditor {
 			double maxX = double.MinValue;
 			double maxY = double.MinValue;
 			foreach (var p in points) {
-				double rx = p.x * cos - p.y * sin;
-				double ry = p.x * sin + p.y * cos;
+				double rx = (p.x * cos) - (p.y * sin);
+				double ry = (p.x * sin) + (p.y * cos);
 				minX = Math.Min(minX, rx);
 				minY = Math.Min(minY, ry);
 				maxX = Math.Max(maxX, rx);
@@ -644,7 +644,7 @@ namespace SweetEditor {
 				double endY = Snap(guide.End.Y);
 				double dx = endX - startX;
 				double dy = endY - startY;
-				double length = Math.Sqrt(dx * dx + dy * dy);
+				double length = Math.Sqrt((dx * dx) + (dy * dy));
 				if (length <= 0.5) {
 					continue;
 				}
@@ -684,8 +684,8 @@ namespace SweetEditor {
 			double uy = dy / length;
 			for (double distance = 0; distance < length; distance += dash + gap) {
 				double next = Math.Min(distance + dash, length);
-				context.DrawLine(pen, new Point(Snap(startX + ux * distance), Snap(startY + uy * distance)),
-								 new Point(Snap(startX + ux * next), Snap(startY + uy * next)));
+				context.DrawLine(pen, new Point(Snap(startX + (ux * distance)), Snap(startY + (uy * distance))),
+								 new Point(Snap(startX + (ux * next)), Snap(startY + (uy * next))));
 			}
 		}
 
@@ -695,10 +695,10 @@ namespace SweetEditor {
 			double px = -uy;
 			double py = ux;
 			var end = new Point(Snap(endX), Snap(endY));
-			var left = new Point(Snap(endX - ux * arrowSize + px * arrowSize * wing),
-								 Snap(endY - uy * arrowSize + py * arrowSize * wing));
-			var right = new Point(Snap(endX - ux * arrowSize - px * arrowSize * wing),
-								  Snap(endY - uy * arrowSize - py * arrowSize * wing));
+			var left = new Point(Snap(endX - (ux * arrowSize) + (px * arrowSize * wing)),
+								 Snap(endY - (uy * arrowSize) + (py * arrowSize * wing)));
+			var right = new Point(Snap(endX - (ux * arrowSize) - (px * arrowSize * wing)),
+								  Snap(endY - (uy * arrowSize) - (py * arrowSize * wing)));
 			context.DrawLine(pen, end, left);
 			context.DrawLine(pen, end, right);
 		}
@@ -744,8 +744,8 @@ namespace SweetEditor {
 					double midX = (x + nextX) * 0.5;
 					double peakY = step % 2 == 0 ? baseY - amplitude : baseY + amplitude;
 					geometry.CubicBezierTo(
-						new Point(x + 2.0 / 3.0 * (midX - x), baseY + 2.0 / 3.0 * (peakY - baseY)),
-						new Point(nextX + 2.0 / 3.0 * (midX - nextX), baseY + 2.0 / 3.0 * (peakY - baseY)),
+						new Point(x + (2.0 / 3.0 * (midX - x)), baseY + (2.0 / 3.0 * (peakY - baseY))),
+						new Point(nextX + (2.0 / 3.0 * (midX - nextX)), baseY + (2.0 / 3.0 * (peakY - baseY))),
 						new Point(nextX, baseY));
 					x = nextX;
 					step++;
@@ -790,7 +790,7 @@ namespace SweetEditor {
 			double tipY = y + height;
 
 			var brush = GetBrush((int)theme.CursorColor);
-			context.FillRectangle(brush, new AvaloniaRect(tipX - lineWidth * 0.5, y, lineWidth, height));
+			context.FillRectangle(brush, new AvaloniaRect(tipX - (lineWidth * 0.5), y, lineWidth, height));
 
 			double angleRad = isStart ? Math.PI / 4.0 : -Math.PI / 4.0;
 			double cos = Math.Cos(angleRad);
@@ -803,21 +803,21 @@ namespace SweetEditor {
 			Point Rotate(double px, double py) {
 				double dx = px - tipX;
 				double dy = py - tipY;
-				return new Point(tipX + dx * cos - dy * sin, tipY + dx * sin + dy * cos);
+				return new Point(tipX + (dx * cos) - (dy * sin), tipY + (dx * sin) + (dy * cos));
 			}
 
 			var path = new StreamGeometry();
 			using (var geo = path.Open()) {
 				Point tip = new Point(tipX, tipY);
 				geo.BeginFigure(tip, true);
-				geo.CubicBezierTo(Rotate(tipX, tipY + centerDistance * 0.4),
-								  Rotate(cx - dropRadius, cy - dropRadius * 0.8), Rotate(cx - dropRadius, cy));
+				geo.CubicBezierTo(Rotate(tipX, tipY + (centerDistance * 0.4)),
+								  Rotate(cx - dropRadius, cy - (dropRadius * 0.8)), Rotate(cx - dropRadius, cy));
 				geo.CubicBezierTo(Rotate(cx - dropRadius, cy + k), Rotate(cx - k, cy + dropRadius),
 								  Rotate(cx, cy + dropRadius));
 				geo.CubicBezierTo(Rotate(cx + k, cy + dropRadius), Rotate(cx + dropRadius, cy + k),
 								  Rotate(cx + dropRadius, cy));
-				geo.CubicBezierTo(Rotate(cx + dropRadius, cy - dropRadius * 0.8),
-								  Rotate(tipX, tipY + centerDistance * 0.4), tip);
+				geo.CubicBezierTo(Rotate(cx + dropRadius, cy - (dropRadius * 0.8)),
+								  Rotate(tipX, tipY + (centerDistance * 0.4)), tip);
 				geo.EndFigure(true);
 			}
 			context.DrawGeometry(brush, null, path);
@@ -910,7 +910,7 @@ namespace SweetEditor {
 							clippedStartIndex = startIndex;
 							clippedLength = endIndex - startIndex;
 							clippedGlyphText = true;
-							drawX = Snap(drawX + startIndex * fixedGlyphAdvance);
+							drawX = Snap(drawX + (startIndex * fixedGlyphAdvance));
 							drawWidth = Math.Max(1f, Snap(clippedLength * fixedGlyphAdvance));
 						}
 					}
@@ -986,7 +986,7 @@ namespace SweetEditor {
 						if (!needsLayout) {
 							layout = GetLayoutMetrics(typeface, run.Style.FontStyle, textSize, inlay: false);
 						}
-						float y = Snap(topY + layout.Baseline * 0.5f);
+						float y = Snap(topY + (layout.Baseline * 0.5f));
 						var start = new Point(drawX, y);
 						var end = new Point(drawX + drawWidth, y);
 						if (delayedTextLines != null) {
@@ -1068,11 +1068,11 @@ namespace SweetEditor {
 
 			LayoutMetrics layout = GetLayoutMetrics(regularTypeface, 0, EffectiveTextSize, inlay: false);
 			float cellWidth = drawWidth / Math.Max(1, markerCount);
-			float centerY = Snap(run.Y + (layout.Height - layout.Baseline * 2f) * 0.5f);
+			float centerY = Snap(run.Y + ((layout.Height - (layout.Baseline * 2f)) * 0.5f));
 			float radius = Math.Max(1.0f, Math.Min(cellWidth, EffectiveTextSize) * 0.08f);
 			IBrush brush = GetBrush(GetInvisibleCharacterColor());
 			for (int i = 0; i < markerCount; i++) {
-				float centerX = Snap(drawX + cellWidth * (i + 0.5f));
+				float centerX = Snap(drawX + (cellWidth * (i + 0.5f)));
 				context.DrawEllipse(brush, null, new Point(centerX, centerY), radius, radius);
 			}
 		}
@@ -1083,7 +1083,7 @@ namespace SweetEditor {
 			}
 
 			LayoutMetrics layout = GetLayoutMetrics(regularTypeface, 0, EffectiveTextSize, inlay: false);
-			float centerY = Snap(run.Y + (layout.Height - layout.Baseline * 2f) * 0.5f);
+			float centerY = Snap(run.Y + ((layout.Height - (layout.Baseline * 2f)) * 0.5f));
 			float padding = Math.Min(drawWidth * 0.25f, 8.0f);
 			float left = Snap(drawX + padding);
 			float right = Snap(Math.Max(left, drawX + drawWidth - padding));
@@ -1117,7 +1117,7 @@ namespace SweetEditor {
 			float margin = Math.Max(0f, run.Margin);
 			float padding = Math.Max(0f, run.Padding);
 			var background =
-				new AvaloniaRect(Snap(drawX + margin), Snap(topY), Math.Max(0f, Snap(drawWidth - margin * 2f)),
+				new AvaloniaRect(Snap(drawX + margin), Snap(topY), Math.Max(0f, Snap(drawWidth - (margin * 2f))),
 								 Math.Max(1f, Snap(lineHeight)));
 			if (background.Width > 0 && background.Height > 0) {
 				FillRoundedRectangle(context, (int)theme.FoldPlaceholderBgColor, background, background.Height * 0.2);
@@ -1137,7 +1137,7 @@ namespace SweetEditor {
 			float margin = Math.Max(0f, run.Margin);
 			float padding = Math.Max(0f, run.Padding);
 			var background =
-				new AvaloniaRect(Snap(drawX + margin), Snap(topY), Math.Max(0f, Snap(drawWidth - margin * 2f)),
+				new AvaloniaRect(Snap(drawX + margin), Snap(topY), Math.Max(0f, Snap(drawWidth - (margin * 2f))),
 								 Math.Max(1f, Snap(lineHeight)));
 			if (background.Width <= 0 || background.Height <= 0) {
 				return;
@@ -1154,8 +1154,8 @@ namespace SweetEditor {
 			if (run.IconId != 0 && TryGetIconImage(run.IconId, out IImage? iconBmp) && iconBmp != null)
             {
 				double iconSize = Math.Max(1, Math.Min(background.Width, background.Height));
-				var iconRect = new AvaloniaRect(Snap(background.X + (background.Width - iconSize) * 0.5),
-												Snap(background.Y + (background.Height - iconSize) * 0.5),
+				var iconRect = new AvaloniaRect(Snap(background.X + ((background.Width - iconSize) * 0.5)),
+												Snap(background.Y + ((background.Height - iconSize) * 0.5)),
 												Snap(iconSize), Snap(iconSize));
 				context.DrawImage(iconBmp, new AvaloniaRect(0, 0, iconBmp.Size.Width, iconBmp.Size.Height), iconRect);
 				return;
@@ -1356,8 +1356,8 @@ namespace SweetEditor {
 				return;
 			}
 
-			float centerX = item.Rect.Origin.X + item.Rect.Width * 0.5f;
-			float centerY = item.Rect.Origin.Y + item.Rect.Height * 0.5f;
+			float centerX = item.Rect.Origin.X + (item.Rect.Width * 0.5f);
+			float centerY = item.Rect.Origin.Y + (item.Rect.Height * 0.5f);
 			float halfSize = Math.Min(item.Rect.Width, item.Rect.Height) * 0.28f;
 			float strokeWidth = Math.Max(1f, item.Rect.Height * 0.1f);
 			var pen = GetPen(color, strokeWidth, PenLineCap.Round, PenLineJoin.Round);
@@ -1366,13 +1366,13 @@ namespace SweetEditor {
 			Point p2;
 			Point p3;
 			if (item.FoldState == FoldState.COLLAPSED) {
-				p1 = new Point(Snap(centerX - halfSize * 0.5f), Snap(centerY - halfSize));
-				p2 = new Point(Snap(centerX + halfSize * 0.5f), Snap(centerY));
-				p3 = new Point(Snap(centerX - halfSize * 0.5f), Snap(centerY + halfSize));
+				p1 = new Point(Snap(centerX - (halfSize * 0.5f)), Snap(centerY - halfSize));
+				p2 = new Point(Snap(centerX + (halfSize * 0.5f)), Snap(centerY));
+				p3 = new Point(Snap(centerX - (halfSize * 0.5f)), Snap(centerY + halfSize));
 			} else {
-				p1 = new Point(Snap(centerX - halfSize), Snap(centerY - halfSize * 0.5f));
-				p2 = new Point(Snap(centerX), Snap(centerY + halfSize * 0.5f));
-				p3 = new Point(Snap(centerX + halfSize), Snap(centerY - halfSize * 0.5f));
+				p1 = new Point(Snap(centerX - halfSize), Snap(centerY - (halfSize * 0.5f)));
+				p2 = new Point(Snap(centerX), Snap(centerY + (halfSize * 0.5f)));
+				p3 = new Point(Snap(centerX + halfSize), Snap(centerY - (halfSize * 0.5f)));
 			}
 			context.DrawLine(pen, p1, p2);
 			context.DrawLine(pen, p2, p3);
@@ -1552,7 +1552,7 @@ namespace SweetEditor {
 					font.GetGlyphs(run.Text.AsSpan(), glyphs);
 					Span<float> positions = buffer.Positions;
 					for (int i = 0; i < positions.Length; i++) {
-						positions[i] = run.X + i * run.Advance;
+						positions[i] = run.X + (i * run.Advance);
 					}
 				}
 

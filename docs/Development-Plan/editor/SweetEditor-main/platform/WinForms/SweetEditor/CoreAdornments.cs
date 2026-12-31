@@ -3,7 +3,6 @@ using System;
 using System.Collections.Generic;
 
 namespace SweetEditor {
-
     public enum DiagnosticSeverity {
         DIAG_ERROR = 0,
         DIAG_WARNING = 1,

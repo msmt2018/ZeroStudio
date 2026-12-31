@@ -12,7 +12,6 @@ using System.Threading.Tasks;
 using static SweetEditor.EditorCore;
 
 namespace SweetEditor {
-
 	/// <summary>
 	/// Document object that wraps the native document handle from the C++ side.
 	/// </summary>
@@ -1376,10 +1375,8 @@ namespace SweetEditor {
 		/// </summary>
 		/// <param name="bindings">Key binding data.</param>
 		public EditorActionResult SetKeyMap(IReadOnlyList<KeyBinding> bindings) {
-			if (bindings == null) {
-				throw new ArgumentNullException(nameof(bindings));
-			}
-			return SyncKeyMapToNative(bindings);
+            ArgumentNullException.ThrowIfNull(bindings);
+            return SyncKeyMapToNative(bindings);
 		}
 
 		private EditorActionResult SyncKeyMapToNative(IReadOnlyList<KeyBinding> bindings) {

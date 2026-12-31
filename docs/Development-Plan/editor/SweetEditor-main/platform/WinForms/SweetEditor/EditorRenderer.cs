@@ -15,7 +15,6 @@ namespace SweetEditor {
 	/// SweetEditorControl delegates all rendering to this class.
 	/// </summary>
 	public class EditorRenderer : IDisposable {
-
 		private const float InlayHintFontSizeRatio = 0.86f;
 		private const string DefaultTextFontFamily = "Consolas";
 		private const string BaseInlayHintFontFamily = "Segoe UI";
@@ -501,8 +500,8 @@ namespace SweetEditor {
 			if (marker.Rect.Width <= 0 || marker.Rect.Height <= 0) return;
 			if (marker.FoldState == FoldState.NONE) return;
 
-			float centerX = marker.Rect.Origin.X + marker.Rect.Width * 0.5f;
-			float centerY = marker.Rect.Origin.Y + marker.Rect.Height * 0.5f;
+			float centerX = marker.Rect.Origin.X + (marker.Rect.Width * 0.5f);
+			float centerY = marker.Rect.Origin.Y + (marker.Rect.Height * 0.5f);
 			float halfSize = Math.Min(marker.Rect.Width, marker.Rect.Height) * 0.28f;
 
 			using var path = new GraphicsPath();
@@ -514,15 +513,15 @@ namespace SweetEditor {
 
 			if (marker.FoldState == FoldState.COLLAPSED) {
 				path.AddLines([
-					new System.Drawing.PointF(centerX - halfSize * 0.5f, centerY - halfSize),
-					new System.Drawing.PointF(centerX + halfSize * 0.5f, centerY),
-					new System.Drawing.PointF(centerX - halfSize * 0.5f, centerY + halfSize)
+					new System.Drawing.PointF(centerX - (halfSize * 0.5f), centerY - halfSize),
+					new System.Drawing.PointF(centerX + (halfSize * 0.5f), centerY),
+					new System.Drawing.PointF(centerX - (halfSize * 0.5f), centerY + halfSize)
 				]);
 			} else {
 				path.AddLines([
-					new System.Drawing.PointF(centerX - halfSize, centerY - halfSize * 0.5f),
-					new System.Drawing.PointF(centerX, centerY + halfSize * 0.5f),
-					new System.Drawing.PointF(centerX + halfSize, centerY - halfSize * 0.5f)
+					new System.Drawing.PointF(centerX - halfSize, centerY - (halfSize * 0.5f)),
+					new System.Drawing.PointF(centerX, centerY + (halfSize * 0.5f)),
+					new System.Drawing.PointF(centerX + halfSize, centerY - (halfSize * 0.5f))
 				]);
 			}
 			g.DrawPath(pen, path);
@@ -553,12 +552,12 @@ namespace SweetEditor {
 				float fontHeight = metrics.LineHeight;
 				float bgLeft = visualRun.X + mgn;
 				float bgTop = topY;
-				float bgWidth = visualRun.Width - mgn * 2;
+				float bgWidth = visualRun.Width - (mgn * 2);
 				float bgHeight = fontHeight;
 				float radius = fontHeight * 0.2f;
 				DrawRoundedRect(g, GetOrCreateBrush(currentTheme.FoldPlaceholderBgColor), bgLeft, bgTop, bgWidth, bgHeight, radius);
 				float textX = visualRun.X + mgn + visualRun.Padding;
-				int foldW = Math.Max(1, (int)Math.Ceiling(visualRun.Width - mgn * 2 - visualRun.Padding * 2));
+				int foldW = Math.Max(1, (int)Math.Ceiling(visualRun.Width - (mgn * 2) - (visualRun.Padding * 2)));
 				var foldRect = new Rectangle((int)textX, (int)topY, foldW, lineHeight);
 				Color foldColor = currentTheme.FoldPlaceholderTextColor;
 				TextRenderer.DrawText(g, drawTextContent, font, foldRect, foldColor, TextMeasureDrawFlags);
@@ -567,7 +566,7 @@ namespace SweetEditor {
 				float fontHeight = metrics.LineHeight;
 				float bgLeft = visualRun.X + mgn;
 				float bgTop = topY;
-				float bgWidth = visualRun.Width - mgn * 2;
+				float bgWidth = visualRun.Width - (mgn * 2);
 				float bgHeight = fontHeight;
 
 				if (visualRun.ColorValue != 0) {
@@ -580,8 +579,8 @@ namespace SweetEditor {
 					DrawRoundedRect(g, GetOrCreateBrush(currentTheme.InlayHintBgColor), bgLeft, bgTop, bgWidth, bgHeight, radius);
 					if (visualRun.IconId > 0 && editorIconProvider != null) {
 						float iconSize = Math.Min(bgWidth, bgHeight);
-						float iconLeft = bgLeft + (bgWidth - iconSize) * 0.5f;
-						float iconTop2 = bgTop + (bgHeight - iconSize) * 0.5f;
+						float iconLeft = bgLeft + ((bgWidth - iconSize) * 0.5f);
+						float iconTop2 = bgTop + ((bgHeight - iconSize) * 0.5f);
 						DrawGutterIcon(g, new GutterIconRenderItem {
 							LogicalLine = -1,
 							IconId = visualRun.IconId,
@@ -589,7 +588,7 @@ namespace SweetEditor {
 						});
 					} else if (hasText) {
 						float textX = visualRun.X + mgn + visualRun.Padding;
-						int inlayW = Math.Max(1, (int)Math.Ceiling(visualRun.Width - mgn * 2 - visualRun.Padding * 2));
+						int inlayW = Math.Max(1, (int)Math.Ceiling(visualRun.Width - (mgn * 2) - (visualRun.Padding * 2)));
 						var inlayRect = new Rectangle((int)textX, (int)topY, inlayW, lineHeight);
 						TextRenderer.DrawText(g, drawTextContent, font, inlayRect, color, TextMeasureDrawFlags);
 					}
@@ -611,7 +610,7 @@ namespace SweetEditor {
 			}
 
 			if ((visualRun.Style.FontStyle & SweetEditorControl.FONT_STYLE_STRIKETHROUGH) != 0) {
-				float strikeY = topY + metrics.Ascent * 0.5f;
+				float strikeY = topY + (metrics.Ascent * 0.5f);
 				using var pen = new Pen(color, 1f);
 				g.DrawLine(pen, visualRun.X, strikeY, visualRun.X + visualRun.Width, strikeY);
 			}
@@ -656,11 +655,11 @@ namespace SweetEditor {
 			if (markerCount <= 0 || visualRun.Width <= 0f) return;
 
 			float cellWidth = visualRun.Width / Math.Max(1, markerCount);
-			float centerY = visualRun.Y + (metrics.Descent - metrics.Ascent) * 0.5f;
+			float centerY = visualRun.Y + ((metrics.Descent - metrics.Ascent) * 0.5f);
 			float radius = Math.Max(1.0f, Math.Min(cellWidth, regularFont.Size) * 0.08f);
 			using var brush = new SolidBrush(GetInvisibleCharacterColor());
 			for (int i = 0; i < markerCount; i++) {
-				float centerX = visualRun.X + cellWidth * (i + 0.5f);
+				float centerX = visualRun.X + (cellWidth * (i + 0.5f));
 				g.FillEllipse(brush, centerX - radius, centerY - radius, radius * 2, radius * 2);
 			}
 		}
@@ -668,7 +667,7 @@ namespace SweetEditor {
 		private void DrawTabMarkerRun(Graphics g, VisualRun visualRun, FontMetricsInfo metrics) {
 			if (string.IsNullOrEmpty(visualRun.Text) || visualRun.Width <= 0f) return;
 
-			float centerY = visualRun.Y + (metrics.Descent - metrics.Ascent) * 0.5f;
+			float centerY = visualRun.Y + ((metrics.Descent - metrics.Ascent) * 0.5f);
 			float padding = Math.Min(visualRun.Width * 0.25f, 8.0f);
 			float left = visualRun.X + padding;
 			float right = Math.Max(left, visualRun.X + visualRun.Width - padding);
@@ -824,10 +823,10 @@ namespace SweetEditor {
 				float nextX = Math.Min(x + halfWave, endX);
 				float midX = (x + nextX) / 2f;
 				float peakY = (step % 2 == 0) ? baseY - amplitude : baseY + amplitude;
-				float c1x = x + 2f / 3f * (midX - x);
-				float c1y = baseY + 2f / 3f * (peakY - baseY);
-				float c2x = nextX + 2f / 3f * (midX - nextX);
-				float c2y = baseY + 2f / 3f * (peakY - baseY);
+				float c1x = x + (2f / 3f * (midX - x));
+				float c1y = baseY + (2f / 3f * (peakY - baseY));
+				float c2x = nextX + (2f / 3f * (midX - nextX));
+				float c2y = baseY + (2f / 3f * (peakY - baseY));
 				var p0 = step == 0
 					? new System.Drawing.PointF(x, baseY)
 					: path.GetLastPoint();
@@ -858,12 +857,12 @@ namespace SweetEditor {
 					float arrowDepth = (float)(arrowLen * Math.Cos(arrowAngle));
 					float dx = seg.End.X - seg.Start.X;
 					float dy = seg.End.Y - seg.Start.Y;
-					float len = (float)Math.Sqrt(dx * dx + dy * dy);
-					float trim = arrowDepth + lineWidth * 0.5f;
+					float len = (float)Math.Sqrt((dx * dx) + (dy * dy));
+					float trim = arrowDepth + (lineWidth * 0.5f);
 					if (len > trim) {
 						float ratio = (len - trim) / len;
-						float lineEndX = seg.Start.X + dx * ratio;
-						float lineEndY = seg.Start.Y + dy * ratio;
+						float lineEndX = seg.Start.X + (dx * ratio);
+						float lineEndY = seg.Start.Y + (dy * ratio);
 						g.DrawLine(pen, seg.Start.X, seg.Start.Y, lineEndX, lineEndY);
 					}
 					DrawArrowHead(g, color, seg.Start, seg.End, arrowLen, arrowAngle);
@@ -876,16 +875,16 @@ namespace SweetEditor {
 		private static void DrawArrowHead(Graphics g, System.Drawing.Color color, PointF from, PointF to, float arrowLen, float arrowAngle) {
 			float dx = to.X - from.X;
 			float dy = to.Y - from.Y;
-			float len = (float)Math.Sqrt(dx * dx + dy * dy);
+			float len = (float)Math.Sqrt((dx * dx) + (dy * dy));
 			if (len < 1f) return;
 			float ux = dx / len;
 			float uy = dy / len;
 			float cosA = (float)Math.Cos(arrowAngle);
 			float sinA = (float)Math.Sin(arrowAngle);
-			float ax1 = to.X - arrowLen * (ux * cosA - uy * sinA);
-			float ay1 = to.Y - arrowLen * (uy * cosA + ux * sinA);
-			float ax2 = to.X - arrowLen * (ux * cosA + uy * sinA);
-			float ay2 = to.Y - arrowLen * (uy * cosA - ux * sinA);
+			float ax1 = to.X - (arrowLen * ((ux * cosA) - (uy * sinA)));
+			float ay1 = to.Y - (arrowLen * ((uy * cosA) + (ux * sinA)));
+			float ax2 = to.X - (arrowLen * ((ux * cosA) + (uy * sinA)));
+			float ay2 = to.Y - (arrowLen * ((uy * cosA) - (ux * sinA)));
 
 			using var brush = new SolidBrush(color);
 			using var path = new GraphicsPath();

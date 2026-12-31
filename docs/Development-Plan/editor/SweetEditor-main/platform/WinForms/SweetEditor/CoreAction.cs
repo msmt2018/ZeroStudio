@@ -3,7 +3,6 @@ using System;
 using System.Collections.Generic;
 
 namespace SweetEditor {
-
     [Flags]
     public enum AnimationFlag {
         NONE = 0,

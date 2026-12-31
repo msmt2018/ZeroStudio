@@ -825,6 +825,4 @@ namespace SweetEditor {
 			public void Cancel() => cancelled = true;
 		}
 	}
-
-
 }

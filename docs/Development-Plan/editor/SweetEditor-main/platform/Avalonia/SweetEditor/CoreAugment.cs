@@ -3,7 +3,6 @@ using System;
 using System.Collections.Generic;
 
 namespace SweetEditor {
-
     public sealed partial class PointF {
         public PointF() { }
 

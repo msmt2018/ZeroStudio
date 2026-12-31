@@ -3,7 +3,6 @@ using System;
 using System.Collections.Generic;
 
 namespace SweetEditor {
-
     public enum AutoIndentMode {
         NONE = 0,
         KEEP_INDENT = 1

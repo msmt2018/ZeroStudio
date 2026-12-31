@@ -156,7 +156,7 @@ internal sealed class LoadingIndicator : Border
 
         for (int i = 0; i < dots.Length; i++)
         {
-            int phase = (animationFrame - i + dots.Length * 2) % (dots.Length * 2);
+            int phase = (animationFrame - i + (dots.Length * 2)) % (dots.Length * 2);
             double scale = phase switch
             {
                 0 => 1.3,

@@ -111,7 +111,6 @@ namespace SweetEditor {
 
 	/// <summary>Completion provider manager.</summary>
 	internal sealed class CompletionProviderManager : IDisposable {
-
 		public delegate void CompletionItemsUpdatedHandler(List<CompletionItem> items);
 		public delegate void CompletionDismissedHandler();
 
@@ -297,11 +296,9 @@ namespace SweetEditor {
 		}
 	}
 
-
 	/// Completion popup controller: ListBox panel management + ICompletionItemRenderer-based custom rendering delegate.
 	/// </summary>
 	internal sealed class CompletionPopupController : IDisposable {
-
 		private sealed class CompletionPopupForm : Form {
 			private const int WS_EX_NOACTIVATE = 0x08000000;
 
@@ -537,11 +534,11 @@ namespace SweetEditor {
 				}
 
 				int x = e.Bounds.Left + 8;
-				int centerY = e.Bounds.Top + e.Bounds.Height / 2;
+				int centerY = e.Bounds.Top + (e.Bounds.Height / 2);
 
 				var badgeColor = KindColor(item.Kind);
 				var letter = KindLetter(item.Kind);
-				int badgeY = centerY - BadgeSize / 2;
+				int badgeY = centerY - (BadgeSize / 2);
 				var badgeRect = new RectangleF(x, badgeY, BadgeSize, BadgeSize);
 				using (var badgePath = RoundedRect(badgeRect, BadgeArc)) {
 					using var badgeBrush = new SolidBrush(badgeColor);
@@ -550,19 +547,19 @@ namespace SweetEditor {
 				using var badgeFont = new Font("Segoe UI", 8f, FontStyle.Bold);
 				var bfm = g.MeasureString(letter, badgeFont);
 				g.DrawString(letter, badgeFont, Brushes.White,
-					x + (BadgeSize - bfm.Width) / 2, badgeY + (BadgeSize - bfm.Height) / 2);
+					x + ((BadgeSize - bfm.Width) / 2), badgeY + ((BadgeSize - bfm.Height) / 2));
 				x += BadgeSize + 8;
 
 				using var labelFont = new Font("Consolas", 10f);
 				var labelSize = TextRenderer.MeasureText(item.Label, labelFont);
-				int labelY = centerY - labelSize.Height / 2;
+				int labelY = centerY - (labelSize.Height / 2);
 				TextRenderer.DrawText(g, item.Label, labelFont, new Point(x, labelY), labelColor);
 
 				if (!string.IsNullOrEmpty(item.Detail)) {
 					using var detailFont = new Font("Segoe UI", 8f);
 					var detailSize = TextRenderer.MeasureText(item.Detail, detailFont);
 					int detailX = e.Bounds.Right - detailSize.Width - 8;
-					int detailY = centerY - detailSize.Height / 2;
+					int detailY = centerY - (detailSize.Height / 2);
 					TextRenderer.DrawText(g, item.Detail, detailFont, new Point(detailX, detailY), detailColor);
 				}
 			};
@@ -579,7 +576,7 @@ namespace SweetEditor {
 
 		private void Show() {
 			int visibleCount = Math.Min(items.Count, MaxVisibleItems);
-			popupForm!.Size = new DrawingSize(PopupWidth, visibleCount * ItemHeight + 2);
+			popupForm!.Size = new DrawingSize(PopupWidth, (visibleCount * ItemHeight) + 2);
 			if (!popupForm.Visible) {
 				popupForm.Show(anchorControl.FindForm());
 				anchorControl.BeginInvoke(new Action(() => {
@@ -623,5 +620,4 @@ namespace SweetEditor {
 			listBox = null;
 		}
 	}
-
 }

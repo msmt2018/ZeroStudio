@@ -73,7 +73,7 @@ internal sealed class CodeViewControl : Control {
 
 		string[] lines = SplitLines(_sourceCode);
 		int lineHeight = MeasureTextHeight(g, _codeFont);
-		int lineNumWidth = MeasureTextWidth(g, lines.Length.ToString(), _codeFont) + LineNumberPadding * 2;
+		int lineNumWidth = MeasureTextWidth(g, lines.Length.ToString(), _codeFont) + (LineNumberPadding * 2);
 		int charWidth = MeasureTextWidth(g, " ", _codeFont);
 		if (charWidth <= 0) {
 			charWidth = 8;
@@ -142,9 +142,9 @@ internal sealed class CodeViewControl : Control {
 			maxWidth = Math.Max(maxWidth, width);
 		}
 
-		int lineNumWidth = MeasureTextWidth(g, lines.Length.ToString(), _codeFont) + LineNumberPadding * 2;
+		int lineNumWidth = MeasureTextWidth(g, lines.Length.ToString(), _codeFont) + (LineNumberPadding * 2);
 		int contentWidth = lineNumWidth + CodeLeftPadding + maxWidth + 24;
-		int contentHeight = lines.Length * lineHeight + 12;
+		int contentHeight = (lines.Length * lineHeight) + 12;
 		Size = new Size(Math.Max(contentWidth, 400), Math.Max(contentHeight, 300));
 	}
 
@@ -258,9 +258,9 @@ internal sealed class CodeViewControl : Control {
 				continue;
 			}
 
-			int x = codeX + guide.Column * charWidth;
+			int x = codeX + (guide.Column * charWidth);
 			int y1 = innerStart * lineHeight;
-			int y2 = Math.Min(innerEnd, totalLines - 1) * lineHeight + lineHeight;
+			int y2 = (Math.Min(innerEnd, totalLines - 1) * lineHeight) + lineHeight;
 			g.DrawLine(pen, x, y1, x, y2);
 		}
 	}
@@ -268,16 +268,16 @@ internal sealed class CodeViewControl : Control {
 	private static Color ArgbToColor(int argb) => Color.FromArgb(argb);
 
 	private static Color BlendColor(Color color, float brighten) {
-		int r = Math.Min(255, (int)(color.R + 255 * brighten));
-		int g = Math.Min(255, (int)(color.G + 255 * brighten));
-		int b = Math.Min(255, (int)(color.B + 255 * brighten));
+		int r = Math.Min(255, (int)(color.R + (255 * brighten)));
+		int g = Math.Min(255, (int)(color.G + (255 * brighten)));
+		int b = Math.Min(255, (int)(color.B + (255 * brighten)));
 		return Color.FromArgb(r, g, b);
 	}
 
 	private static Color BlendColor(Color c1, Color c2, float ratio) {
-		int r = (int)(c1.R * ratio + c2.R * (1f - ratio));
-		int g = (int)(c1.G * ratio + c2.G * (1f - ratio));
-		int b = (int)(c1.B * ratio + c2.B * (1f - ratio));
+		int r = (int)((c1.R * ratio) + (c2.R * (1f - ratio)));
+		int g = (int)((c1.G * ratio) + (c2.G * (1f - ratio)));
+		int b = (int)((c1.B * ratio) + (c2.B * (1f - ratio)));
 		return Color.FromArgb(Clamp(r), Clamp(g), Clamp(b));
 	}
 

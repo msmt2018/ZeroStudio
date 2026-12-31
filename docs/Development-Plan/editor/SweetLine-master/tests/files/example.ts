@@ -87,10 +87,10 @@ const map = new Map<string, number>();
 console.log(Math.floor(3.14));
 
 // Number literals
-let hex: number = 0xFF;
-let bin: number = 0b1010;
-let oct: number = 0o77;
-let big: bigint = 100_000n;
+const hex: number = 0xFF;
+const bin: number = 0b1010;
+const oct: number = 0o77;
+const big: bigint = 100_000n;
 
 // Template strings
 const msg = `Items: ${set.size}, Data: ${data}`;

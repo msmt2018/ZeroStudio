@@ -5,7 +5,6 @@ using System.Collections.Generic;
 using System.Text;
 
 namespace SweetEditor {
-
     public static class CoreProtocol {
         private ref struct BinaryReader {
             private readonly ReadOnlySpan<byte> data;

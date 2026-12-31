@@ -238,7 +238,7 @@ namespace SweetEditor {
 				return;
 			}
 
-			double maxContentWidth = Math.Max(120, viewportSize.Width - Margin * 2 - PaddingH * 2);
+			double maxContentWidth = Math.Max(120, viewportSize.Width - (Margin * 2) - (PaddingH * 2));
 			RefreshSnapshot(maxContentWidth);
 			if (snapshotLines.Count == 0) {
 				return;
@@ -267,7 +267,7 @@ namespace SweetEditor {
 			List<string> lines = BuildOverlayLines(maxContentWidth);
 			snapshotLines.Clear();
 			snapshotMaxContentWidth = maxContentWidth;
-			nextSnapshotTick = now + Stopwatch.Frequency * SnapshotIntervalMs / 1000;
+			nextSnapshotTick = now + (Stopwatch.Frequency * SnapshotIntervalMs / 1000);
 			if (lines.Count == 0) {
 				snapshotPanelWidth = 0;
 				snapshotPanelHeight = 0;
@@ -277,15 +277,15 @@ namespace SweetEditor {
 			double contentWidth = 0;
 			for (int i = 0; i < lines.Count; i++) {
 				string line = lines[i];
-				bool slowLine = line.Contains("SLOW", StringComparison.Ordinal) || line.Contains("!", StringComparison.Ordinal);
+				bool slowLine = line.Contains("SLOW", StringComparison.Ordinal) || line.Contains('!', StringComparison.Ordinal);
 				FormattedText formatted = GetFormattedLine(line, slowLine);
 				snapshotLines.Add(formatted);
 				contentWidth = Math.Max(contentWidth, formatted.WidthIncludingTrailingWhitespace);
 			}
 
 			double lineHeight = TextSize + LineSpacing;
-			snapshotPanelWidth = Math.Min(contentWidth + PaddingH * 2, Math.Max(120, maxContentWidth + PaddingH * 2));
-			snapshotPanelHeight = lines.Count * lineHeight + PaddingV * 2;
+			snapshotPanelWidth = Math.Min(contentWidth + (PaddingH * 2), Math.Max(120, maxContentWidth + (PaddingH * 2)));
+			snapshotPanelHeight = (lines.Count * lineHeight) + (PaddingV * 2);
 		}
 
 		private List<string> BuildOverlayLines(double maxWidth) {

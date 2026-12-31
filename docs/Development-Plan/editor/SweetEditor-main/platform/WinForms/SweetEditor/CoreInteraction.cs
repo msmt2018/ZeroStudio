@@ -3,7 +3,6 @@ using System;
 using System.Collections.Generic;
 
 namespace SweetEditor {
-
     public enum EventType {
         UNDEFINED = 0,
         TOUCH_DOWN = 1,

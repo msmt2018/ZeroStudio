@@ -265,7 +265,7 @@ namespace SweetEditor.Perf {
 
 		public void Draw(Graphics g, int viewWidth) {
 			if (!enabled || viewWidth <= Margin * 2) return;
-			int maxWidth = Math.Max(0, viewWidth - Margin * 2 - PaddingHorizontal * 2);
+			int maxWidth = Math.Max(0, viewWidth - (Margin * 2) - (PaddingHorizontal * 2));
 			if (maxWidth <= 0) return;
 
 			List<string> lines = BuildOverlayLines(g, maxWidth);
@@ -277,9 +277,9 @@ namespace SweetEditor.Perf {
 				contentWidth = Math.Max(contentWidth, MeasureTextWidth(g, lines[i]));
 			}
 
-			int panelWidth = Math.Min(contentWidth + PaddingHorizontal * 2, viewWidth - Margin * 2);
+			int panelWidth = Math.Min(contentWidth + (PaddingHorizontal * 2), viewWidth - (Margin * 2));
 			if (panelWidth <= 0) return;
-			int panelHeight = lines.Count * lineHeight + PaddingVertical * 2;
+			int panelHeight = (lines.Count * lineHeight) + (PaddingVertical * 2);
 			var panelBounds = new Rectangle(Margin, Margin, panelWidth, panelHeight);
 			g.FillRectangle(backgroundBrush, panelBounds);
 

@@ -3,7 +3,6 @@ using System;
 using System.Collections.Generic;
 
 namespace SweetEditor {
-
     public enum CaretAffinity {
         DOWNSTREAM = 0,
         UPSTREAM = 1

@@ -51,9 +51,9 @@ UPPER=$(echo "hello" | tr 'a-z' 'A-Z')
 COMPLEX=$(echo "$(date +%Y)-$(hostname)")
 
 # Backtick command substitution
-OLD_STYLE=`date +%s`
-KERNEL=`uname -r`
-LINE_COUNT=`wc -l < /etc/passwd`
+OLD_STYLE=$(date +%s)
+KERNEL=$(uname -r)
+LINE_COUNT=$(wc -l < /etc/passwd)
 
 # Arithmetic expansion $((...))
 SUM=$((10 + 20))

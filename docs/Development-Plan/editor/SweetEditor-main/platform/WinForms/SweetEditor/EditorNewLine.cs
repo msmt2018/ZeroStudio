@@ -85,6 +85,4 @@ namespace SweetEditor {
 			providers.Clear();
 		}
 	}
-
-
 }
