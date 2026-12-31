@@ -277,7 +277,7 @@ fun ZeroCodeEditor(
       val endOffset = if (lastLine + 1L < snapshot.lineCount) {
         snapshot.offsetAt(TextCoordinate(lastLine + 1L, 0L, TextCoordinateEncoding.UTF16))
       } else {
-        TextOffset(snapshot.byteLength)
+        TextOffset(snapshot.byteLength.toInt())
       }
       val visibleRange = TextRange(startOffset, endOffset)
       val constraints = EditorLayoutConstraints(
