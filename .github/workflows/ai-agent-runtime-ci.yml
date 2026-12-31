@@ -6,6 +6,7 @@ on:
       - feat/ai-agent-platform
     paths:
       - "ai-agent/**"
+      - "core/common/**"
       - "core/app/**"
       - "core/projects/**"
       - "gradle/**"
@@ -18,6 +19,7 @@ on:
       - main
     paths:
       - "ai-agent/**"
+      - "core/common/**"
       - "core/app/**"
       - "core/projects/**"
       - "gradle/**"
