@@ -13,7 +13,9 @@ import android.os.Build
 import android.os.IBinder
 import androidx.core.app.ServiceCompat
 import com.zerostudio.idea.editor.api.document.DocumentOpenResult
+import com.zerostudio.idea.editor.api.document.EditorDocument
 import com.zerostudio.idea.editor.document.io.load.DocumentLoadProgress
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -42,6 +44,7 @@ class EditorDocumentForegroundService : Service() {
   private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
   private val openMutex = Mutex()
   private val activeRequests = AtomicInteger(0)
+  private val pendingDocumentTransfers = ConcurrentHashMap<com.zerostudio.idea.editor.api.model.DocumentId, EditorDocument>()
   private lateinit var ioHost: EditorAppDocumentIoHost
   private lateinit var notificationManager: NotificationManager
 
@@ -73,7 +76,10 @@ class EditorDocumentForegroundService : Service() {
           updateNotification(progressLabel(progress), progressPercent(progress))
         }
         when (result) {
-          is DocumentOpenResult.Opened -> updateNotification("文件已载入", 100)
+          is DocumentOpenResult.Opened -> {
+            pendingDocumentTransfers[result.document.id] = result.document
+            updateNotification("文件已载入", 100)
+          }
           is DocumentOpenResult.Rejected -> updateNotification("文件无法打开：${result.reason}", null)
           is DocumentOpenResult.Failed -> updateNotification(
             "打开失败：${result.cause.javaClass.simpleName}",
@@ -90,7 +96,16 @@ class EditorDocumentForegroundService : Service() {
     }
   }
 
+  /** Transfers document ownership to the Activity after its result has been received. */
+  fun claimDocument(document: EditorDocument) {
+    pendingDocumentTransfers.remove(document.id, document)
+  }
+
   override fun onDestroy() {
+    pendingDocumentTransfers.values.forEach { document ->
+      runCatching { document.close() }
+    }
+    pendingDocumentTransfers.clear()
     serviceScope.cancel()
     super.onDestroy()
   }
