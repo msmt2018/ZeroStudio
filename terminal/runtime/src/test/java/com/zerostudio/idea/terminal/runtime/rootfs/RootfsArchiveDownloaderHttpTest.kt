@@ -65,6 +65,50 @@ class RootfsArchiveDownloaderHttpTest {
     }
 
     @Test
+    fun cleanupRetainsVerifiedArchiveForTheNextInstallationAttempt() {
+        val bytes = "cached-rootfs-archive".toByteArray()
+        val archiveRequests = AtomicInteger()
+        val server = LocalHttpServer { request ->
+            when (request.path) {
+                "/ubuntu.tar.gz" -> {
+                    archiveRequests.incrementAndGet()
+                    HttpResponse(200, body = bytes)
+                }
+                "/SHA256SUMS" -> HttpResponse(404)
+                else -> HttpResponse(404)
+            }
+        }
+        val workspace = createWorkspace()
+        try {
+            val downloader = RootfsArchiveDownloader(workspace, allowHttpForTests = true)
+            val archiveUrl = server.url("/ubuntu.tar.gz")
+            val checksumUrl = server.url("/SHA256SUMS")
+            val first = downloader.downloadAndVerify(
+                archiveUrl,
+                checksumUrl,
+                "ubuntu.tar.gz",
+                bytes.sha256(),
+            )
+            downloader.cleanup(archiveUrl, checksumUrl)
+
+            val second = downloader.downloadAndVerify(
+                archiveUrl,
+                checksumUrl,
+                "ubuntu.tar.gz",
+                bytes.sha256(),
+            )
+
+            assertEquals(1, archiveRequests.get())
+            assertEquals(first.archive.canonicalFile, second.archive.canonicalFile)
+            assertArrayEquals(bytes, second.archive.readBytes())
+            assertEquals(bytes.sha256(), second.archiveSha256)
+        } finally {
+            server.close()
+            workspace.deleteRecursively()
+        }
+    }
+
+    @Test
     fun resumesTruncatedTransferUsingRangeAndIfRangeValidator() {
         val bytes = ByteArray(128 * 1024) { index -> (index % 251).toByte() }
         val initialRequests = AtomicInteger()
