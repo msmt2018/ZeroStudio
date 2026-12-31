@@ -1,0 +1,42 @@
+{
+  "id": "stylelint-lsp",
+  "name": "Stylelint Language Server",
+  "language": "CSS, LESS, SCSS",
+  "type": "Stylelint",
+  "description": "Lints CSS, LESS and SCSS files with Stylelint",
+  "lastChanged": "0.31.2",
+  "programArgs": {
+    "windows": "stylelint-lsp.cmd --stdio",
+    "default": "stylelint-lsp --stdio"
+  },
+ "expandConfiguration": false,
+  "fileTypeMappings": [
+    {
+      "fileType": {
+        "name": "CSS",
+        "patterns": [
+          "*.css"
+        ]
+      },
+      "languageId": "css"
+    },
+    {
+      "fileType": {
+        "name": "LESS",
+        "patterns": [
+          "*.less"
+        ]
+      },
+      "languageId": "less"
+    },
+    {
+      "fileType": {
+        "name": "SCSS",
+        "patterns": [
+          "*.scss"
+        ]
+      },
+      "languageId": "scss"
+    }
+  ]
+}

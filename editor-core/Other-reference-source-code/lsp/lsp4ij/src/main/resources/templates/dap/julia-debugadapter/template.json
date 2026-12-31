@@ -1,0 +1,26 @@
+{
+  "id": "julia-debugadapter",
+  "name": "Julia",
+  "language": "Julia",
+  "type": "DebugAdapter.jl",
+  "description": "The Julia debug adapter of the Julia extension of VS Code",
+  "lastChanged": "0.31.0",
+  "url": "https://github.com/redhat-developer/lsp4ij/tree/main/docs/dap/user-defined-dap/julia.md",
+  "launch": {
+    "default": "julia $PROJECT_DIR$/server.jl ${port}"
+  },
+  "debugServerReadyPattern": "Listening on port ${port}",
+  "attach": {
+    "port": "$port"
+  },
+  "fileTypeMappings": [
+    {
+      "fileType": {
+        "name": "Julia",
+        "patterns": [
+          "*.jl"
+        ]
+      }
+    }
+  ]
+}

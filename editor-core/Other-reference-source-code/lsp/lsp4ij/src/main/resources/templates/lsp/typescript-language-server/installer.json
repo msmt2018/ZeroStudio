@@ -1,0 +1,64 @@
+{
+  "id": "typescript-language-server",
+  "name": "TypeScript Language Server",
+  "minLsp4ijVersion": "0.31.1",
+  "executeOnStartServer": false,
+  "check": {
+    "exec": {
+      "name": "Trying current command",
+      "command": "${server.command}",
+      "timeout": 2000,
+      "onSuccess": {
+        "initialize": {
+          "name": "Check that typescript-language-server starts"
+        }
+      }
+    }
+  },
+  "run": {
+    "exec": {
+      "name": "Create the package.json of TypeScript Language Server",
+      "workingDir": "${serverDist}",
+      "ignoreStderr": true,
+      "command": {
+        "windows": "npm.cmd init -y --init-module=.none --workspaces=false",
+        "default": "npm init -y --init-module=.none --workspaces=false"
+      },
+      "onSuccess": {
+        "exec": {
+          "name": "Install TypeScript Language Server",
+          "workingDir": "${serverDist}",
+          "ignoreStderr": true,
+          "command": {
+            "windows": "npm.cmd install typescript-language-server@latest typescript@6 --force --workspaces=false",
+            "default": "npm install typescript-language-server@latest typescript@6 --force --workspaces=false"
+          },
+          "onSuccess": {
+            "configureServer": {
+              "name": "Configure TypeScript Language Server command",
+              "command": {
+                "windows": "\"${serverDist}/node_modules/.bin/typescript-language-server.cmd\" --stdio",
+                "default": "\"${serverDist}/node_modules/.bin/typescript-language-server\" --stdio"
+              },
+              "update": true
+            }
+          }
+        }
+      }
+    }
+  },
+  "start": {
+    "checkRuntime": {
+      "name": "Check that Node.js runs where typescript-language-server starts",
+      "runtime": "Node.js",
+      "url": "https://nodejs.org/",
+      "program": ["node", "nodejs"],
+      "command": "\"${runtime.program}\" --version",
+      "version": ">=22.22.2",
+      "versionManagers": {
+        "mise": "node",
+        "asdf": "nodejs"
+      }
+    }
+  }
+}

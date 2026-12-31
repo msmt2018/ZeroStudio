@@ -1,0 +1,72 @@
+{
+  "id": "gopls",
+  "name": "Go Language Server",
+  "scope": "global",
+  "executeOnStartServer": false,
+  "check": {
+    "exec": {
+      "name": "Trying current command",
+      "command": "${server.command}",
+      "timeout": 2000,
+      "onSuccess": {
+        "initialize": {
+          "name": "Check that gopls starts"
+        }
+      },
+      "onFail": {
+        "exec": {
+          "name": "Check Go runtime",
+          "command": "go version",
+          "ignoreStderr": true,
+          "onSuccess": {
+            "exec": {
+              "name": "Trying current command",
+              "command": "${server.command}",
+              "timeout": 2000,
+              "onSuccess": {
+                "initialize": {
+                  "name": "Check that gopls starts"
+                }
+              }
+            }
+          },
+          "onFail": {
+            "showMessage": {
+              "name": "Go Language Server install problem",
+              "content": [
+                "<a href=\"https://go.dev/doc/install\">Install Go</a> to install the Go Language Server (<code>gopls</code>) using <code>go install</code>.",
+                "Make sure <code>go</code> is in your PATH, then restart your IDE."
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "run": {
+    "exec": {
+      "name": "Install Go Language Server Globally",
+      "ignoreStderr": true,
+      "command": "go install golang.org/x/tools/gopls@latest",
+      "onSuccess": {
+        "configureServer": {
+          "name": "Configure Go Language Server command",
+          "command": "gopls -mode=stdio",
+          "update": true
+        }
+      }
+    }
+  },
+  "start": {
+    "checkRuntime": {
+      "name": "Check that Go runs where gopls starts",
+      "runtime": "Go",
+      "url": "https://go.dev/doc/install",
+      "command": "go version",
+      "versionManagers": {
+        "mise": "go",
+        "asdf": "golang"
+      }
+    }
+  }
+}

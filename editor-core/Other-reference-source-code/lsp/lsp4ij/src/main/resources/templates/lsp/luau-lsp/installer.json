@@ -1,0 +1,51 @@
+{
+  "id": "luau-lsp",
+  "name": "Luau Language Server",
+  "minLsp4ijVersion": "0.31.1",
+  "executeOnStartServer": false,
+  "check": {
+    "fileExists": {
+      "name": "Check if luau-lsp is installed",
+      "file": {
+        "windows": "${serverDist}/luau-lsp.exe",
+        "default": "${serverDist}/luau-lsp"
+      }
+    }
+  },
+  "run": {
+    "download": {
+      "name": "Download luau-lsp",
+      "github": {
+        "owner": "JohnnyMorganz",
+        "repository": "luau-lsp",
+        "prerelease": false,
+        "asset": {
+          "windows": "luau-lsp-win64.zip",
+          "unix": {
+            "amd64": "luau-lsp-linux-x86_64.zip",
+            "arm64": "luau-lsp-linux-arm64.zip"
+          },
+          "mac": "luau-lsp-macos.zip"
+        }
+      },
+      "output": {
+        "dir": "${serverDist}",
+        "file": {
+          "name": {
+            "windows": "luau-lsp.exe",
+            "unix": "luau-lsp",
+            "mac": "luau-lsp"
+          },
+          "executable": true
+        }
+      },
+      "onSuccess": {
+        "configureServer": {
+          "name": "Configure luau-lsp server command",
+          "command": "\"${output.dir}/${output.file.name}\" lsp \"--definitions=${input:definitions}\" \"--docs=${input:docs}\"",
+          "update": true
+        }
+      }
+    }
+  }
+}

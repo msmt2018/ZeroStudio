@@ -1,0 +1,76 @@
+{
+  "id": "clangd",
+  "name": "Clangd",
+  "language": "C, C++, Objective-C, CUDA",
+  "description": "The language server of LLVM for C, C++, Objective-C and CUDA",
+  "lastChanged": "0.31.0",
+  "programArgs": {
+    "default": "clangd"
+  },
+  "expandConfiguration": true,
+  "fileTypeMappings": [
+    {
+      "fileType": {
+        "patterns": [
+          "*.c",
+          "*.i"
+        ]
+      },
+      "languageId": "c"
+    },
+    {
+      "fileType": {
+        "patterns": [
+          "*.cpp",
+          "*.cppm",
+          "*.cc",
+          "*.ccm",
+          "*.cxx",
+          "*.cxxm",
+          "*.c++",
+          "*.c++m",
+          "*.hpp",
+          "*.hh",
+          "*.hxx",
+          "*.h++",
+          "*.h",
+          "*.ii",
+          "*.ino",
+          "*.inl",
+          "*.ipp",
+          "*.ixx",
+          "*.tpp",
+          "*.txx",
+          "*.hpp.in",
+          "*.h.in"
+        ]
+      },
+      "languageId": "cpp"
+    },
+    {
+      "fileType": {
+        "patterns": [
+          "*.cu",
+          "*.cuh"
+        ]
+      },
+      "languageId": "cuda-cpp"
+    },
+    {
+      "fileType": {
+        "patterns": [
+          "*.m"
+        ]
+      },
+      "languageId": "objective-c"
+    },
+    {
+      "fileType": {
+        "patterns": [
+          "*.mm"
+        ]
+      },
+      "languageId": "objective-cpp"
+    }
+  ]
+}

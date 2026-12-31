@@ -18,6 +18,8 @@ import com.zerostudio.idea.actions.core.state.ActionState
 import java.util.Collections
 
 object EditorAppActionIds {
+    val OPEN_FILE = ActionId("ide.editor.app.open-file")
+    val SAVE_FILE = ActionId("ide.editor.app.save-file")
     val TOGGLE_PROJECT_TOOL_WINDOW = ActionId("ide.editor.app.toggle-project-tool-window")
     val TOGGLE_AI_TOOL_WINDOW = ActionId("ide.editor.app.toggle-ai-tool-window")
     val TOGGLE_BOTTOM_TOOL_WINDOW = ActionId("ide.editor.app.toggle-bottom-tool-window")
@@ -32,6 +34,22 @@ class EditorAppActionProvider(
 
     private val handlers: List<ActionHandler> = Collections.unmodifiableList(
         listOf(
+            commandHandler(
+                id = EditorAppActionIds.OPEN_FILE,
+                title = "Open File...",
+                description = "Open a local or SAF text file into ZeroCodeEditor",
+                icon = "system.open",
+                order = 10,
+                command = EditorAppMenuCommand.OPEN_FILE,
+            ),
+            commandHandler(
+                id = EditorAppActionIds.SAVE_FILE,
+                title = "Save",
+                description = "Save the active document through DocumentSaveCoordinator",
+                icon = "system.save",
+                order = 20,
+                command = EditorAppMenuCommand.SAVE_FILE,
+            ),
             commandHandler(
                 id = EditorAppActionIds.TOGGLE_PROJECT_TOOL_WINDOW,
                 title = "Toggle Project Tool Window",
@@ -58,8 +76,8 @@ class EditorAppActionProvider(
             ),
             commandHandler(
                 id = EditorAppActionIds.RUN_PIECE_TREE_BENCHMARK,
-                title = "Run Piece Tree Benchmark",
-                description = "Run the Editor Core large-document validation",
+                title = "Run Physical Piece Tree Benchmark (16/50/100 MiB)",
+                description = "Run real physical file I/O and Piece Tree validation at 16, 50 and 100 MiB",
                 icon = "system.run",
                 order = 10,
                 command = EditorAppMenuCommand.RUN_PIECE_TREE_BENCHMARK,

@@ -1,0 +1,63 @@
+{
+  "id": "docker-language-server",
+  "name": "Docker Language Server",
+  "minLsp4ijVersion": "0.31.1",
+  "executeOnStartServer": false,
+  "check": {
+    "fileExists": {
+      "name": "Check if docker-language-server is installed",
+      "file": {
+        "windows": "${serverDist}/docker-language-server.exe",
+        "default": "${serverDist}/docker-language-server"
+      },
+      "onSuccess": {
+        "replaceTemplateCommand": {
+          "name": "Configure docker-language-server server command",
+          "templateCommand": "docker-language-server start --stdio",
+          "command": "\"${check.file}\" start --stdio"
+        }
+      }
+    }
+  },
+  "run": {
+    "download": {
+      "name": "Download docker-language-server",
+      "github": {
+        "owner": "docker",
+        "repository": "docker-language-server",
+        "prerelease": false,
+        "asset": {
+          "windows": {
+            "amd64": "docker-language-server-windows-amd64-*",
+            "arm64": "docker-language-server-windows-arm64-*"
+          },
+          "unix": {
+            "amd64": "docker-language-server-linux-amd64-*",
+            "arm64": "docker-language-server-linux-arm64-*"
+          },
+          "mac": {
+            "x86_64": "docker-language-server-darwin-amd64-*",
+            "arm64": "docker-language-server-darwin-arm64-*"
+          }
+        }
+      },
+      "output": {
+        "dir": "${serverDist}",
+        "file": {
+          "name": {
+            "windows": "docker-language-server.exe",
+            "default": "docker-language-server"
+          },
+          "executable": true
+        }
+      },
+      "onSuccess": {
+        "configureServer": {
+          "name": "Configure Docker Language Server command",
+          "command": "\"${output.dir}/${output.file.name}\" start --stdio",
+          "update": true
+        }
+      }
+    }
+  }
+}

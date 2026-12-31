@@ -33,9 +33,24 @@ class EncodingSelectionPolicy(private val registry: TextEncodingRegistry) {
       if (recommended != null && registry.find(recommended) != null) {
         return EncodingSelection(recommended, false, "detector-recommendation")
       }
+      val topCandidate = report.candidates.firstOrNull()
+      if (topCandidate != null) {
+        val matchesDefault = projectDefault != null &&
+          topCandidate.encoding.canonicalName.equals(projectDefault.canonicalName, ignoreCase = true)
+        return if (matchesDefault && topCandidate.isSupported && registry.find(topCandidate.encoding) != null) {
+          EncodingSelection(topCandidate.encoding, false, "detector-matched-default")
+        } else {
+          // Do not silently override non-default statistical/heuristic candidates with projectDefault.
+          EncodingSelection(null, true, "detection-is-ambiguous")
+        }
+      }
     }
     if (projectDefault != null) return resolveHint(projectDefault, "project-default")
-    return EncodingSelection(null, true, if (allowHeuristicDetection) "detection-is-ambiguous" else "automatic-detection-disabled")
+    return EncodingSelection(
+      null,
+      true,
+      if (allowHeuristicDetection) "detection-is-ambiguous" else "automatic-detection-disabled",
+    )
   }
 
   private fun resolveHint(id: TextEncodingId, reason: String): EncodingSelection =

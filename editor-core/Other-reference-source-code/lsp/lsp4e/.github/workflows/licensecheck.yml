@@ -1,0 +1,149 @@
+# https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax
+name: License check
+
+on:  # https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows
+  push:
+    branches-ignore:  # build all branches except:
+    - 'dependabot/**'  # prevent GHA triggered twice (once for commit to the branch and once for opening/syncing the PR)
+    tags-ignore:  # don't build tags
+    - '**'
+    paths:
+    - '**/pom.xml'
+    - '**/*.target'
+  pull_request:
+    paths:
+    - '**/pom.xml'
+    - '**/*.target'
+  workflow_dispatch:
+    # https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_dispatch
+    inputs:
+      dash-iplab-token:
+        description: "Gitlab Personal Access Token (https://gitlab.eclipse.org/-/user_settings/personal_access_tokens) with 'api'' scope for Automatic IP Team Review Requests via org.eclipse.dash:license-tool-plugin, see https://github.com/eclipse/dash-licenses#automatic-ip-team-review-requests"
+        default: ""
+        type: string
+
+
+defaults:
+  run:
+    shell: bash
+
+
+env:
+  JAVA_VERSION: 25
+
+
+jobs:
+
+  ###########################################################
+  license_check:
+  ###########################################################
+
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Mask Dash IP Token
+      if: ${{ inputs.dash-iplab-token != '' }}
+      run: |
+        DASH_IPLAB_TOKEN=$(jq -r '.inputs."dash-iplab-token"' $GITHUB_EVENT_PATH)
+        DASH_IPLAB_TOKEN=$(echo "$DASH_IPLAB_TOKEN" | xargs) # trim string
+        echo "::add-mask::$DASH_IPLAB_TOKEN"
+        echo "DASH_IPLAB_TOKEN=$DASH_IPLAB_TOKEN" >> $GITHUB_ENV
+
+
+    - name: "Show: GitHub context"
+      env:
+        GITHUB_CONTEXT: ${{ toJSON(github) }}
+      run: echo $GITHUB_CONTEXT
+
+
+    - name: "Show: environment variables"
+      run: env | sort
+
+
+    - name: Git Checkout
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+
+    - name: "Install: JDK ${{ env.JAVA_VERSION }} ☕"
+      uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      with:
+        distribution: temurin
+        java-version: ${{ env.JAVA_VERSION }}
+
+
+    - name: "Cache: Local Maven Repository"
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      with:
+        # Excluded sub directory not working https://github.com/actions/toolkit/issues/713
+        path: |
+          ~/.m2/repository/*
+          !~/.m2/repository/.cache/tycho
+          !~/.m2/repository/.meta/p2-artifacts.properties
+          !~/.m2/repository/p2
+          !~/.m2/repository/*SNAPSHOT*
+        key: ${{ runner.os }}-${{ runner.arch }}-repo-mvn-${{ hashFiles('**/pom.xml') }}
+
+
+    - name: "Cache: Local Tycho Repository"
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      with:
+        path: |
+          ~/.m2/repository/.cache/tycho
+          ~/.m2/repository/.meta/p2-artifacts.properties
+          ~/.m2/repository/p2
+        key: ${{ runner.os }}-${{ runner.arch }}-repo-tycho-${{ hashFiles('target-platforms/target-platform-latest/target-platform-latest.target') }}
+
+
+    - name: Dash License check  # see https://github.com/eclipse/dash-licenses
+      run: |
+        set -eu
+
+        MAVEN_OPTS="${MAVEN_OPTS:-}"
+        if [[ "${{ runner.os }}" == "Windows" ]]; then
+          MAVEN_OPTS+=" -Djava.security.egd=file:/dev/urandom" # https://www.baeldung.com/java-security-egd#bd-testing-the-effect-of-javasecurityegd
+        else
+          MAVEN_OPTS+=" -Djava.security.egd=file:/dev/./urandom" # https://stackoverflow.com/questions/58991966/what-java-security-egd-option-is-for/59097932#59097932
+        fi
+        MAVEN_OPTS+=" -Dorg.slf4j.simpleLogger.showDateTime=true -Dorg.slf4j.simpleLogger.dateTimeFormat=HH:mm:ss,SSS" # https://stackoverflow.com/questions/5120470/how-to-time-the-different-stages-of-maven-execution/49494561#49494561
+        MAVEN_OPTS+=" -Xmx1024m -Djava.awt.headless=true -Djava.net.preferIPv4Stack=true -Dhttps.protocols=TLSv1.3,TLSv1.2"
+        export MAVEN_OPTS
+        echo "MAVEN_OPTS: $MAVEN_OPTS"
+
+        if [[ ${ACT:-} == "true" ]]; then # when running locally using nektos/act
+          maven_args="-Djgit.dirtyWorkingTree=warning"
+        else
+          maven_args="--no-transfer-progress"
+        fi
+
+        if [[ -n ${DASH_IPLAB_TOKEN:-} ]]; then
+          dash_iplab_token_arg="-Ddash.iplab.token=$DASH_IPLAB_TOKEN"
+        fi
+
+        # "excludeArtifactIds" parameter is to prevent builds from failing with:
+        # License information could not be automatically verified for the following content:
+        # p2/orbit/p2.p2.installable.unit/org.eclipse.rcp_root/4.24.0.v20220607-0700
+        # p2/orbit/p2.eclipse.plugin/org.eclipse.ui.tests.harness/1.10.0.v20230220-1021
+        # This content is either not correctly mapped by the system, or requires review.
+        # Error: Dependency license check failed. Some dependencies need to be vetted. 
+
+        (set -x; ./mvnw \
+          --errors \
+          --update-snapshots \
+          --batch-mode \
+          --show-version \
+          -Declipse.p2.mirrors=false \
+          $maven_args \
+          org.eclipse.dash:license-tool-plugin:license-check \
+          -Dtycho.target.eager=true \
+          -Ddash.projectId=technology.lsp4e \
+          ${dash_iplab_token_arg:-} \
+          -Ddash.fail=true \
+          -Ddash.summary=DEPENDENCIES \
+          -DexcludeArtifactIds=\
+        org.eclipse.rcp_root,\
+        org.eclipse.ui.tests.harness)
+
+
+    - name: Dash Summary
+      if: always()
+      run: cat DEPENDENCIES

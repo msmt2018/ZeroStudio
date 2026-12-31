@@ -1,0 +1,60 @@
+{
+  "id": "clangd",
+  "name": "clangd",
+  "minLsp4ijVersion": "0.31.1",
+  "executeOnStartServer": false,
+  "check": {
+    "fileExists": {
+      "name": "Check if clangd is installed",
+      "file": {
+        "windows": "${serverDist}/clangd*/bin/clangd.exe",
+        "default": "${serverDist}/clangd*/bin/clangd"
+      },
+      "onSuccess": {
+        "replaceTemplateCommand": {
+          "name": "Configure Clangd server command",
+          "templateCommand": "clangd",
+          "command": "\"${check.file}\""
+        }
+      }
+    }
+  },
+  "run": {
+    "download": {
+      "name": "Download clangd",
+      "github": {
+        "owner": "clangd",
+        "repository": "clangd",
+        "prerelease": true,
+        "asset": {
+          "windows": "clangd-windows*.zip",
+          "unix": "clangd-linux*.zip",
+          "mac": "clangd-mac*.zip"
+        }
+      },
+      "url": {
+        "windows": "https://github.com/clangd/clangd/releases/download/snapshot_20260913/clangd-windows-snapshot_20260913.zip",
+        "unix": "https://github.com/clangd/clangd/releases/download/snapshot_20260913/clangd-linux-snapshot_20260913.zip",
+        "mac": "https://github.com/clangd/clangd/releases/download/snapshot_20260913/clangd-mac-snapshot_20260913.zip"
+      },
+      "output": {
+        "dir": "${serverDist}",
+        "file": {
+          "name": {
+            "windows": "bin/clangd.exe",
+            "unix": "bin/clangd",
+            "mac": "bin/clangd"
+          },
+          "executable": true
+        }
+      },
+      "onSuccess": {
+        "configureServer": {
+          "name": "Configure Clangd server command",
+          "command": "\"${output.dir}/${output.file.name}\"",
+          "update": true
+        }
+      }
+    }
+  }
+}

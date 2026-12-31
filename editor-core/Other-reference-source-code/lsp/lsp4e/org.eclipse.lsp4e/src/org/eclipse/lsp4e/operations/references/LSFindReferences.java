@@ -1,0 +1,62 @@
+/*******************************************************************************
+ * Copyright (c) 2016-2023 Red Hat Inc. and others.
+ * This program and the accompanying materials are made
+ * available under the terms of the Eclipse Public License 2.0
+ * which is available at https://www.eclipse.org/legal/epl-2.0/
+ *
+ * SPDX-License-Identifier: EPL-2.0
+ *
+ * Contributors:
+ *  Mickael Istria (Red Hat Inc.) - initial implementation
+ *  Michał Niewrzał (Rogue Wave Software Inc.)
+ *  Angelo Zerr <angelo.zerr@gmail.com> - fix Bug 526255
+ *******************************************************************************/
+package org.eclipse.lsp4e.operations.references;
+
+import org.eclipse.core.commands.ExecutionEvent;
+import org.eclipse.core.commands.IHandler;
+import org.eclipse.jdt.annotation.Nullable;
+import org.eclipse.jface.text.IDocument;
+import org.eclipse.jface.text.ITextSelection;
+import org.eclipse.jface.viewers.ISelection;
+import org.eclipse.lsp4e.LSPEclipseUtils;
+import org.eclipse.lsp4e.LanguageServerPlugin;
+import org.eclipse.lsp4e.internal.LSPDocumentAbstractHandler;
+import org.eclipse.lsp4e.ui.UI;
+import org.eclipse.lsp4j.ServerCapabilities;
+import org.eclipse.search.ui.NewSearchUI;
+import org.eclipse.ui.texteditor.ITextEditor;
+
+/**
+ * LSP "Find references" handler.
+ *
+ */
+public class LSFindReferences extends LSPDocumentAbstractHandler implements IHandler {
+
+	@Override
+	protected void execute(ExecutionEvent event, ITextEditor textEditor) {
+		ISelection sel = textEditor.getSelectionProvider().getSelection();
+		if (sel instanceof ITextSelection textSelection) {
+			IDocument document = LSPEclipseUtils.getDocument(textEditor);
+			if (document != null) {
+				try {
+					final var query = new LSSearchQuery(textSelection.getOffset(), document);
+					UI.getDisplay().asyncExec(() -> NewSearchUI.runQueryInBackground(query));
+				} catch (Exception e) {
+					LanguageServerPlugin.logError(e);
+				}
+			}
+		}
+	}
+
+	@Override
+	public void setEnabled(@Nullable Object evaluationContext) {
+		setEnabled(ServerCapabilities::getReferencesProvider, this::hasSelection);
+	}
+
+	@Override
+	public boolean isHandled() {
+		return true;
+	}
+
+}

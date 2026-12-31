@@ -1,0 +1,52 @@
+{
+  "id": "docker-language-server",
+  "name": "Docker Language Server",
+  "language": "Docker",
+  "description": "The language server of Docker, for Dockerfiles, Compose files and Bake files",
+  "lastChanged": "0.31.0",
+  "programArgs": {
+    "default": "docker-language-server start --stdio"
+  },
+  "languageMappings": [
+    {
+      "language": "Dockerfile",
+      "languageId": "dockerfile"
+    }
+  ],
+  "fileTypeMappings": [
+    {
+      "fileType": {
+        "name": "Docker Compose",
+        "patterns": [
+          "compose.yaml",
+          "compose.yml",
+          "docker-compose.yml",
+          "docker-compose.yaml"
+        ]
+      },
+      "languageId": "dockercompose"
+    },
+    {
+      "fileType": {
+        "name": "Docker Bake",
+        "patterns": [
+          "docker-bake.hcl",
+          "docker-bake.override.hcl"
+        ]
+      },
+      "languageId": "dockerbake"
+    },
+    {
+      "fileType": {
+        "name": "Docker File",
+        "patterns": [
+          "*.dockerfile",
+          "*.containerfile",
+          "Dockerfile.*",
+          "Containerfile.*"
+        ]
+      },
+      "languageId": "dockerfile"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "id": "astro-ls",
+  "name": "Astro Language Server",
+  "language": "Astro",
+  "description": "The language server of Astro, for .astro files",
+  "lastChanged": "0.31.2",
+  "programArgs": {
+    "windows": "astro-ls.cmd --stdio",
+    "default": "astro-ls --stdio"
+  },
+  "expandConfiguration": true,
+  "fileTypeMappings": [
+    {
+      "fileType": {
+        "patterns": [
+          "*.astro"
+        ]
+      },
+      "languageId": "astro"
+    }
+  ]
+}

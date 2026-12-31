@@ -1,0 +1,81 @@
+{
+  "id": "wgsl-analyzer",
+  "name": "wgsl-analyzer",
+  "minLsp4ijVersion": "0.31.1",
+  "executeOnStartServer": false,
+  "check": {
+    "fileExists": {
+      "name": "Check if wgsl-analyzer is installed",
+      "file": {
+        "windows": "${serverDist}/wgsl-analyzer.exe",
+        "unix": {
+          "x86_64": "${serverDist}/wgsl-analyzer-x86_64-unknown-linux-gnu",
+          "arm64": "${serverDist}/wgsl-analyzer-aarch64-unknown-linux-gnu"
+        },
+        "mac": {
+          "x86_64": "${serverDist}/wgsl-analyzer-x86_64-apple-darwin",
+          "arm64": "${serverDist}/wgsl-analyzer-aarch64-apple-darwin"
+        }
+      },
+      "onSuccess": {
+        "replaceTemplateCommand": {
+          "name": "Configure WGSL Language server command",
+          "templateCommand": {
+            "windows": "wgsl-analyzer.exe",
+            "default": "wgsl-analyzer"
+          },
+          "command": "\"${check.file}\""
+        }
+      }
+    }
+  },
+  "run": {
+    "download": {
+      "name": "Download wgsl-analyzer",
+      "github": {
+        "owner": "wgsl-analyzer",
+        "repository": "wgsl-analyzer",
+        "prerelease": false,
+        "asset": {
+          "windows": {
+            "x86_64": "wgsl-analyzer-x86_64-pc-windows-msvc.zip",
+            "x86": "wgsl-analyzer-i686-pc-windows-msvc.zip",
+            "arm64": "wgsl-analyzer-aarch64-pc-windows-msvc.zip"
+          },
+          "unix": {
+            "x86_64": "wgsl-analyzer-x86_64-unknown-linux-gnu.gz",
+            "arm64": "wgsl-analyzer-aarch64-unknown-linux-gnu.gz"
+          },
+          "mac": {
+            "x86_64": "wgsl-analyzer-x86_64-apple-darwin.gz",
+            "arm64": "wgsl-analyzer-aarch64-apple-darwin.gz"
+          }
+        }
+      },
+      "output": {
+        "dir": "${serverDist}",
+        "file": {
+          "name": {
+            "windows": "wgsl-analyzer.exe",
+            "unix": {
+              "x86_64": "wgsl-analyzer-x86_64-unknown-linux-gnu",
+              "arm64": "wgsl-analyzer-aarch64-unknown-linux-gnu"
+            },
+            "mac": {
+              "x86_64": "wgsl-analyzer-x86_64-apple-darwin",
+              "arm64": "wgsl-analyzer-aarch64-apple-darwin"
+            }
+          },
+          "executable": true
+        }
+      },
+      "onSuccess": {
+        "configureServer": {
+          "name": "Configure WGSL Language server command",
+          "command": "\"${output.dir}/${output.file.name}\"",
+          "update": true
+        }
+      }
+    }
+  }
+}

@@ -58,17 +58,24 @@ class EditorDrawFrameAssembler(
     var textUnits = 0L
     var lastMarkerLogicalLine: Long? = null
 
-    layout.visualLines.forEachIndexed { visualIndex, visualLine ->
-      require(visualLine.documentRange.start.byteOffset >= layout.visibleRange.start.byteOffset &&
-        visualLine.documentRange.end.byteOffset <= layout.visibleRange.end.byteOffset) {
+    layout.visualLines.forEachIndexed { _, visualLine ->
+      if (visualLine.bottomPx < 0f || visualLine.topPx > viewport.heightPx) {
+        return@forEachIndexed
+      }
+      require(
+        visualLine.documentRange.start.byteOffset >= layout.visibleRange.start.byteOffset &&
+          visualLine.documentRange.end.byteOffset <= layout.visibleRange.end.byteOffset,
+      ) {
         "Visual line range must be contained in the layout visible range"
       }
       require(visualLine.documentRange.end.byteOffset <= snapshot.byteLength)
 
       val drawRuns = ArrayList<EditorDrawTextRun>(visualLine.runs.size)
       visualLine.runs.forEach { run ->
-        require(run.range.start.byteOffset >= visualLine.documentRange.start.byteOffset &&
-          run.range.end.byteOffset <= visualLine.documentRange.end.byteOffset) {
+        require(
+          run.range.start.byteOffset >= visualLine.documentRange.start.byteOffset &&
+            run.range.end.byteOffset <= visualLine.documentRange.end.byteOffset,
+        ) {
           "Text run range must be contained in its visual line"
         }
         val byteCount = run.range.end.byteOffset - run.range.start.byteOffset
@@ -102,7 +109,7 @@ class EditorDrawFrameAssembler(
           "Visible glyph run count exceeds the frame budget"
         }
 
-        val style = textStyleResolver(run.styleId)
+    val style = textStyleResolver(run.styleId)
         drawRuns += EditorDrawTextRun(
           text = text,
           documentRange = run.range,
@@ -113,8 +120,12 @@ class EditorDrawFrameAssembler(
           colorArgb = style.colorArgb,
           fontWeight = style.fontWeight,
           letterSpacingPx = style.letterSpacingPx,
+          textDirection = if (run.xEndPx < run.xStartPx) {
+            EditorDrawTextDirection.RTL
+          } else {
+            EditorDrawTextDirection.LTR
+          },
         )
-      }
 
       val markers = if (lastMarkerLogicalLine != visualLine.logicalLine) {
         lastMarkerLogicalLine = visualLine.logicalLine
@@ -134,7 +145,7 @@ class EditorDrawFrameAssembler(
         "Gutter line labels exceed the bounded label payload"
       }
       outputLines += visualLine.toDrawLine(
-        visualIndex = visualIndex,
+        visualIndex = outputLines.size,
         textRuns = drawRuns,
         markers = markers,
         gutterLabel = gutterLabel,

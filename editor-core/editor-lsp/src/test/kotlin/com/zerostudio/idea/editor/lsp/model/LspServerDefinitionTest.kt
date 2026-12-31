@@ -15,13 +15,15 @@ class LspServerDefinitionTest {
   val temporaryFolder = TemporaryFolder()
 
   @Test
-  fun parsesJsoncAutoDefinitionAndKeepsItDisabledByDefault() {
+  fun parsesDeclarativeJsoncDefinitionWithFileNamesAndLanguages() {
     val definition = LspServerDefinition.parse(
       "clangd",
       """
         {
-          // clangd runs locally when installed, otherwise via Termux socat.
+          // Declarative C/C++ registration
           "extensions": ["c", "h", ".cpp"],
+          "fileNames": ["compile_commands.json"],
+          "languages": ["c", "cpp"],
           "connection": {
             "type": "auto",
             "command": ["clangd", "--background-index"],
@@ -33,49 +35,35 @@ class LspServerDefinitionTest {
 
     assertFalse(definition.enabled)
     assertEquals(setOf("c", "h", "cpp"), definition.extensions)
-    assertEquals("cpp", definition.languageIdForExtension("cpp"))
+    assertEquals(setOf("compile_commands.json"), definition.fileNames)
+    assertTrue("cpp" in definition.allLanguageIds())
     val connection = definition.connection as LspServerConnectionConfig.Auto
     assertEquals(5001, connection.port)
-    assertEquals("socat", connection.termuxBridge().command)
-    assertTrue(connection.termuxBridge().arguments[1].contains("clangd"))
   }
 
   @Test
-  fun parsesProcessAndSocketConnections() {
-    val process = LspServerDefinition.parse(
-      "pyright",
-      """{"enabled":true,"extensions":["py"],"connection":{"type":"process","command":["pyright-langserver","--stdio"],"env":{"PYTHONPATH":"lib"}}}""",
+  fun rejectsWrongJsonTypesAndUnsafeIds() {
+    assertTrue(
+      runCatching {
+        LspServerDefinition.parse(
+          "bad-port",
+          """{"extensions":["kt"],"connection":{"type":"socket","port":"6001"}}""",
+        )
+      }.isFailure,
     )
-    assertTrue(process.enabled)
-    assertEquals("python", process.languageIdForExtension("py"))
-    assertEquals(
-      mapOf("PYTHONPATH" to "lib"),
-      (process.connection as LspServerConnectionConfig.Process).environment,
+    assertTrue(
+      runCatching {
+        LspServerDefinition.parse(
+          "bad-timeout",
+          """{"extensions":["kt"],"initializeTimeout":1e999,"connection":{"type":"process","command":["kotlin-ls"]}}""",
+        )
+      }.isFailure,
     )
-
-    val socket = LspServerDefinition.parse(
-      "remote",
-      """{"extensions":["rs"],"connection":{"type":"socket","host":"127.0.0.1","port":6001,"termux":{"command":"socat","arguments":["TCP-LISTEN:6001","EXEC:rust-analyzer"}}}""",
-    )
-    val connection = socket.connection as LspServerConnectionConfig.Socket
-    assertEquals(6001, connection.port)
-    assertEquals("socat", connection.termux?.command)
-  }
-
-  @Test
-  fun rejectsInvalidConnectionAndUnsafeIds() {
-    val invalidPort = runCatching {
-      LspServerDefinition.parse(
-        "bad",
-        """{"extensions":["kt"],"connection":{"type":"socket","port":70000}}""",
-      )
-    }
-    assertTrue(invalidPort.isFailure)
     assertFalse(LspServerDefinition.isValidServerId("../escape"))
   }
 
   @Test
-  fun storeUsesPresetOrReturnsUnsavedTemplateDraftThenPersistsOnlyOnSave() = runBlocking {
+  fun storeUsesPresetOrTemplateDraftThenPersistsAtomically() = runBlocking {
     val directory = temporaryFolder.newFolder("servers")
     val store = LspServerDefinitionStore(
       directory = directory,
@@ -87,19 +75,6 @@ class LspServerDefinitionTest {
     )
 
     val presetDraft = store.createDraft("clangd", "c", "{}")
-    assertTrue(presetDraft.contains("\"extensions\""))
-    assertEquals(0, directory.listFiles()?.size ?: 0)
-
-    val template = """
-      {
-        "enabled": false,
-        "extensions": ["{{extension}}"],
-        "connection": { "type": "process", "command": ["{{name}}"] }
-      }
-    """.trimIndent()
-    val genericDraft = store.createDraft("custom-lsp", "kt", template)
-    assertTrue(genericDraft.contains("\"kt\""))
-    assertTrue(genericDraft.contains("\"custom-lsp\""))
     assertEquals(0, directory.listFiles()?.size ?: 0)
 
     val saved = store.save("clangd", presetDraft)

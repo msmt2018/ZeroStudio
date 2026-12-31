@@ -1,25 +1,20 @@
 package com.zerostudio.idea.editor.analysis.symbol
 
-import com.zerostudio.idea.editor.api.language.DocumentSymbol
 import com.zerostudio.idea.editor.api.language.DocumentSymbolProvider
 import com.zerostudio.idea.editor.api.language.DocumentSymbolResolver
+import com.zerostudio.idea.editor.api.language.SymbolResolutionContractException
 import com.zerostudio.idea.editor.api.language.SymbolResolutionRequest
 import com.zerostudio.idea.editor.api.language.SymbolResolutionResult
+import com.zerostudio.idea.editor.api.language.validateAgainst
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import java.util.ArrayDeque
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 
 /**
  * Deterministic, version-safe provider router for document outline requests.
- *
- * Providers are immutable after construction and are selected by language, descending priority,
- * then registration order. A provider failure is propagated; silently falling back after a parser
- * failure could publish an incomplete outline as if it were authoritative.
- *
- * close() prevents new requests immediately. Providers with an in-flight request are released
- * after the final request exits, so native parser resources are not closed underneath a parse.
+ * Delegates all identity/version/range/hierarchy/budget validation to
+ * [SymbolResolutionResult.validateAgainst] so there is one authoritative contract validator.
  */
 class DocumentSymbolResolverImpl(
   providers: Collection<DocumentSymbolProvider>,
@@ -37,8 +32,10 @@ class DocumentSymbolResolverImpl(
       "Symbol provider IDs must be unique"
     }
     this.providers = copy.withIndex()
-      .sortedWith(compareByDescending<IndexedValue<DocumentSymbolProvider>> { it.value.priority }
-        .thenBy { it.index })
+      .sortedWith(
+        compareByDescending<IndexedValue<DocumentSymbolProvider>> { it.value.priority }
+          .thenBy { it.index },
+      )
       .map { it.value }
   }
 
@@ -49,7 +46,12 @@ class DocumentSymbolResolverImpl(
       val provider = candidates.firstOrNull() ?: return null
       val result = provider.resolve(request)
       currentCoroutineContext().ensureActive()
-      validateResult(provider, request, result)
+      if (result.providerId != provider.id) {
+        throw SymbolResolutionContractException(
+          "Symbol provider '${provider.id}' returned result tagged '${result.providerId}'",
+        )
+      }
+      result.validateAgainst(request)
       return result
     } finally {
       releaseRequest()
@@ -98,39 +100,5 @@ class DocumentSymbolResolverImpl(
       }
     }
     failure?.let { throw IllegalStateException("Failed to close symbol providers", it) }
-  }
-
-  private fun validateResult(
-    provider: DocumentSymbolProvider,
-    request: SymbolResolutionRequest,
-    result: SymbolResolutionResult,
-  ) {
-    check(result.providerId == provider.id) {
-      "Symbol provider '${provider.id}' returned result tagged '${result.providerId}'"
-    }
-    check(result.documentId == request.snapshot.documentId) {
-      "Symbol provider returned a result for another document"
-    }
-    check(result.documentVersion == request.snapshot.version) {
-      "Symbol provider returned a stale document version"
-    }
-
-    var visited = 0
-    val pending = ArrayDeque<DocumentSymbol>()
-    result.symbols.forEach(pending::addLast)
-    while (pending.isNotEmpty()) {
-      val symbol = pending.removeLast()
-      visited++
-      check(visited <= request.maxSymbols) {
-        "Symbol provider exceeded the request symbol budget (${request.maxSymbols})"
-      }
-      check(symbol.range.end.byteOffset <= request.snapshot.byteLength) {
-        "Symbol '${symbol.name}' range exceeds the snapshot document length"
-      }
-      check(symbol.selectionRange.end.byteOffset <= request.snapshot.byteLength) {
-        "Symbol '${symbol.name}' selection range exceeds the snapshot document length"
-      }
-      symbol.children.forEach(pending::addLast)
-    }
   }
 }

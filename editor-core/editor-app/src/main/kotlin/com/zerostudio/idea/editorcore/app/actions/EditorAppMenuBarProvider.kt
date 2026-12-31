@@ -13,6 +13,30 @@ import com.zerostudio.idea.actions.core.model.ActionTreeId
 object EditorAppMenuBarProvider : ActionMenuBarMenuProvider {
     private val definitions = listOf(
         ActionMenuBarMenuDefinition(
+            id = ActionMenuBarMenuId("ide.editor.app.menu.file"),
+            title = "File",
+            order = 10,
+            accessibilityLabel = "File menu",
+            tree = actionMenuBarTree(ActionTreeId("ide.editor.app.menu.file.tree")) {
+                group(
+                    nodeId = ActionNodeId("ide.editor.app.menu.file.document"),
+                    title = "Document",
+                    order = 10,
+                ) {
+                    action(
+                        nodeId = ActionNodeId("ide.editor.app.menu.file.open"),
+                        actionId = EditorAppActionIds.OPEN_FILE,
+                        order = 10,
+                    )
+                    action(
+                        nodeId = ActionNodeId("ide.editor.app.menu.file.save"),
+                        actionId = EditorAppActionIds.SAVE_FILE,
+                        order = 20,
+                    )
+                }
+            },
+        ),
+        ActionMenuBarMenuDefinition(
             id = ActionMenuBarMenuId("ide.editor.app.menu.view"),
             title = "View",
             order = 30,

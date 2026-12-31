@@ -1,0 +1,54 @@
+{
+  "id": "gdb",
+  "name": "GDB",
+  "language": "C, C++, Ada, Fortran",
+  "type": "GDB",
+  "description": "The debug adapter of GDB, gdb --interpreter=dap",
+  "lastChanged": "0.31.0",
+  "launch": {
+    "default": "gdb -i dap"
+  },
+  "attach": {
+    "startServer": true
+  },
+  "fileTypeMappings": [
+    {
+      "fileType": {
+        "name": "Ada",
+        "patterns": [
+          "*.adb",
+          "*.ads",
+          "*.ada"
+        ]
+      }
+    },
+    {
+      "fileType": {
+        "name": "Fortran",
+        "patterns": [
+          "*.f",
+          "*.for",
+          "*.f90",
+          "*.f95",
+          "*.f03",
+          "*.f08"
+        ]
+      }
+    },
+    {
+      "fileType": {
+        "name": "C++",
+        "patterns": [
+          "*.c",
+          "*.h",
+          "*.cpp",
+          "*.cc",
+          "*.cxx",
+          "*.hpp",
+          "*.hh",
+          "*.hxx"
+        ]
+      }
+    }
+  ]
+}

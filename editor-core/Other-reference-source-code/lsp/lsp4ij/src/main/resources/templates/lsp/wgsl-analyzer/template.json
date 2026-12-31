@@ -1,0 +1,41 @@
+{
+  "id": "wgsl-analyzer",
+  "name": "WGSL Analyzer",
+  "language": "WGSL, WESL",
+  "description": "A language server for WGSL, the shading language of WebGPU, and WESL",
+  "lastChanged": "0.31.0",
+  "programArgs": {
+    "default": "wgsl-analyzer",
+    "windows": "wgsl-analyzer.exe"
+  },
+  "expandConfiguration": true,
+  "fileTypeMappings": [
+    {
+      "fileType": {
+        "name": "wa_syntax_tree",
+        "patterns": [
+          "*.wast"
+        ]
+      },
+      "languageId": "wa_syntax_tree"
+    },
+    {
+      "fileType": {
+        "name": "WGSL",
+        "patterns": [
+          "*.wgsl"
+        ]
+      },
+      "languageId": "wgsl"
+    },
+    {
+      "fileType": {
+        "name": "WESL",
+        "patterns": [
+          "*.wesl"
+        ]
+      },
+      "languageId": "wesl"
+    }
+  ]
+}

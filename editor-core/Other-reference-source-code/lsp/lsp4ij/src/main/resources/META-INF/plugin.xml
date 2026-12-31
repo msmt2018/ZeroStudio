@@ -1,0 +1,1309 @@
+<idea-plugin require-restart="true">
+    <!-- LSP4IJ isn't loaded and unloaded in a running IDE: the IDE restarts to install or update it. Extensions which
+         the platform keeps of the version it unloads, as a FileViewProviderFactory, call the services of the version
+         it loads, which fails with a ClassCastException between the class loaders of the two versions (#2382). -->
+    <id>com.redhat.devtools.lsp4ij</id>
+    <name>LSP4IJ</name>
+    <version>1.0</version>
+    <vendor email="developers@redhat.com" url="https://github.com/redhat-developer/lsp4ij/issues">Red-Hat</vendor>
+
+    <change-notes><![CDATA[
+
+    <h3>0.31.3</h3>
+    <ul>
+      <li>The entries of the language servers in <code>Settings | Editor | Inlay Hints</code> have <code>(LSP4IJ)</code> in their names, <code>Language Server Hints (LSP4IJ)</code> and <code>Language Server Colors (LSP4IJ)</code>, and a description, which says where the hints and colors come from and which files they are for, rather than nothing or only the text <code>Preview</code> (#1132)</li>
+      <li>A double-click on an inlay hint inserts it, as the type of a variable, when the language server gives the hint with the text edits for it, as gopls, rust-analyzer and basedpyright do. The tooltip of the hint says so, and its context menu has <code>Insert Inlay Hint</code> (#2951)</li>
+      <li>The documentation of a user-defined language server shows on hover and with <code>Quick Documentation</code> also while IntelliJ indexes, when the language server runs already, and no plugin needs the indexes to tell whether its own language server is for the file. A plugin can turn it on for its language server with <code>isEnabledWhileIndexing</code> of <code>LSPHoverFeature</code>; without it, its hover shows only after the indexing, as its language server may need the indexes (#867)</li>
+      <li><code>Parameter Info</code> shows the signatures of a user-defined language server also while IntelliJ indexes, when the language server runs already, and no plugin needs the indexes to tell whether its own language server is for the file. A plugin can turn it on for its language server with <code>isEnabledWhileIndexing</code> of <code>LSPSignatureHelpFeature</code>; without it, its signatures show only after the indexing, and a popup which is open when the indexing starts closes (#867)</li>
+      <li>Completion shows the items of a user-defined language server also while IntelliJ indexes, when the language server runs already, and no plugin needs the indexes to tell whether its own language server is for the file. A plugin can turn it on for its language server with <code>isEnabledWhileIndexing</code> of <code>LSPCompletionFeature</code>; without it, its items show only after the indexing (#867)</li>
+      <li><code>LSP Declaration(s)</code>, <code>LSP Type Definition(s)</code>, <code>LSP Implementation(s)</code> and <code>LSP Reference(s)</code> of the <code>Go To</code> menu ask a user-defined language server also while IntelliJ indexes, when the language server runs already, and no plugin needs the indexes to tell whether its own language server is for the file. Several locations show in a list then, as IntelliJ doesn't show its popup of usages. A plugin can turn it on for its language server with <code>isEnabledWhileIndexing</code> of the feature, such as <code>LSPReferencesFeature</code> (#2997)</li>
+      <li>The status bar widget <code>Language Services</code> of the IDE shows the language servers of LSP4IJ, those of the current file first, with a mark on one which failed. A click on a language server shows it in the Language Servers tool window, and its buttons restart it and open its settings (#212)</li>
+      <li>The language server formats the text which you paste, when <code>Reformat on paste</code> in <code>Settings | Editor | General | Smart Keys</code> is <code>Reformat block</code> and the language server supports the formatting of a range. In a file whose language has no formatter in the IDE, as a TextMate file, IntelliJ only indented the text. A language server which only formats ranges now formats a whole file too, as with <code>Reformat Code</code>, and one which registers the formatting of a range once it has started formats the range, rather than the whole file (#747)</li>
+      <li><code>Show Logs</code>, in an error notification of a language server, as of one which failed to start, opens the Language Servers tool window, if it is closed, on the log of that language server, or on its errors if it logged nothing, rather than doing nothing visible or selecting another one. A language server which keeps failing to start no longer takes the selection each time LSP4IJ tries again. The <code>Errors</code> tab says too when a language server stopped unexpectedly (#2910)</li>
+      <li>The tabs of the LSP console have clearer names, <code>LSP Trace</code> (was <code>Traces</code>), <code>Server Log</code> (was <code>Logs</code>) and <code>Errors</code>, and tooltips which say what is in them (#2922). When a language server doesn't start or stops unexpectedly, the exception is in the tab <code>Errors</code> only. The other tabs lead to it, with one line after the last messages of the language server, or, while they are empty, with a text which says why. <code>Enable trace</code> stays then (#2921)</li>
+      <li>Debugging (DAP): the trace of a debug session has its own tab, <code>DAP Trace</code>, when <code>Trace</code> is on in the run configuration, rather than being mixed with the output of the program in the <code>Console</code>. The errors of the requests which fail show there too. With the level <code>messages</code>, the trace no longer hides the lines which the program prints (#2923)</li>
+      <li>API: a plugin can turn off what its language server adds to the navigation of the IDE, as to <code>Find Usages</code>, and keep the actions of the <code>Go To</code> menu, <code>LSP Reference(s)</code>, <code>Declaration(s)</code>, <code>Implementation(s)</code> and <code>Type Definition(s)</code>, with <code>isGoToActionEnabled</code> of their client features. An action which its plugin turns off is disabled, rather than enabled without finding anything (#1617)</li>
+      <li>For plugin developers: 0.32.0 removes 24 deprecated classes, methods and constants, and each now says so with <code>@ApiStatus.ScheduledForRemoval</code>, which the IDE and the Plugin Verifier show (#2986). Six of them, deprecated before 0.31.0, weren't marked for removal yet. Use the ones of the same name instead of these six: <code>LSPIJUtils.toTextRange</code> and <code>LSPIJUtils.getWordRangeAt</code> with the PSI file, <code>FileTypeSettings</code> and <code>ServerMappingSettings</code> of the package <code>templates</code> rather than <code>launching</code>, <code>DAPDebugProcess.findBreakpointById</code> with the DAP server, and <code>DebugAdapterDescriptor.createStartServerCommandLine</code> with the working directory (#2985)</li>
+      <li><code>LSP Refactorings…</code> in the <code>Refactor</code> menu, in the one of the editor's context menu and in <code>Refactor This</code> shows the refactorings which the language server offers for the selection, or at the caret, as to extract or to inline, by their kind. They were only among the intentions of <code>Alt+Enter</code> (#196)</li>
+      <li>A completion snippet with <code>$TM_LINE_NUMBER</code>, <code>$TM_LINE_INDEX</code> or <code>$TM_CURRENT_LINE</code> is inserted, with the line of the caret, also when the completion item has no <code>textEdit</code>, rather than failing with an error (#2940)</li>
+      <li>Language servers and debug adapters get the language of the IDE, in the <code>locale</code> of their <code>initialize</code> request, so that one which has its messages in several languages, as basedpyright and the Lua Language Server have, gives them in the language of the IDE, rather than in English or in the language of the operating system (#2948)</li>
+      <li>The question whether to install a server outside LSP4IJ, as <code>Install Ruby LSP?</code>, has the action <code>Edit Server</code>, which opens the settings of the server and leaves the question open. The notification which says that the server isn't installed has it too. Another command, or another installer, in the settings is checked at once: the server starts if it is installed, and the question names the commands of the new installer otherwise. The question goes when the server is disabled or removed. The installer of debugpy uses the Python of the command in the settings (#2924)</li>
+      <li>Debugging (DAP): when a debug adapter refuses to start the program, as for a program which doesn't exist, the <code>Console</code> shows its error, and the debug session ends, whenever the error comes. Before, an error after the <code>initialized</code> event of the debug adapter, which is the usual order, was lost, and the session went on without a word (#2939)</li>
+      <li>Debugging (DAP): a breakpoint with a condition or a hit condition says, in its tooltip and in the <code>Console</code>, when the debug adapter doesn't announce that it supports them, as netcoredbg for hit conditions: it may ignore them and stop at each hit (#2950)</li>
+      <li>Debugging (DAP): <code>Break on Change</code> in the context menu of the bytes which you select in the Memory view, and in its toolbar, stops the program when one of them changes, when the debug adapter can watch a range of memory, as CodeLLDB does for C, C++, Rust and Swift (#2952)</li>
+      <li>A user-defined language server which needs the TypeScript server, as <code>@vue/language-server</code> does from its version 3 on, gets its answers from the TypeScript language server of the project: LSP4IJ passes its <code>tsserver/request</code> notifications on, and answers them also when there is no TypeScript language server, rather than leaving the language server waiting. The docs of the Vue.js Language Server say how to use version 3; its template still installs version 2 (#2925)</li>
+      <li>Debugging (DAP): when a debug adapter which is installed doesn't run because mise or asdf has no version of its runtime set for the project, as <code>rdbg</code> without a Ruby version, the question says so, and offers <code>Set Ruby 4.0.9 for This Project</code> first, with the version which has the debug adapter. LSP4IJ then checks it again, and the debug session starts. Before, it offered only an installation, which didn't help. A version which the project sets is never replaced. It works for the Ruby Debug and Delve templates (#2865)</li>
+      <li><code>Copy LSP Qualified Name</code>, below <code>Copy Reference</code> in the context menu of the editor and in the <code>Edit</code> menu, copies the name which the language server gives the symbol at the caret in the whole project, as <code>App\Service\Mailer::greet</code> of a PHP method, if the language server supports monikers (<code>textDocument/moniker</code>). A plugin turns it off, or changes the text, with <code>LSPMonikerFeature</code> (#2963)</li>
+      <li>The <code>check</code> and the <code>run</code> of the installer of a language server which is created from a template, or by hand, run in the directory of the project whose files start it, as those of a debug adapter do, unless they name a <code>workingDir</code>. Before, they ran where the IDE was started, so that mise and asdf took another version than the one of the project, and LSP4IJ asked to install a language server which the project has. The Ruby LSP and gopls templates offer to set a version for the project too, as Ruby Debug and Delve do (#2945)</li>
+      <li>When mise or asdf has no version of a runtime set for the project, LSP4IJ offers to set it in three more cases, as for Ruby. The question whether to install a server which is in no version yet, as the Ruby LSP, offers <code>Set Ruby 4.0.9 for This Project</code> first, since <code>gem</code> could otherwise install it for the Ruby of the system. Once a version is set, the other servers of that runtime are checked again: one which is in that version loses its question, and a language server starts. And a debug adapter which was found installed before, as <code>rdbg</code>, is checked before each start, also in another project, so that the offer comes in place of a debug session which fails (#2968)</li>
+      <li>Language servers and debug adapters which a project shares in <code>.lsp4ij</code>: a file of theirs which isn't in UTF-8 keeps its characters, which a write of LSP4IJ replaced, and one which would have to change is refused, with a message; <code>Delete Server</code> says so when a pull renamed the folder of the server while the settings show, rather than do nothing; and a running server hears of a change whose update was cancelled (#2961)</li>
+      <li>Added a template for PHP, <code>PHP Language Server (php-lsp)</code>, whose installer downloads php-lsp. It needs no PHP installation (#2966)</li>
+      <li>Added a template for Typst, <code>Tinymist</code>, whose installer downloads Tinymist. It needs no Typst installation (#2310)</li>
+      <li>Added a template for Tailwind CSS, <code>Tailwind CSS Language Server</code>, whose installer installs it with npm. It completes and explains the classes of Tailwind CSS in HTML, CSS, JavaScript, TypeScript, Vue, Svelte, Astro, PHP and other template files (#2310)</li>
+      <li>The Chinese UI is complete again: texts which showed in English have a first version made by machine translation, and some older Chinese texts are corrected. Everyone who is fluent in Chinese is invited to look them over (#2933)</li>
+      <li>Debugging (DAP): a Python program which starts other Python processes, as with <code>subprocess</code> or <code>multiprocessing</code>, no longer hangs with debugpy, and a breakpoint in such a process stops it. A session which a debug adapter starts sends <code>attach</code> when the debug adapter asks for it, rather than always the request of the first session, and connects to the address which the debug adapter names (#2947)</li>
+      <li>Once an action such as <code>Set Ruby 4.0.9 for This Project</code> sets a version of a runtime with mise or asdf, a language server which runs already is restarted, if it is in that version, so that it uses the same runtime as the debug adapter. Otherwise it keeps running as before, and a notification says so. The older <code>Cannot start server</code> of a language server which isn't installed goes (#2973)</li>
+      <li>The titles of the notifications which say that a server isn't installed, doesn't run in the project, can't start or failed say whether it is a language server or a debug adapter, as in <code>Install Ruby LSP (language server)?</code>, unless its name says so (#2974)</li>
+      <li>A language server which reads a file when it hears that the file changed or was saved, with <code>workspace/didChangeWatchedFiles</code> or <code>textDocument/didSave</code>, gets the new text. Since 2026.2, IntelliJ writes a saved file to disk in the background, and LSP4IJ could tell the language server before that, which then kept the old text, as of the other files which a rename or its undo changes. LSP4IJ now waits for the write (#2975)</li>
+      <li>The language servers and debug adapters which a project shares in <code>.lsp4ij</code> load as soon as you trust the project in the banner of its editors, or in another dialog of the IDE, rather than only from the notification or the settings of LSP4IJ, or once the project opens again (#2774)</li>
+      <li>Debugging (DAP): each run configuration keeps the exception breakpoints, and their conditions, which you choose in its debug sessions. Before, all run configurations with the same debug adapter, one which you added in the settings or one of a plugin, shared a single choice, so changing it in one changed it in all. Now two of them can stop at different exceptions, and a run configuration which you share with your team brings its choice along. A run configuration in which you haven't chosen any yet still starts with your last choice for that debug adapter (#2774)</li>
+      <li>An open page of a language server or of a debug adapter which the project shares in <code>.lsp4ij</code> shows at once a pull which changes only its URL, or only the name of its folder, rather than at its next <code>Apply</code> (#2774)</li>
+      <li>When the debug adapter says why the program stopped, as that the condition of a breakpoint cannot be evaluated, the <code>Frames</code> view and the <code>Threads</code> tab show it beside the thread which stopped, whatever the reason of the stop. Before, it was shown only for exceptions and data breakpoints (#2978)</li>
+      <li>Two templates for <a href="https://godotengine.org/">Godot</a>, which connect to the language server and the debug adapter of its running editor, for GDScript (#3021)</li>
+      <li>Debugging (DAP): with <code>"request": "launch"</code> in its DAP parameters, an <code>Attach</code> run configuration has a debug adapter which runs already start the program, as the one of the Godot editor starts a scene. It sent <code>attach</code> before. <code>Debug</code> in the context menu of a file creates an <code>Attach</code> run configuration for a debug adapter which has only attach configurations and no command, which failed before (#3021)</li>
+      <li>For plugin developers: the getters of a DAP run configuration which give the value that a run uses, its own one or else the one of its debug adapter, are no longer deprecated, as nothing replaces them: <code>getCommand</code>, <code>getServerName</code>, <code>getServerUrl</code>, <code>getServerMappings</code>, <code>getDebugServerWaitStrategy</code>, <code>getConnectTimeout</code> and <code>getDebugServerReadyPattern</code> of <code>DAPRunConfiguration</code> and <code>DAPRunConfigurationOptions</code>, <code>getEnvData</code> of the first and <code>getCommandLine</code> of the second (#2989)</li>
+      <li>LSP4IJ learns that IntelliJ has indexed a project from IntelliJ's public API, and no longer by reflection from an internal class. While IntelliJ scans the files of an open project again, as after a change of its modules, the language features keep working unless IntelliJ itself is indexing. With several projects open, the end of the indexing of one now also refreshes the editors of the others, whose code lenses, inlay hints and folding waited for it, and so does closing a project while IntelliJ indexes it (#683)</li>
+      <li>Each code lens is resolved once with <code>codeLens/resolve</code>, also when two editors of a file, or the editor and a refresh, ask at once. It was sometimes requested twice, and the other code lenses of the file, which weren't visible yet, could then stay hidden (#681)</li>
+      <li><code>Settings | Languages &amp; Frameworks | Language Servers (LSP4IJ) | Runtimes</code> lists the runtimes which your language servers and debug adapters need, as Node.js or Java, with the version and the path which LSP4IJ finds for them, the servers which use them, and whether one is missing or too old. The <code>checkRuntime</code> of an <code>installer.json</code> can say which versions the server supports, with <code>version</code>, as <code>&gt;=25</code>, which only this list compares (#3007)</li>
+      <li>The <code>Runtimes</code> page also lists the runtimes of the servers which were added from a template before it had a runtime check, as those before 0.31.0, and names the servers whose runtime isn't known (#3010)</li>
+      <li>The details of a language server show the runtime which it needs, with its version, or that it is missing or too old, as a link to the <code>Runtimes</code> page (#3011)</li>
+      <li><code>Settings | Languages &amp; Frameworks | Language Servers (LSP4IJ)</code> shows links to the settings of LSP4IJ. The list of the language servers, which it showed before, is now the page <code>Servers</code> below it, beside <code>Runtimes</code>. The links and actions of LSP4IJ which open the list, as <code>Edit Server</code>, open it there (#3012)</li>
+      <li>The notifications which say how an installation or a check of a server ended, and why it can't start, name the kind of the server too, as <code>Installation of Ruby Debug (debug adapter) failed.</code>, and are translated to Chinese (#3014)</li>
+      <li>The <code>download</code> task of an <code>installer.json</code> checks the file with a <code>sha256</code>, and downloads Node.js for the OS and the architecture with <code>nodejs</code>, whose checksum it always checks. A file with another checksum isn't installed (#3017)</li>
+      <li><code>Apply</code> and <code>Ignore this version</code> of the notification about a newer template, for a language server or debug adapter which a project shares in <code>.lsp4ij</code>, save once the IDE has read the folder, if it hadn't read a change of its files yet, rather than say so and leave it to you to try again (#2774)</li>
+      <li>Debugging (DAP): when a debug adapter refuses a request, as the start of the program, the <code>Console</code>, the function and data breakpoints and the <code>Variables</code> show its message for the user, rather than its short error code after the names of Java classes, as <code>java.util.concurrent.ExecutionException: ... wrong_path</code>. An <code>Attach</code> which can't connect says to which address (#3027)</li>
+    </ul>
+	See the full list of changes in the <a href="https://github.com/redhat-developer/lsp4ij/milestone/39?closed=1">changelog</a>.
+
+    <h3>0.31.2</h3>
+    <ul>
+      <li><strong>Installers</strong>: LSP4IJ says when a newer release of an installed language server or debug adapter is available, with a <code>Reinstall</code> link. The installers still get the latest release when the GitHub API gives none, as at its rate limit</li>
+      <li>The Vue.js and Astro templates install the versions which work with LSP4IJ, and <code>Reinstall</code> of a language server which npm installs takes its latest version. For a language server created before, take the update of its template, and then click <code>Reinstall</code></li>
+      <li><code>Show Installer Output</code>, in the notification of an installation, shows what it printed. An installer whose path or command has a property which it doesn't have, as a mistyped <code>${serverDst}</code>, fails and names it, and the <code>Installer</code> tab completes and validates its JSON</li>
+      <li><strong>Choose template...</strong> shows the languages, the server and the id of each template in columns, and its search finds a template by its languages and its files: <code>swift</code> finds SourceKit-LSP</li>
+      <li>Debugging (DAP): debug adapters can be exported, and imported again. A debug run whose debug adapter isn't installed no longer waits for the answer to the question whether to install it, and starts again once it is installed. The Frames view loads a deep stack page by page, and shows an error of the debug adapter. <code>Show Installer Tab</code> works in IntelliJ 2026.1 and later too</li>
+      <li>Go to Symbol and Go to Class show the container of a symbol, list each symbol once, and find a qualified name, as <code>Point.distance</code>. A user-defined language server can leave them to another plugin</li>
+      <li>The settings page of the language servers and the LSP Consoles have the same actions, in the same order, and ask before they delete a server. The tree of the LSP Consoles scrolls</li>
+      <li>Inline completion inserts a suggestion which replaces existing text right, starts a snippet as a live template, and runs the command of an accepted suggestion. Tab at the last tab stop of a snippet goes to its end</li>
+      <li>A file is formatted by its language server also while the IDE indexes, as by Actions on Save, rather than staying as it is without a message</li>
+      <li>The IDE no longer freezes when a breakpoint is added while a debug adapter answers for an earlier one</li>
+      <li>The end of a debug session, as by Stop, or Cancel while it still starts, waits up to 5 seconds for its debug adapter to clean up, rather than reporting a <code>TimeoutException</code> after 2. <code>Disconnect</code>, as the IDE exits, ends the session as Stop does, rather than leaving the debug adapter running (#2934)</li>
+      <li>Signature help highlights no parameter when the argument at the caret matches none. Imports and exports open IntelliJ's own file chooser on every operating system</li>
+      <li>For plugin developers: the DAP API, <code>DebugAdapterDescriptorFactory</code> and <code>DefaultDebugAdapterDescriptor</code>, <code>LanguageServerManager#getLanguageServers(PsiFile, Predicate, Predicate)</code>, <code>LSPInlineCompletionFeature</code> and <code>LSPCodeActionFeature#getDocumentation</code> are stable, no longer experimental</li>
+    </ul>
+	See all the notes of 0.31.2 in the <a href="https://github.com/redhat-developer/lsp4ij/blob/main/docs/ReleaseNotes.md#0312">release notes</a>, and the full list of changes in the <a href="https://github.com/redhat-developer/lsp4ij/milestone/38?closed=1">changelog</a>.
+
+    <h3>0.31.1</h3>
+    <ul>
+      <li><strong>Language servers and debug adapters of a project</strong>: a project can share user-defined language servers and debug adapters, each in a folder of <code>.lsp4ij/lsp</code> or <code>.lsp4ij/dap</code> committed with it. A trusted project loads them when it opens</li>
+      <li><strong>Template updates</strong>: a language server or a debug adapter created from a template is told when a later release of LSP4IJ improves its template, with Show changes, which merges the changes in IntelliJ's merge window, and Apply</li>
+      <li>Debugging (DAP): the DAP run configuration uses IntelliJ's fragmented editor, as Application and Gradle do. A debug adapter has Transport fields, Stdio or Socket, as a language server has, and a custom DAP template can be imported</li>
+      <li>Notebooks: in an IDE which opens Jupyter notebooks, the banner of a notebook suggests the basedpyright template</li>
+      <li>Installers: an installer without <code>serverDist</code> installs its server into the folder of its id, <code>~/.lsp4ij/lsp/&lt;id&gt;</code> or <code>~/.lsp4ij/dap/&lt;id&gt;</code>. Fixes for the installers of the C# Language Server (Roslyn), Camel and Swift lldb-dap templates</li>
+      <li>Added the Rust Intelligence and Ecstasy language server templates</li>
+      <li>An error which the IDE attributes to LSP4IJ can be sent to its developers through JetBrains Marketplace, as its freezes already are</li>
+      <li>A change of the initialization options of a language server restarts it. LSP4IJ offers inline completions only in a file whose language server supports them, so that JetBrains' Full Line Code Completion works again in the other files. Fixes for code actions, and for a file closed while its language servers start</li>
+      <li>The forms of LSP4IJ are laid out by IntelliJ's Kotlin UI DSL</li>
+      <li>For plugin developers: the client features API, <code>LSPClientFeatures</code> and the <code>LSP*Feature</code> classes, and the workspace folder strategies are stable, no longer experimental. <code>LSPClientFeatures#handleTelemetryEvent</code> receives the <code>telemetry/event</code> notifications of its language server</li>
+    </ul>
+	See all the notes of 0.31.1 in the <a href="https://github.com/redhat-developer/lsp4ij/blob/main/docs/ReleaseNotes.md#0311">release notes</a>, and the full list of changes in the <a href="https://github.com/redhat-developer/lsp4ij/milestone/37?closed=1">changelog</a>.
+
+    <h3>0.31.0</h3>
+    <ul>
+      <li>LSP4IJ 0.31.0 requires IntelliJ 2025.3 or later, and Java 21. IntelliJ 2024.2 to 2025.2 keep LSP4IJ 0.30.3</li>
+      <li>Debugging (DAP): a DAP run configuration refers to a debug adapter of the settings instead of copying it. The run configurations of earlier releases are converted once, one-way. Launch and Attach are one form</li>
+      <li><strong>Compare with template</strong>: the settings page of a language server or a debug adapter created from a template compares it with its template in IntelliJ's diff viewer, and takes over the changes chosen</li>
+      <li>The Language Servers settings page has Import…, Export Server, Export All, Install if Needed, Reinstall and Copy Configured Start Command</li>
+      <li>Evaluate Expression, Set Value and the debug console no longer freeze the IDE when a debug adapter doesn't read its input, and they evaluate while the program runs</li>
+      <li>Notebooks: a language server whose <code>notebookDocumentSync</code> selects a Jupyter notebook gets it as a notebook document</li>
+      <li>An installer whose download falls back to its fixed URL warns. The start errors of a language server show in a sticky balloon</li>
+      <li>Fixes for the shutdown of a language server at a project close, Go to Implementation, code actions, and breakpoints added during a debug session on IntelliJ 2026.2 and 2026.3</li>
+      <li>LSP4IJ no longer uses internal IntelliJ APIs, nor the deprecated APIs whose replacements IntelliJ 2025.3 has</li>
+    </ul>
+	See all the notes of 0.31.0 in the <a href="https://github.com/redhat-developer/lsp4ij/blob/main/docs/ReleaseNotes.md#0310">release notes</a>, and the full list of changes in the <a href="https://github.com/redhat-developer/lsp4ij/milestone/32?closed=1">changelog</a>.
+
+    <p>The notes of every release, in full, are in the <a href="https://github.com/redhat-developer/lsp4ij/blob/main/docs/ReleaseNotes.md">release notes</a> of LSP4IJ, and the commits of each release in its <a href="https://github.com/redhat-developer/lsp4ij/releases">GitHub releases</a>.</p>
+  ]]>
+    </change-notes>
+    <description>
+        <![CDATA[
+    <p>
+        <a href="https://github.com/redhat-developer/lsp4ij">LSP4IJ</a>
+        is a free and open-source
+
+        <ul>
+          <li><a href="https://microsoft.github.io/language-server-protocol/">Language Server protocol (LSP)</a> client compatible with all flavors of IntelliJ.</li>
+          <li><a href="https://microsoft.github.io/debug-adapter-protocol/" >Debug Adapter Protocol</a> support
+          with <a href="https://github.com/redhat-developer/lsp4ij/blob/main/docs/dap/UserGuide.md" >Debug Adapter Protocol Run/Debug configuration</a>.</li>
+        </ul>
+    </p>
+
+    <p>It allows you to integrate any <code>language server</code> that communicates with its client via <code>stdio</code>:
+    </p>
+    <ul>
+        <li>by <code>developing an IntelliJ plugin</code> with LSP <code>extension points</code>:
+            <ul>
+                <li>
+                    <a href="https://github.com/redhat-developer/lsp4ij/blob/main/docs/DeveloperGuide.md#extension-point-declaration">
+                        com.redhat.devtools.lsp4ij.server
+                    </a>
+                    extension point to define a language server.
+                </li>
+                <li>
+                    <a href="https://github.com/redhat-developer/lsp4ij/blob/main/docs/DeveloperGuide.md#language-mapping">
+                        com.redhat.devtools.lsp4ij.languageMapping
+                    </a>
+                    to associate an IntelliJ language with a language server definition.
+                </li>
+            </ul>
+        </li>
+        <li>by manually adding <a
+                href="https://github.com/redhat-developer/lsp4ij/blob/main/docs/UserDefinedLanguageServer.md">language
+            server definitions</a>, supporting custom server settings. This approach doesn't require developing a
+            specific IntelliJ plugin.
+        </li>
+    </ul>
+
+    <p>LSP4IJ also provides:</p>
+    <ul>
+        <li>An <a href="https://github.com/redhat-developer/lsp4ij/blob/main/docs/UserGuide.md#lsp-console">LSP Consoles
+            view
+        </a> to track LSP requests, responses, and notifications in a console.
+        </li>
+        <li>A <a
+                href="https://github.com/redhat-developer/lsp4ij/blob/main/docs/UserGuide.md#language-servers-preferences">
+            Language Servers preferences page
+        </a> to configure the LSP trace level and the debug port to use to debug the language server.
+        </li>
+    </ul>
+
+    <p>You can find more documentation in:
+        <ul>
+            <li>
+                <a href="https://github.com/redhat-developer/lsp4ij/blob/main/docs/DeveloperGuide.md">the developer guide
+                </a>,
+                providing step-by-step instructions on how to integrate a language server in LSP4IJ, in an external IntelliJ plugin.
+            </li>
+            <li>
+                <a href="https://github.com/redhat-developer/lsp4ij/blob/main/docs/UserDefinedLanguageServer.md">the User-defined language server documentation
+                </a>, explaining how to integrate a language server in LSP4IJ with a few settings.
+            </li>
+            <li>
+                <a href="https://github.com/redhat-developer/lsp4ij/blob/main/docs/UserGuide.md">the user guide</a>, explaining how to use the
+                 LSP console and Language Server preferences.
+            </li>
+            <li>
+                <a href="https://github.com/redhat-developer/lsp4ij/blob/main/docs/LSPSupport.md">the LSP Support overview</a>, describing which LSP features are implemented, and how.
+            </li>
+        </ul>
+    </p>
+    ]]>
+    </description>
+
+    <depends>com.intellij.modules.platform</depends>
+    <depends optional="true" config-file="plugin-structure-view.xml">intellij.structureView.plugin</depends>
+    <!-- The Problems view, whose Project Errors lists the errors of language servers: part of the platform up to 2026.2,
+         and from 2026.3 a bundled plugin of its own, whose classes LSP4IJ sees only by depending on it -->
+    <depends optional="true" config-file="plugin-problems-view.xml">com.intellij.problemsView</depends>
+    <depends optional="true" config-file="plugin-notebook.xml">com.intellij.notebooks.core</depends>
+    <depends optional="true" config-file="plugin-textmate.xml">org.jetbrains.plugins.textmate</depends>
+    <depends optional="true" config-file="plugin-json.xml">com.intellij.modules.json</depends>
+    <depends optional="true" config-file="plugin-terminal.xml">org.jetbrains.plugins.terminal</depends>
+    <!-- please see http://www.jetbrains.org/intellij/sdk/docs/basics/getting_started/build_number_ranges.html for description -->
+    <idea-version since-build="253.*"/>
+
+    <!-- Server Installer support -->
+    <extensionPoints>
+
+        <!-- Installer task factory -->
+        <extensionPoint
+                name="installerTaskFactory"
+                beanClass="com.redhat.devtools.lsp4ij.installation.definition.InstallerTaskFactoryPointBean"
+                dynamic="true">
+            <with attribute="factoryClass"
+                  implements="com.redhat.devtools.lsp4ij.installation.definition.InstallerTaskFactory"/>
+        </extensionPoint>
+
+    </extensionPoints>
+
+    <extensions defaultExtensionNs="com.redhat.devtools.lsp4ij">
+        <installerTaskFactory
+                type="exec"
+                factoryClass="com.redhat.devtools.lsp4ij.installation.definition.tasks.ExecTaskFactory"/>
+        <installerTaskFactory
+                type="showMessage"
+                factoryClass="com.redhat.devtools.lsp4ij.installation.definition.tasks.ShowMessageTaskFactory"/>
+        <installerTaskFactory
+                type="download"
+                factoryClass="com.redhat.devtools.lsp4ij.installation.definition.tasks.DownloadTaskFactory"/>
+        <installerTaskFactory
+                type="configureServer"
+                factoryClass="com.redhat.devtools.lsp4ij.installation.definition.tasks.ConfigureServerTaskFactory"/>
+        <installerTaskFactory
+                type="fileExists"
+                factoryClass="com.redhat.devtools.lsp4ij.installation.definition.tasks.FileExistsTaskFactory"/>
+        <installerTaskFactory
+                type="replaceTemplateCommand"
+                factoryClass="com.redhat.devtools.lsp4ij.installation.definition.tasks.ReplaceTemplateCommandTaskFactory"/>
+        <installerTaskFactory
+                type="setInput"
+                factoryClass="com.redhat.devtools.lsp4ij.installation.definition.tasks.SetInputTaskFactory"/>
+        <installerTaskFactory
+                type="initialize"
+                factoryClass="com.redhat.devtools.lsp4ij.installation.definition.tasks.InitializeTaskFactory"/>
+        <installerTaskFactory
+                type="checkRuntime"
+                factoryClass="com.redhat.devtools.lsp4ij.installation.definition.tasks.CheckRuntimeTaskFactory"/>
+    </extensions>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <!-- Sends the errors which the IDE attributes to LSP4IJ to JetBrains Marketplace, where the plugin's developers
+             see them, as they see its freezes -->
+        <errorHandler implementation="com.intellij.diagnostic.JetBrainsMarketplaceErrorReportSubmitter"/>
+        <!-- The language servers in the status bar widget "Language Services" of the IDE (#212) -->
+        <platform.lang.lsWidget.itemsProvider
+                implementation="com.redhat.devtools.lsp4ij.ui.widget.LanguageServersWidgetItemsProvider"/>
+        <!-- $ProjectLocationHash$, for a folder of each project outside it, as the data of the JDT Language Server -->
+        <macro implementation="com.redhat.devtools.lsp4ij.server.definition.launching.ProjectLocationHashMacro"/>
+        <applicationService
+                serviceImplementation="com.redhat.devtools.lsp4ij.installation.download.GitHubAssetFetcherManager"/>
+        <applicationService
+                serviceImplementation="com.redhat.devtools.lsp4ij.installation.download.MavenArtifactFetcherManager"/>
+        <!-- The releases which the installers downloaded, for the check of a newer release (#2835) -->
+        <applicationService
+                serviceImplementation="com.redhat.devtools.lsp4ij.installation.updates.InstalledReleases"/>
+        <applicationService
+                serviceImplementation="com.redhat.devtools.lsp4ij.installation.definition.ServerInstallerManager"/>
+    </extensions>
+
+    <!-- =============================================== -->
+    <!-- LSP (Language Server Protocol) Support          -->
+    <!-- =============================================== -->
+
+    <!-- LSP extension points -->
+    <extensionPoints>
+
+        <!-- Language server extension point -->
+        <extensionPoint
+                name="server"
+                beanClass="com.redhat.devtools.lsp4ij.server.definition.extension.ServerExtensionPointBean"
+                dynamic="true">
+            <with attribute="factoryClass" implements="com.redhat.devtools.lsp4ij.LanguageServerFactory"/>
+        </extensionPoint>
+
+        <!-- Language server mappings extension point -->
+        <extensionPoint
+                name="languageMapping"
+                beanClass="com.redhat.devtools.lsp4ij.server.definition.extension.LanguageMappingExtensionPointBean"
+                dynamic="true">
+            <with attribute="documentMatcher" implements="com.redhat.devtools.lsp4ij.DocumentMatcher"/>
+        </extensionPoint>
+        <extensionPoint
+                name="fileTypeMapping"
+                beanClass="com.redhat.devtools.lsp4ij.server.definition.extension.FileTypeMappingExtensionPointBean"
+                dynamic="true">
+            <with attribute="documentMatcher" implements="com.redhat.devtools.lsp4ij.DocumentMatcher"/>
+        </extensionPoint>
+        <extensionPoint
+                name="fileNamePatternMapping"
+                beanClass="com.redhat.devtools.lsp4ij.server.definition.extension.FileNamePatternMappingExtensionPointBean"
+                dynamic="true">
+            <with attribute="documentMatcher" implements="com.redhat.devtools.lsp4ij.DocumentMatcher"/>
+        </extensionPoint>
+
+        <!-- Semantic tokens colors provider extension point -->
+        <extensionPoint
+                name="semanticTokensColorsProvider"
+                beanClass="com.redhat.devtools.lsp4ij.server.definition.extension.SemanticTokensColorsProviderExtensionPointBean"
+                dynamic="true">
+            <with attribute="class"
+                  implements="com.redhat.devtools.lsp4ij.features.semanticTokens.SemanticTokensColorsProvider"/>
+        </extensionPoint>
+
+        <!-- Workspace folder strategy extension point, deprecated for removal since 0.31.1: LSP4IJ never read it, and a
+             plugin gives its strategy with LSPWorkspaceFolderFeature#createStrategy() (#2752). An extension point has
+             no attribute which deprecates it: DevKit takes its status from the annotations of its interface. -->
+        <extensionPoint
+                name="workspaceFolderStrategy"
+                interface="com.redhat.devtools.lsp4ij.features.workspaceFolder.WorkspaceFolderStrategyProvider"
+                dynamic="true"/>
+
+    </extensionPoints>
+
+    <!-- Language Server support -->
+    <extensions defaultExtensionNs="com.intellij">
+        <backgroundPostStartupActivity
+                implementation="com.redhat.devtools.lsp4ij.internal.LSPPostStartupActivity"/>
+
+        <!-- LSP Editor notification used to suggest installation of some language servers according the editing file -->
+        <editorNotificationProvider
+                implementation="com.redhat.devtools.lsp4ij.ui.LanguageServerSuggestionEditorNotificationProvider"/>
+        <!-- LSP Editor notification used to warn when IntelliJ's own LSP client also serves the editing file (2026.3 and later) -->
+        <editorNotificationProvider
+                implementation="com.redhat.devtools.lsp4ij.ui.JetBrainsLanguageServerEditorNotificationProvider"/>
+
+        <!-- LSP application services -->
+        <applicationService
+                serviceImplementation="com.redhat.devtools.lsp4ij.LanguageServersRegistry"/>
+        <applicationService
+                id="com.redhat.devtools.lsp4ij.launching.UserDefinedLanguageServerSettings"
+                serviceImplementation="com.redhat.devtools.lsp4ij.launching.UserDefinedLanguageServerSettings"/>
+        <applicationService
+                id="com.redhat.devtools.lsp4ij.launching.templates.LanguageServerTemplateManager"
+                serviceImplementation="com.redhat.devtools.lsp4ij.launching.templates.LanguageServerTemplateManager"/>
+        <!-- Refreshes the JAR of the LSP and DAP templates in a development build, so that a rebuilt JAR gives its own templates -->
+        <postStartupActivity
+                implementation="com.redhat.devtools.lsp4ij.templates.TemplateJarRefreshActivity"/>
+        <!-- Tells once per IDE start which user-defined servers have a template that a later LSP4IJ improved (#2589) -->
+        <postStartupActivity
+                implementation="com.redhat.devtools.lsp4ij.templates.TemplateUpdateActivity"/>
+        <!-- Loads the language servers and debug adapters that a trusted project shares in .lsp4ij/ (#2588) -->
+        <postStartupActivity
+                implementation="com.redhat.devtools.lsp4ij.project.ProjectServersStartupActivity"/>
+        <!-- Marks the files whose document changes, for the check of a workspace edit's targets; also a VFS listener below -->
+        <editorFactoryDocumentListener
+                implementation="com.redhat.devtools.lsp4ij.WorkspaceEditSnapshot$TextChanges"/>
+
+        <!-- LSP project services -->
+        <projectService
+                serviceImplementation="com.redhat.devtools.lsp4ij.client.indexing.ProjectIndexingManager"/>
+        <projectService
+                serviceImplementation="com.redhat.devtools.lsp4ij.LanguageServerManager"/>
+        <projectService
+                serviceImplementation="com.redhat.devtools.lsp4ij.internal.editor.EditorFeatureManager"/>
+        <projectService
+                serviceImplementation="com.redhat.devtools.lsp4ij.LanguageServiceAccessor"/>
+        <projectService
+                serviceImplementation="com.redhat.devtools.lsp4ij.lifecycle.LanguageServerLifecycleManager"/>
+        <projectService
+                serviceImplementation="com.redhat.devtools.lsp4ij.usages.LSPUsagesManager"/>
+        <projectService
+                serviceImplementation="com.redhat.devtools.lsp4ij.features.documentation.MarkdownConverter"/>
+        <projectService
+                serviceImplementation="com.redhat.devtools.lsp4ij.features.diagnostics.LSPDiagnosticsApplier"/>
+        <projectService
+                serviceImplementation="com.redhat.devtools.lsp4ij.features.documentLink.LSPDocumentLinkApplier"/>
+        <localInspection id="LSPLocalInspectionTool"
+                         language=""
+                         enabledByDefault="true"
+                         groupName="Language Servers"
+                         displayName="Diagnostics"
+                         implementationClass="com.redhat.devtools.lsp4ij.inspections.LSPLocalInspectionTool"/>
+        <problemFileHighlightFilter id="LSPProblemFileHighlightFilter"
+                                    implementation="com.redhat.devtools.lsp4ij.features.diagnostics.LSPProblemFileHighlightFilter"/>
+
+        <!-- LSP textDocument/completion request support -->
+        <typedHandler id="LSPCompletionTriggerTypedHandler"
+                      order="last"
+                      implementation="com.redhat.devtools.lsp4ij.features.completion.LSPCompletionTriggerTypedHandler"/>
+        <completion.contributor
+                id="LSPCompletionContributor"
+                language="any"
+                implementationClass="com.redhat.devtools.lsp4ij.features.completion.LSPCompletionContributor"
+                order="first, before wordCompletion"/>
+        <completion.skip
+                implementation="com.redhat.devtools.lsp4ij.features.completion.LSPCompletionPreselectSkipper"/>
+        <!-- First: IntelliJ's filters would otherwise decide for the commit characters of a language server -->
+        <lookup.charFilter
+                id="LSPCompletionCharFilter"
+                order="first"
+                implementation="com.redhat.devtools.lsp4ij.features.completion.LSPCompletionCharFilter"/>
+
+        <!-- LSP textDocument/inlineCompletion request support (LSP 3.18.0) -->
+        <inline.completion.provider
+                id="LSPInlineCompletionProvider"
+                implementation="com.redhat.devtools.lsp4ij.features.inlineCompletion.LSPInlineCompletionProvider"/>
+
+        <!-- LSP textDocument/definition request support -->
+        <gotoDeclarationHandler
+                id="LSPGotoDeclarationHandler"
+                implementation="com.redhat.devtools.lsp4ij.features.navigation.LSPGotoDeclarationHandler"
+                order="first"/>
+
+        <!-- LSP Diagnostics Pass (batch mode only, reactive via LSPDiagnosticsApplier in normal mode) -->
+        <highlightingPassFactory
+                id="LSPDiagnosticsPassFactory"
+                implementation="com.redhat.devtools.lsp4ij.features.diagnostics.LSPDiagnosticsPassFactory"/>
+
+        <!-- LSP Document Link Pass (with fallback to LSPDocumentLinkApplier when async) -->
+        <highlightingPassFactory
+                id="LSPDocumentLinkPassFactory"
+                implementation="com.redhat.devtools.lsp4ij.features.documentLink.LSPDocumentLinkPassFactory"/>
+        <gotoDeclarationHandler
+                id="LSPDocumentLinkGotoDeclarationHandler"
+                implementation="com.redhat.devtools.lsp4ij.features.documentLink.LSPDocumentLinkGotoDeclarationHandler"/>
+        <lang.documentationProvider
+                language=""
+                implementationClass="com.redhat.devtools.lsp4ij.features.documentLink.LSPDocumentLinkDocumentationProvider"/>
+
+        <!-- LSP textDocument/documentSymbol request support -->
+        <structureViewBuilder
+                id="LSPStructureViewBuilderProvider"
+                factoryClass="com.redhat.devtools.lsp4ij.features.documentSymbol.LSPStructureViewBuilderProvider"
+                order="last"/>
+        <lang.psiStructureViewFactory
+                id="LSPDocumentSymbolStructureViewFactoryForText"
+                language="TEXT"
+                implementationClass="com.redhat.devtools.lsp4ij.features.documentSymbol.LSPDocumentSymbolStructureViewFactory"/>
+        <lang.psiStructureViewFactory
+                id="LSPDocumentSymbolStructureViewFactoryForTextMate"
+                language="textmate"
+                implementationClass="com.redhat.devtools.lsp4ij.features.documentSymbol.LSPDocumentSymbolStructureViewFactory"/>
+
+        <!-- Breadcrumbs/sticky lines support using document symbols -->
+        <breadcrumbsInfoProvider
+                id="LSPBreadcrumbsProvider"
+                implementation="com.redhat.devtools.lsp4ij.features.documentSymbol.LSPBreadcrumbsProvider"
+                order="last"/>
+        <postStartupActivity
+                id="LSPBreadcrumbsRefreshListener"
+                implementation="com.redhat.devtools.lsp4ij.features.documentSymbol.LSPBreadcrumbsRefreshListener"/>
+
+        <!-- LSP textDocument/documentHighlight request support -->
+        <highlightUsagesHandlerFactory
+                id="LSPHighlightUsagesHandlerFactory"
+                implementation="com.redhat.devtools.lsp4ij.features.highlight.LSPHighlightUsagesHandlerFactory"/>
+
+        <!-- A target element evaluator that returns a fake PSI element for the highlighted identifier at the caret, which
+             IntelliJ's own Go to Type Declaration and Go to Implementation ask the language server about. IntelliJ looks
+             it up by the language of the PSI element at the caret only, not for any language: it finds this one for the
+             elements of LSP4IJ's file view provider of TEXT and textmate files, which are of any language, while a
+             language with its own PSI declares the evaluator for itself (#2537) -->
+        <targetElementEvaluator
+                language=""
+                implementationClass="com.redhat.devtools.lsp4ij.features.highlight.LSPTargetElementEvaluator"/>
+
+        <!-- LSP textDocument/codeLens request support -->
+        <codeInsight.codeVisionProviderFactory
+                id="DummyCodeVisionProviderFactory"
+                implementation="com.redhat.devtools.lsp4ij.features.codeLens.DummyCodeVisionProviderFactory"/>
+        <config.codeVisionGroupSettingProvider
+                id="LSPCodeLensSettingsProvider"
+                implementation="com.redhat.devtools.lsp4ij.features.codeLens.LSPCodeLensSettingsProvider"/>
+        <codeInsight.codeVisionProvider
+                id="LSPCodeLensProvider"
+                implementation="com.redhat.devtools.lsp4ij.features.codeLens.LSPCodeLensProvider"/>
+        <editorFactoryListener
+                id="LSPCodeLensEditorFactoryListener"
+                implementation="com.redhat.devtools.lsp4ij.features.codeLens.LSPCodeLensEditorFactoryListener"/>
+
+        <!-- LSP textDocument/inlayHint requests support -->
+        <editorFactoryMouseListener
+                implementation="com.redhat.devtools.lsp4ij.features.inlayhint.LSPInlayHintMouseListener"/>
+        <codeInsight.declarativeInlayProviderFactory
+                id="LSPDeclarativeInlayHintProvidersFactory"
+                implementation="com.redhat.devtools.lsp4ij.features.inlayhint.LSPDeclarativeInlayHintProvidersFactory"/>
+        <config.inlaySettingsProvider
+                id="LSPInlayHintsSettingsProvider"
+                implementation="com.redhat.devtools.lsp4ij.features.inlayhint.LSPInlayHintsSettingsProvider"/>
+
+        <codeInsight.inlayActionHandler
+                handlerId="LSP4IJ"
+                implementationClass="com.redhat.devtools.lsp4ij.features.inlayhint.LSPDeclarativeInlayActionHandler"/>
+
+        <!-- LSP textDocument/documentColor requests support -->
+        <codeInsight.inlayProviderFactory
+                id="LSPInlayHintProvidersFactory"
+                implementation="com.redhat.devtools.lsp4ij.features.LSPInlayHintProvidersFactory"/>
+
+        <!-- LSP textDocument/hover request support -->
+        <platform.backend.documentation.targetProvider
+                id="LSPDocumentationTargetProvider"
+                implementation="com.redhat.devtools.lsp4ij.features.documentation.LSPDocumentationTargetProvider"
+                order="first"/>
+        <platform.backend.documentation.linkHandler
+                id="LSPDocumentationLinkHandler"
+                implementation="com.redhat.devtools.lsp4ij.features.documentation.LSPDocumentationLinkHandler"/>
+
+        <!-- LSP textDocument/folding -->
+        <lang.foldingBuilder id="LSPFoldingBuilderForText"
+                             language="TEXT"
+                             implementationClass="com.redhat.devtools.lsp4ij.features.foldingRange.LSPFoldingRangeBuilder"
+                             order="first"/>
+        <lang.foldingBuilder id="LSPFoldingBuilderForTextMate"
+                             language="textmate"
+                             implementationClass="com.redhat.devtools.lsp4ij.features.foldingRange.LSPFoldingRangeBuilder"
+                             order="first"/>
+
+        <!-- Code block providers -->
+        <codeBlockProvider language="TEXT"
+                           implementationClass="com.redhat.devtools.lsp4ij.features.codeBlockProvider.LSPCodeBlockProvider"
+                           order="first"/>
+        <codeBlockProvider language="textmate"
+                           implementationClass="com.redhat.devtools.lsp4ij.features.codeBlockProvider.LSPCodeBlockProvider"
+                           order="first"/>
+
+        <!-- LSP textDocument/signatureHelp -->
+        <codeInsight.parameterInfo
+                id="LSPParameterInfoHandlerForTEXT"
+                language="TEXT"
+                implementationClass="com.redhat.devtools.lsp4ij.features.signatureHelp.LSPParameterInfoHandler"/>
+
+        <codeInsight.parameterInfo
+                id="LSPParameterInfoHandlerForTextMate"
+                language="textmate"
+                implementationClass="com.redhat.devtools.lsp4ij.features.signatureHelp.LSPParameterInfoHandler"/>
+
+        <!-- LSP textDocument/formatting + textDocument/rangeFormatting request support -->
+        <formattingService
+                id="LSPFormattingOnlyService"
+                implementation="com.redhat.devtools.lsp4ij.features.formatting.LSPFormattingOnlyService"/>
+        <formattingService
+                id="LSPFormattingAndRangeBothService"
+                implementation="com.redhat.devtools.lsp4ij.features.formatting.LSPFormattingAndRangeBothService"/>
+        <copyPastePostProcessor
+                implementation="com.redhat.devtools.lsp4ij.features.formatting.LSPFormatOnPasteProcessor"/>
+
+        <!-- These provide an improved editor experience in abstract file type and TextMate files -->
+        <typedHandler
+                id="LSPEditorImprovementsTypedHandler"
+                implementation="com.redhat.devtools.lsp4ij.features.formatting.LSPEditorImprovementsTypedHandler"
+                order="first, before LSPCompletionTriggerTypedHandler, before LSPClientSideOnTypeFormattingTypedHandler, before LSPServerSideOnTypeFormattingTypedHandler"/>
+        <backspaceHandlerDelegate
+                id="LSPEditorImprovementsBackspaceHandler"
+                implementation="com.redhat.devtools.lsp4ij.features.formatting.LSPEditorImprovementsBackspaceHandler"
+                order="first"/>
+        <typedHandler
+                id="LSPImprovedTextMateNestedBracesTypedHandler"
+                order="first, before LSPCompletionTriggerTypedHandler, before LSPClientSideOnTypeFormattingTypedHandler, before LSPServerSideOnTypeFormattingTypedHandler"
+                implementation="com.redhat.devtools.lsp4ij.features.formatting.LSPImprovedTextMateNestedBracesTypedHandler"/>
+        <!-- Workaround for https://youtrack.jetbrains.com/issue/IJPL-159454 -->
+        <enterHandlerDelegate
+                id="LSPEditorImprovementsEnterBetweenBracesHandler"
+                implementation="com.redhat.devtools.lsp4ij.features.formatting.LSPEditorImprovementsEnterBetweenBracesHandler"
+                order="first, before EnterBetweenBracesHandler, before LSPServerSideOnTypeFormattingEnterHandler"/>
+
+        <!-- LSP textDocument/onTypeFormatting support -->
+        <typedHandler
+                id="LSPServerSideOnTypeFormattingTypedHandler"
+                order="first"
+                implementation="com.redhat.devtools.lsp4ij.features.formatting.LSPServerSideOnTypeFormattingTypedHandler"/>
+        <enterHandlerDelegate
+                id="LSPServerSideOnTypeFormattingEnterHandler"
+                order="first"
+                implementation="com.redhat.devtools.lsp4ij.features.formatting.LSPServerSideOnTypeFormattingEnterHandler"/>
+
+        <!-- Client-side on-type formatting -->
+        <typedHandler
+                id="LSPClientSideOnTypeFormattingTypedHandler"
+                order="first, before LSPServerSideOnTypeFormattingTypedHandler"
+                implementation="com.redhat.devtools.lsp4ij.features.formatting.LSPClientSideOnTypeFormattingTypedHandler"/>
+
+        <!-- LSP textDocument/selectionRange request support -->
+        <extendWordSelectionHandler
+                id="LSPExtendWordSelectionHandler"
+                implementation="com.redhat.devtools.lsp4ij.features.selectionRange.LSPExtendWordSelectionHandler"
+                order="first"/>
+        <extendWordSelectionHandler
+                id="LSPCodeBlockExtendWordSelectionHandler"
+                implementation="com.redhat.devtools.lsp4ij.features.selectionRange.LSPCodeBlockExtendWordSelectionHandler"
+                order="first, before LSPExtendWordSelectionHandler"/>
+        <basicWordSelectionFilter
+                id="LSPWordSelectionFilter"
+                implementation="com.redhat.devtools.lsp4ij.features.selectionRange.LSPWordSelectionFilter"/>
+
+        <!-- LSP textDocument/semanticTokens request support -->
+        <highlightVisitor
+                id="LSPSemanticTokensHighlightVisitor"
+                implementation="com.redhat.devtools.lsp4ij.features.semanticTokens.LSPSemanticTokensHighlightVisitor"
+                order="first"/>
+        <colorSettingsPage
+                implementation="com.redhat.devtools.lsp4ij.features.semanticTokens.SemanticTokensColorSettingsPage"/>
+
+        <!-- File view provider based on textDocument/semanticTokens -->
+        <!-- We can register a view provider factory for TextMate files based on the language -->
+        <lang.fileViewProviderFactory
+                language="TEXT"
+                implementationClass="com.redhat.devtools.lsp4ij.features.semanticTokens.viewProvider.LSPSemanticTokensStructurelessFileViewProviderFactory"/>
+        <lang.fileViewProviderFactory
+                language="textmate"
+                implementationClass="com.redhat.devtools.lsp4ij.features.semanticTokens.viewProvider.LSPSemanticTokensStructurelessFileViewProviderFactory"/>
+        <lang.elementManipulator
+                forClass="com.redhat.devtools.lsp4ij.features.semanticTokens.viewProvider.LSPSemanticTokenPsiElement"
+                implementationClass="com.redhat.devtools.lsp4ij.features.semanticTokens.viewProvider.LSPSemanticTokenPsiElementManipulator"/>
+        <lang.documentationProvider
+                language=""
+                implementationClass="com.redhat.devtools.lsp4ij.features.semanticTokens.viewProvider.LSPSemanticTokenDocumentationProvider"/>
+
+        <!-- We cannot register one for plain text files of a file type without a language, so we have to do that dynamically. Do so when a project is opened. -->
+        <postStartupActivity
+                implementation="com.redhat.devtools.lsp4ij.features.semanticTokens.viewProvider.LSPSemanticTokensStructurelessFileViewProviderRegistrar$ProjectOpenedListener"/>
+    </extensions>
+
+    <applicationListeners>
+        <!-- Also do so when file type associations change -->
+        <listener
+                class="com.redhat.devtools.lsp4ij.features.semanticTokens.viewProvider.LSPSemanticTokensStructurelessFileViewProviderRegistrar$FileTypesChangedListener"
+                topic="com.intellij.openapi.fileTypes.FileTypeListener"/>
+    </applicationListeners>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <!-- LSP textDocument/prepareTypeHierarchy request support -->
+        <typeHierarchyProvider
+                language="TEXT"
+                implementationClass="com.redhat.devtools.lsp4ij.features.typeHierarchy.LSPTypeHierarchyProvider"/>
+        <typeHierarchyProvider
+                language="textmate"
+                implementationClass="com.redhat.devtools.lsp4ij.features.typeHierarchy.LSPTypeHierarchyProvider"/>
+        <!-- Required for LSPPsiElement (Language.ANY), otherwise the JetBrains LSP client provider
+             (registered with language="") shadows the TEXT / textmate ones. -->
+        <typeHierarchyProvider
+                language=""
+                implementationClass="com.redhat.devtools.lsp4ij.features.typeHierarchy.LSPTypeHierarchyProvider"/>
+
+        <!-- Go to Super (Ctrl+U) with LSP typeHierarchy/supertypes. IntelliJ looks it up by the language at the caret,
+             and its base languages -->
+        <codeInsight.gotoSuper
+                language="TEXT"
+                implementationClass="com.redhat.devtools.lsp4ij.features.typeHierarchy.LSPGoToSuperHandler"/>
+        <codeInsight.gotoSuper
+                language="textmate"
+                implementationClass="com.redhat.devtools.lsp4ij.features.typeHierarchy.LSPGoToSuperHandler"/>
+
+        <!-- LSP textDocument/callHierarchy request support -->
+        <callHierarchyProvider
+                language="TEXT"
+                implementationClass="com.redhat.devtools.lsp4ij.features.callHierarchy.LSPCallHierarchyProvider"/>
+        <callHierarchyProvider
+                language="textmate"
+                implementationClass="com.redhat.devtools.lsp4ij.features.callHierarchy.LSPCallHierarchyProvider"/>
+        <!-- Required for LSPPsiElement (Language.ANY), otherwise the JetBrains LSP client provider
+             (registered with language="") shadows the TEXT / textmate ones. -->
+        <callHierarchyProvider
+                language=""
+                implementationClass="com.redhat.devtools.lsp4ij.features.callHierarchy.LSPCallHierarchyProvider"/>
+
+        <!-- LSP Find Usages (LSP) support shows:
+             - textDocument/declaration
+             - textDocument/definition
+             - textDocument/typeDefinition
+             - textDocument/references
+             - textDocument/implementation
+        -->
+        <elementDescriptionProvider
+                implementation="com.redhat.devtools.lsp4ij.usages.LSPUsageElementDescriptionProvider"
+                order="last"/>
+        <customUsageSearcher
+                order="last"
+                implementation="com.redhat.devtools.lsp4ij.usages.LSPUsageSearcher"/>
+        <usageTargetProvider
+                order="last"
+                implementation="com.redhat.devtools.lsp4ij.usages.LSPUsageTargetProvider"/>
+        <findUsagesHandlerFactory
+                order="last, before default"
+                implementation="com.redhat.devtools.lsp4ij.usages.LSPFindUsagesHandlerFactory"/>
+        <usageTypeProvider
+                order="last"
+                implementation="com.redhat.devtools.lsp4ij.usages.LSPUsageTypeProvider"/>
+
+        <!-- LSP workspace/symbol request support -->
+        <gotoClassContributor id="LSPWorkspaceGotoClassContributor"
+                              implementation="com.redhat.devtools.lsp4ij.features.workspaceSymbol.LSPWorkspaceGotoClassContributor"/>
+        <gotoSymbolContributor id="LSPWorkspaceGotoSymbolContributor"
+                               implementation="com.redhat.devtools.lsp4ij.features.workspaceSymbol.LSPWorkspaceGotoSymbolContributor"/>
+
+        <!-- LSP textDocument/implementation support -->
+        <definitionsScopedSearch
+                implementation="com.redhat.devtools.lsp4ij.features.workspaceSymbol.LSPWorkspaceImplementationsSearch"/>
+
+        <!-- LSP textDocument/typeDefinition support -->
+        <typeDeclarationProvider
+                implementation="com.redhat.devtools.lsp4ij.features.workspaceSymbol.LSPWorkspaceTypeDeclarationProvider"
+                order="last"/>
+
+        <!-- LSP textDocument/rename request support -->
+        <renameHandler
+                id="LSPRenameHandler"
+                implementation="com.redhat.devtools.lsp4ij.features.rename.LSPRenameHandler"
+                order="first"/>
+
+        <!-- LSP textDocument/linkedEditingRange request support -->
+        <editorFactoryListener
+                implementation="com.redhat.devtools.lsp4ij.features.linkedEditingRange.LSPLinkedEditingRangeEditorFactoryListener"/>
+        <!-- turns linked editing on or off, in Settings | Editor | General | Smart Keys -->
+        <applicationService
+                serviceImplementation="com.redhat.devtools.lsp4ij.settings.LSPEditorOptions"/>
+        <editorSmartKeysConfigurable
+                id="editor.preferences.lsp4ij"
+                instance="com.redhat.devtools.lsp4ij.settings.LSPSmartKeysConfigurable"/>
+
+        <!-- LSP workspace/willRenameFiles for rename and move refactorings, sent before their write action -->
+        <renamePsiElementProcessor
+                implementation="com.redhat.devtools.lsp4ij.features.files.WillRenameFilesFileRenameProcessor"
+                order="before renamePsiFile"/>
+        <renamePsiElementProcessor
+                implementation="com.redhat.devtools.lsp4ij.features.files.WillRenameFilesRenameProcessor"
+                order="last, after renamePsiFile"/>
+        <moveFileHandler
+                implementation="com.redhat.devtools.lsp4ij.features.files.WillRenameFilesMoveHandler"
+                order="last"/>
+        <refactoring.helper
+                implementation="com.redhat.devtools.lsp4ij.features.files.WillRenameFilesRefactoringHelper"/>
+
+        <!-- Code Action support-->
+        <intentionAction>
+            <bundleName>messages.LanguageServerBundle</bundleName>
+            <className>com.redhat.devtools.lsp4ij.features.codeAction.intention.LSPIntentionAction0</className>
+            <categoryKey>lsp.intention.group.name</categoryKey>
+            <language/>
+        </intentionAction>
+        <intentionAction>
+            <bundleName>messages.LanguageServerBundle</bundleName>
+            <className>com.redhat.devtools.lsp4ij.features.codeAction.intention.LSPIntentionAction1</className>
+            <categoryKey>lsp.intention.group.name</categoryKey>
+            <language/>
+        </intentionAction>
+        <intentionAction>
+            <bundleName>messages.LanguageServerBundle</bundleName>
+            <className>com.redhat.devtools.lsp4ij.features.codeAction.intention.LSPIntentionAction2</className>
+            <categoryKey>lsp.intention.group.name</categoryKey>
+            <language/>
+        </intentionAction>
+        <intentionAction>
+            <bundleName>messages.LanguageServerBundle</bundleName>
+            <className>com.redhat.devtools.lsp4ij.features.codeAction.intention.LSPIntentionAction3</className>
+            <categoryKey>lsp.intention.group.name</categoryKey>
+            <language/>
+        </intentionAction>
+        <intentionAction>
+            <bundleName>messages.LanguageServerBundle</bundleName>
+            <className>com.redhat.devtools.lsp4ij.features.codeAction.intention.LSPIntentionAction4</className>
+            <categoryKey>lsp.intention.group.name</categoryKey>
+            <language/>
+        </intentionAction>
+        <intentionAction>
+            <bundleName>messages.LanguageServerBundle</bundleName>
+            <className>com.redhat.devtools.lsp4ij.features.codeAction.intention.LSPIntentionAction5</className>
+            <categoryKey>lsp.intention.group.name</categoryKey>
+            <language/>
+        </intentionAction>
+        <intentionAction>
+            <bundleName>messages.LanguageServerBundle</bundleName>
+            <className>com.redhat.devtools.lsp4ij.features.codeAction.intention.LSPIntentionAction6</className>
+            <categoryKey>lsp.intention.group.name</categoryKey>
+            <language/>
+        </intentionAction>
+        <intentionAction>
+            <bundleName>messages.LanguageServerBundle</bundleName>
+            <className>com.redhat.devtools.lsp4ij.features.codeAction.intention.LSPIntentionAction7</className>
+            <categoryKey>lsp.intention.group.name</categoryKey>
+            <language/>
+        </intentionAction>
+        <intentionAction>
+            <bundleName>messages.LanguageServerBundle</bundleName>
+            <className>com.redhat.devtools.lsp4ij.features.codeAction.intention.LSPIntentionAction8</className>
+            <categoryKey>lsp.intention.group.name</categoryKey>
+            <language/>
+        </intentionAction>
+        <intentionAction>
+            <bundleName>messages.LanguageServerBundle</bundleName>
+            <className>com.redhat.devtools.lsp4ij.features.codeAction.intention.LSPIntentionAction9</className>
+            <categoryKey>lsp.intention.group.name</categoryKey>
+            <language/>
+        </intentionAction>
+        <intentionAction>
+            <bundleName>messages.LanguageServerBundle</bundleName>
+            <className>com.redhat.devtools.lsp4ij.features.codeAction.intention.LSPIntentionAction10</className>
+            <categoryKey>lsp.intention.group.name</categoryKey>
+            <language/>
+        </intentionAction>
+        <intentionAction>
+            <bundleName>messages.LanguageServerBundle</bundleName>
+            <className>com.redhat.devtools.lsp4ij.features.codeAction.intention.LSPIntentionAction11</className>
+            <categoryKey>lsp.intention.group.name</categoryKey>
+            <language/>
+        </intentionAction>
+        <intentionAction>
+            <bundleName>messages.LanguageServerBundle</bundleName>
+            <className>com.redhat.devtools.lsp4ij.features.codeAction.intention.LSPIntentionAction12</className>
+            <categoryKey>lsp.intention.group.name</categoryKey>
+            <language/>
+        </intentionAction>
+        <intentionAction>
+            <bundleName>messages.LanguageServerBundle</bundleName>
+            <className>com.redhat.devtools.lsp4ij.features.codeAction.intention.LSPIntentionAction13</className>
+            <categoryKey>lsp.intention.group.name</categoryKey>
+            <language/>
+        </intentionAction>
+        <intentionAction>
+            <bundleName>messages.LanguageServerBundle</bundleName>
+            <className>com.redhat.devtools.lsp4ij.features.codeAction.intention.LSPIntentionAction14</className>
+            <categoryKey>lsp.intention.group.name</categoryKey>
+            <language/>
+        </intentionAction>
+        <intentionAction>
+            <bundleName>messages.LanguageServerBundle</bundleName>
+            <className>com.redhat.devtools.lsp4ij.features.codeAction.intention.LSPIntentionAction15</className>
+            <categoryKey>lsp.intention.group.name</categoryKey>
+            <language/>
+        </intentionAction>
+        <intentionAction>
+            <bundleName>messages.LanguageServerBundle</bundleName>
+            <className>com.redhat.devtools.lsp4ij.features.codeAction.intention.LSPIntentionAction16</className>
+            <categoryKey>lsp.intention.group.name</categoryKey>
+            <language/>
+        </intentionAction>
+        <intentionAction>
+            <bundleName>messages.LanguageServerBundle</bundleName>
+            <className>com.redhat.devtools.lsp4ij.features.codeAction.intention.LSPIntentionAction17</className>
+            <categoryKey>lsp.intention.group.name</categoryKey>
+            <language/>
+        </intentionAction>
+        <intentionAction>
+            <bundleName>messages.LanguageServerBundle</bundleName>
+            <className>com.redhat.devtools.lsp4ij.features.codeAction.intention.LSPIntentionAction18</className>
+            <categoryKey>lsp.intention.group.name</categoryKey>
+            <language/>
+        </intentionAction>
+        <intentionAction>
+            <bundleName>messages.LanguageServerBundle</bundleName>
+            <className>com.redhat.devtools.lsp4ij.features.codeAction.intention.LSPIntentionAction19</className>
+            <categoryKey>lsp.intention.group.name</categoryKey>
+            <language/>
+        </intentionAction>
+
+        <notificationGroup
+                id="LSP/window/showMessage"
+                displayType="BALLOON"/>
+
+        <notificationGroup
+                id="LSP4IJ language server start errors"
+                displayType="STICKY_BALLOON"/>
+
+        <notificationGroup
+                id="LSP/window/showMessageRequest"
+                displayType="STICKY_BALLOON"/>
+
+        <notificationGroup
+                id="LSP4IJ general notifications"
+                displayType="BALLOON"/>
+
+        <!-- Sticky: its action loads the servers of a project which wasn't trusted as it opened, which wait until then,
+             as the one which tries again a load which failed once the user trusted it -->
+        <notificationGroup
+                id="LSP4IJ servers of untrusted projects"
+                displayType="STICKY_BALLOON"/>
+    </extensions>
+
+    <!-- Actions to execute LSP features Find Implementation, etc -->
+    <actions>
+
+        <action id="LSP.GotoDeclaration"
+                class="com.redhat.devtools.lsp4ij.features.declaration.LSPGoToDeclarationAction"
+                text="LSP Declaration(s)"
+                description="Find all declarations of the element at cursor if any.">
+            <keyboard-shortcut first-keystroke="control alt Z" keymap="$default"/>
+        </action>
+        <action id="LSP.GotoTypeDefinition"
+                class="com.redhat.devtools.lsp4ij.features.typeDefinition.LSPGoToTypeDefinitionAction"
+                text="LSP Type Definition(s)"
+                description="Find all type definitions of the element at cursor if any.">
+            <keyboard-shortcut first-keystroke="control alt E" keymap="$default"/>
+        </action>
+        <action id="LSP.GotoImplementation"
+                class="com.redhat.devtools.lsp4ij.features.implementation.LSPGoToImplementationAction"
+                text="LSP Implementation(s)"
+                description="Find all implementations of the element at cursor if any.">
+            <keyboard-shortcut first-keystroke="control alt G" keymap="$default"/>
+        </action>
+        <action id="LSP.GotoReference"
+                class="com.redhat.devtools.lsp4ij.features.references.LSPGoToReferenceAction"
+                text="LSP Reference(s)"
+                description="Find all references of the element at cursor if any.">
+        </action>
+
+        <group id="LSP.GoToGroup">
+            <add-to-group group-id="EditorPopupMenu.GoTo" anchor="first"/>
+            <add-to-group group-id="GoToMenu" anchor="before" relative-to-action="GotoDeclaration"/>
+            <reference ref="LSP.GotoImplementation"/>
+            <reference ref="LSP.GotoReference"/>
+            <reference ref="LSP.GotoDeclaration"/>
+            <reference ref="LSP.GotoTypeDefinition"/>
+            <separator/>
+        </group>
+
+    </actions>
+
+    <!-- Common LSP Client actions  -->
+    <actions>
+        <!-- Reuse VS Code action ids while waiting for standardization of LSP commands https://github.com/microsoft/language-server-protocol/issues/788 -->
+        <action id="editor.action.triggerSuggest"
+                class="com.redhat.devtools.lsp4ij.commands.editor.TriggerSuggestAction"/>
+        <action id="editor.action.showReferences"
+                class="com.redhat.devtools.lsp4ij.commands.editor.ShowReferencesAction"/>
+        <action id="editor.action.triggerParameterHints"
+                class="com.redhat.devtools.lsp4ij.commands.editor.TriggerParameterHintsAction"/>
+        <action id="editor.action.goToLocations"
+                class="com.redhat.devtools.lsp4ij.commands.editor.GoToLocationsAction"/>
+        <!-- The command of the reference count of the code lenses of the C# Language Server (Roslyn), which the C#
+             extension of VS Code implements: the URI and the position of the symbol, without its references (#2779) -->
+        <action id="roslyn.client.peekReferences"
+                class="com.redhat.devtools.lsp4ij.commands.editor.PeekReferencesAction"/>
+    </actions>
+
+    <!-- LSP consoles -->
+    <extensions defaultExtensionNs="com.intellij">
+
+        <projectConfigurable
+                parentId="language"
+                id="LanguageServers"
+                bundle="messages.LanguageServerBundle"
+                nonDefaultProject="true"
+                key="language.servers"
+                instance="com.redhat.devtools.lsp4ij.settings.LanguageServersConfigurable"/>
+        <!-- The list of the language servers, the first page below the one of the links (#3012) -->
+        <projectConfigurable
+                parentId="LanguageServers"
+                id="LanguageServers.Servers"
+                groupWeight="10"
+                bundle="messages.LanguageServerBundle"
+                nonDefaultProject="true"
+                key="language.servers.servers"
+                instance="com.redhat.devtools.lsp4ij.settings.LanguageServerListConfigurable"/>
+        <!-- The runtimes which the language servers and debug adapters need, a list to read only (#3007) -->
+        <projectConfigurable
+                parentId="LanguageServers"
+                id="LanguageServers.Runtimes"
+                bundle="messages.LanguageServerBundle"
+                nonDefaultProject="true"
+                key="runtimes.title"
+                instance="com.redhat.devtools.lsp4ij.settings.runtimes.RuntimesConfigurable"/>
+        <!-- The settings for all the language servers, below the page of their list (#2383) -->
+        <projectService
+                id="com.redhat.devtools.lsp4ij.settings.ProjectLanguageServerSettings"
+                serviceImplementation="com.redhat.devtools.lsp4ij.settings.ProjectLanguageServerSettings"/>
+        <!-- The language servers which the user disabled, in one project and in all projects -->
+        <projectService
+                serviceImplementation="com.redhat.devtools.lsp4ij.settings.DisabledLanguageServers$InProject"/>
+        <applicationService
+                serviceImplementation="com.redhat.devtools.lsp4ij.settings.DisabledLanguageServers$InAllProjects"/>
+        <!-- The servers which the user chose for the references of shared files which several servers match (#2587) -->
+        <projectService
+                serviceImplementation="com.redhat.devtools.lsp4ij.settings.ServerReferenceChoices"/>
+        <!-- The values of this machine of the servers which a project shares in .lsp4ij, in its workspace.xml (#2815) -->
+        <projectService
+                serviceImplementation="com.redhat.devtools.lsp4ij.project.ProjectServerLocalValues"/>
+        <applicationService
+                id="com.redhat.devtools.lsp4ij.settings.GlobalLanguageServerSettings"
+                serviceImplementation="com.redhat.devtools.lsp4ij.settings.GlobalLanguageServerSettings"/>
+        <toolWindow
+                id="Language Servers"
+                anchor="bottom"
+                factoryClass="com.redhat.devtools.lsp4ij.console.LSPConsoleToolWindowFactory"
+                canCloseContents="false"
+                icon="AllIcons.Webreferences.Server"/>
+    </extensions>
+
+    <!-- Semantic Tokens -->
+    <extensions defaultExtensionNs="com.intellij">
+
+        <!-- Semantic Tokens Inspector -->
+
+        <projectService
+                id="com.redhat.devtools.lsp4ij.features.semanticTokens.inspector.SemanticTokensInspectorManager"
+                serviceImplementation="com.redhat.devtools.lsp4ij.features.semanticTokens.inspector.SemanticTokensInspectorManager"/>
+
+        <toolWindow
+                id="Semantic Tokens Inspector"
+                anchor="bottom"
+                factoryClass="com.redhat.devtools.lsp4ij.features.semanticTokens.inspector.SemanticTokensInspectorToolWindowFactory"
+                canCloseContents="false"
+                doNotActivateOnStart="true"
+                icon="AllIcons.General.InspectionsEye"/>
+
+        <!-- Color Schemes -->
+        <additionalTextAttributes
+                scheme="Dark"
+                file="colorSchemes/SemanticTokensDark.xml"/>
+        <additionalTextAttributes
+                scheme="High contrast"
+                file="colorSchemes/SemanticTokensHighContrast.xml"/>
+        <additionalTextAttributes
+                scheme="IntelliJ Light"
+                file="colorSchemes/SemanticTokensIntelliJLight.xml"/>
+        <additionalTextAttributes
+                scheme="Light"
+                file="colorSchemes/SemanticTokensLight.xml"/>
+    </extensions>
+
+    <!-- Actions for Language Servers view -->
+    <actions resource-bundle="messages.LanguageServerBundle">
+        <!-- In the context menu of an inlay hint which the language server gave with text edits -->
+        <action id="LSP.InsertInlayHint"
+                class="com.redhat.devtools.lsp4ij.features.inlayhint.InsertInlayHintAction">
+            <add-to-group group-id="InlayMenu" anchor="first"/>
+        </action>
+        <!-- In the Refactor menu, also the one of an editor's context menu, and in 'Refactor This' -->
+        <action id="LSP.Refactorings"
+                class="com.redhat.devtools.lsp4ij.features.codeAction.refactoring.LSPRefactoringsAction">
+            <add-to-group group-id="RefactoringMenu" anchor="last"/>
+        </action>
+        <!-- After Copy Reference, in the Edit menu and in Copy / Paste Special of an editor's context menu -->
+        <action id="LSP.CopyQualifiedName"
+                class="com.redhat.devtools.lsp4ij.features.moniker.CopyLSPQualifiedNameAction">
+            <add-to-group group-id="CutCopyPasteGroup" anchor="after" relative-to-action="CopyReferencePopupGroup"/>
+            <add-to-group group-id="Copy.Paste.Special" anchor="after" relative-to-action="CopyReference"/>
+        </action>
+        <action
+                id="lsp.console.explorer.restart"
+                class="com.redhat.devtools.lsp4ij.console.explorer.actions.RestartServerAction"
+                icon="AllIcons.Actions.Restart"/>
+        <action
+                id="lsp.console.explorer.enable.and.start"
+                class="com.redhat.devtools.lsp4ij.console.explorer.actions.EnableAndStartServerAction"
+                icon="AllIcons.Actions.Execute"/>
+        <action
+                id="lsp.console.explorer.stop"
+                class="com.redhat.devtools.lsp4ij.console.explorer.actions.StopServerAction"
+                icon="AllIcons.Actions.Suspend"/>
+        <action
+                id="lsp.console.explorer.pause"
+                class="com.redhat.devtools.lsp4ij.console.explorer.actions.PauseServerAction"
+                icon="AllIcons.Actions.Pause"/>
+        <!-- Switches the language server off in its settings, which keep it off after a restart of the IDE -->
+        <group
+                id="lsp.console.explorer.disable"
+                popup="true"
+                icon="AllIcons.Actions.Cancel">
+            <action
+                    id="lsp.console.explorer.disable.in.all.projects"
+                    class="com.redhat.devtools.lsp4ij.console.explorer.actions.DisableServerAction$InAllProjects"/>
+            <action
+                    id="lsp.console.explorer.disable.in.this.project"
+                    class="com.redhat.devtools.lsp4ij.console.explorer.actions.DisableServerAction$InThisProject"/>
+        </group>
+        <action
+                id="lsp.console.explorer.copy.command"
+                class="com.redhat.devtools.lsp4ij.console.explorer.actions.CopyStartServerCommandAction"
+                icon="AllIcons.Actions.Copy"/>
+    </actions>
+
+    <!-- Actions for Semantic Tokens Inspector view -->
+    <actions>
+        <action id="ActivateSemanticTokensInspectorToolWindow"
+                class="com.redhat.devtools.lsp4ij.features.semanticTokens.inspector.ActivateSemanticTokensInspectorToolWindowAction"
+                icon="AllIcons.General.InspectionsEye">
+            <add-to-group group-id="ActivateToolWindowActions"/>
+        </action>
+    </actions>
+
+    <!-- LSP link handlers -->
+    <extensions defaultExtensionNs="com.intellij">
+        <codeInsight.linkHandler prefix="#lsp-navigation/"
+                                 handlerClass="com.redhat.devtools.lsp4ij.hint.LSPNavigationLinkHandler"/>
+    </extensions>
+
+    <!-- Disconnects a file that a diff, preview or popup editor showed, once that editor is released, unless a tab shows it -->
+    <extensions defaultExtensionNs="com.intellij">
+        <editorFactoryListener
+                implementation="com.redhat.devtools.lsp4ij.DisconnectDocumentOnEditorReleaseListener"/>
+    </extensions>
+
+    <!-- LSP application listeners -->
+    <applicationListeners>
+        <!-- Loads the servers of a project once the user trusts it. The listener is experimental in IntelliJ -->
+        <listener
+                topic="com.intellij.ide.trustedProjects.TrustedProjectsListener"
+                class="com.redhat.devtools.lsp4ij.project.ProjectTrustListener"/>
+        <listener
+                topic="com.intellij.openapi.project.ProjectManagerListener"
+                class="com.redhat.devtools.lsp4ij.ConnectDocumentToLanguageServerSetupParticipant$ProjectClosingListener"/>
+        <listener
+                topic="com.intellij.openapi.fileEditor.FileDocumentManagerListener"
+                class="com.redhat.devtools.lsp4ij.LSPDocumentSaveListener"/>
+        <!-- Notes that the user asks for the code actions at the caret with Show Context Actions (Alt+Enter), whose
+             requests are sent as Invoked (#2824) -->
+        <listener
+                topic="com.intellij.openapi.actionSystem.ex.AnActionListener"
+                class="com.redhat.devtools.lsp4ij.features.codeAction.ShowContextActionsListener"/>
+        <!-- Marks the files that VFS events change, for the check of a workspace edit's targets -->
+        <listener
+                topic="com.intellij.openapi.vfs.newvfs.BulkFileListener"
+                class="com.redhat.devtools.lsp4ij.WorkspaceEditSnapshot$TextChanges"/>
+    </applicationListeners>
+
+    <projectListeners>
+        <listener topic="com.intellij.openapi.fileEditor.FileEditorManagerListener"
+                  class="com.redhat.devtools.lsp4ij.ConnectDocumentToLanguageServerSetupParticipant"/>
+        <listener topic="com.intellij.codeInsight.lookup.LookupManagerListener"
+                  class="com.redhat.devtools.lsp4ij.features.completion.LSPCompletionContributor$LSPLookupManagerListener"/>
+        <listener class="com.redhat.devtools.lsp4ij.client.indexing.ProjectIndexingManager$DumbModeListener"
+                  topic="com.intellij.openapi.project.DumbService$DumbModeListener"/>
+        <listener topic="com.intellij.refactoring.listeners.RefactoringEventListener"
+                  class="com.redhat.devtools.lsp4ij.features.files.WillRenameFilesPreparation$RefactoringListener"/>
+    </projectListeners>
+
+    <!-- DAP Support -->
+
+    <!-- DAP application listeners -->
+    <applicationListeners>
+        <listener
+                topic="com.intellij.openapi.project.ProjectManagerListener"
+                class="com.redhat.devtools.lsp4ij.dap.DAPProjectLifecycleListener"/>
+    </applicationListeners>
+
+    <!-- DAP project listeners -->
+    <projectListeners>
+        <!-- Migrates a DAP run configuration which is added once the project is open, as one which is imported (#2556) -->
+        <listener
+                topic="com.intellij.execution.RunManagerListener"
+                class="com.redhat.devtools.lsp4ij.dap.configurations.DAPRunConfigurationMigration$AddedRunConfigurationListener"/>
+    </projectListeners>
+
+    <extensionPoints>
+
+        <!-- Debug adapter server extension point -->
+        <extensionPoint
+                name="debugAdapterServer"
+                beanClass="com.redhat.devtools.lsp4ij.dap.definitions.extension.DebugAdapterServerExtensionPointBean"
+                dynamic="true">
+            <with attribute="factoryClass"
+                  implements="com.redhat.devtools.lsp4ij.dap.descriptors.DebugAdapterDescriptorFactory"/>
+        </extensionPoint>
+
+    </extensionPoints>
+
+    <extensions defaultExtensionNs="com.intellij">
+
+        <applicationService
+                serviceImplementation="com.redhat.devtools.lsp4ij.dap.DebugAdapterManager"/>
+        <projectService
+                serviceImplementation="com.redhat.devtools.lsp4ij.dap.runInTerminal.RunInTerminalManager"/>
+        <programRunner id="DAPDebugRunner"
+                       implementation="com.redhat.devtools.lsp4ij.dap.DAPDebugRunner"/>
+        <configurationType
+                implementation="com.redhat.devtools.lsp4ij.dap.configurations.DAPConfigurationType"/>
+        <!-- Migrates the DAP run configurations which copied their debug adapter, once the project is open (#2556) -->
+        <postStartupActivity
+                implementation="com.redhat.devtools.lsp4ij.dap.configurations.DAPRunConfigurationMigration$MigrationActivity"/>
+        <xdebugger.breakpointType
+                implementation="com.redhat.devtools.lsp4ij.dap.breakpoints.DAPBreakpointType"/>
+        <xdebugger.breakpointType
+                implementation="com.redhat.devtools.lsp4ij.dap.breakpoints.DAPFunctionBreakpointType"/>
+        <xdebugger.breakpointType
+                implementation="com.redhat.devtools.lsp4ij.dap.breakpoints.DAPDataBreakpointType"/>
+        <completion.contributor id="DAPCompletionProcessor"
+                                language="any"
+                                implementationClass="com.redhat.devtools.lsp4ij.dap.completion.DAPCompletionProcessor"/>
+        <runConfigurationProducer id="DAPRunConfigurationProvider"
+                                  implementation="com.redhat.devtools.lsp4ij.dap.configurations.DAPRunConfigurationProvider"/>
+        <applicationService
+                serviceImplementation="com.redhat.devtools.lsp4ij.dap.descriptors.templates.DAPTemplateManager"/>
+        <projectConfigurable
+                parentId="project.propDebugger"
+                id="debugAdapterDescriptorFactories"
+                bundle="messages.DAPBundle"
+                nonDefaultProject="true"
+                key="debug.adapter"
+                instance="com.redhat.devtools.lsp4ij.dap.settings.DebugAdapterServerListConfigurable"/>
+        <applicationService id="UserDefinedDAPServerSettings"
+                            serviceImplementation="com.redhat.devtools.lsp4ij.dap.settings.UserDefinedDebugAdapterServerSettings"/>
+
+    </extensions>
+
+    <!-- DAP Source reference / Disassembly support -->
+    <extensions defaultExtensionNs="com.intellij">
+
+        <!-- DAP files support for DAP Source reference / Disassembly-->
+        <applicationService
+                id="DAPFileRegistry"
+                serviceImplementation="com.redhat.devtools.lsp4ij.dap.client.files.DAPFileRegistry"/>
+        <virtualFileSystem
+                key="dap-file"
+                implementationClass="com.redhat.devtools.lsp4ij.dap.client.files.DAPFileSystem"/>
+
+        <!-- Disassembly support-->
+        <fileType
+                name="Disassembly"
+                language="Disassembly"
+                fieldName="INSTANCE"
+                implementationClass="com.redhat.devtools.lsp4ij.dap.disassembly.DisassemblyFileType"/>
+        <fileEditorProvider
+                id="lsp.disassembly"
+                implementation="com.redhat.devtools.lsp4ij.dap.disassembly.DisassemblyFileEditorProvider"/>
+
+        <!-- Memory view (#2112) -->
+        <fileType
+                name="DAP Memory"
+                fieldName="INSTANCE"
+                implementationClass="com.redhat.devtools.lsp4ij.dap.memory.DAPMemoryFileType"/>
+        <fileEditorProvider
+                id="lsp.dap.memory"
+                implementation="com.redhat.devtools.lsp4ij.dap.memory.DAPMemoryFileEditorProvider"/>
+        <lang.fileViewProviderFactory
+                language="Disassembly"
+                implementationClass="com.redhat.devtools.lsp4ij.dap.disassembly.psi.DisassemblyFileViewProviderFactory"/>
+        <lang.parserDefinition
+                language="Disassembly"
+                implementationClass="com.redhat.devtools.lsp4ij.dap.disassembly.psi.DisassemblyParserDefinition"/>
+        <spellchecker.support
+                language="Disassembly"
+                implementationClass="com.redhat.devtools.lsp4ij.dap.disassembly.DisassemblySpellcheckingStrategy"/>
+        <xdebugger.breakpointType
+                implementation="com.redhat.devtools.lsp4ij.dap.disassembly.breakpoints.DisassemblyBreakpointType"/>
+    </extensions>
+
+    <actions>
+        <action id="OpenDisassembly"
+                class="com.redhat.devtools.lsp4ij.dap.disassembly.OpenDisassemblyAction"
+                text="Open Disassembly View"
+                description="Show disassembly for this frame">
+            <add-to-group group-id="DebuggingActionsGroup"/>
+            <add-to-group group-id="XDebugger.Frames.Tree.Popup" anchor="last"/>
+        </action>
+        <action id="DAP.HexadecimalValues"
+                class="com.redhat.devtools.lsp4ij.dap.client.variables.DAPHexadecimalValuesAction"
+                text="Show Values as Hexadecimal"
+                description="Ask the DAP server for numbers in hexadecimal">
+            <add-to-group group-id="XDebugger.ValueGroup" anchor="last"/>
+        </action>
+        <action id="DAP.ViewMemory"
+                class="com.redhat.devtools.lsp4ij.dap.memory.DAPViewMemoryAction"
+                text="View Memory"
+                description="Show the memory of this value, as bytes in hexadecimal and in ASCII">
+            <add-to-group group-id="XDebugger.ValueGroup" anchor="last"/>
+        </action>
+        <action id="DAP.BreakOnValueChange"
+                class="com.redhat.devtools.lsp4ij.dap.client.variables.DAPBreakOnValueChangeAction"
+                text="Break on Value Change"
+                description="Stop the program when the DAP server sees this value change">
+            <add-to-group group-id="XDebugger.ValueGroup" anchor="last"/>
+        </action>
+        <!-- Added to the settings of a DAP debug session by DAPDebugProcess.registerAdditionalActions -->
+        <action id="DAP.StepOnlyCurrentThread"
+                class="com.redhat.devtools.lsp4ij.dap.stepping.DAPStepOnlyCurrentThreadAction"
+                text="Step Only the Current Thread"
+                description="Resume only the thread that steps, while the other threads stay stopped"/>
+        <!-- Added to the toolbar of a DAP debug session by DAPDebugProcess.registerAdditionalActions -->
+        <action id="DAP.RestartSession"
+                class="com.redhat.devtools.lsp4ij.dap.DAPRestartSessionAction"
+                text="Restart Debug Session"
+                description="Restart the program in this debug session, with the DAP server's restart request"
+                icon="AllIcons.Actions.RestartDebugger"/>
+    </actions>
+
+    <actions resource-bundle="messages.DAPBundle">
+        <!-- The context menu of the "Threads" panel of a DAP debug session, installed by ThreadsPanel -->
+        <group id="DAP.Threads.Popup">
+            <action id="DAP.TerminateThread"
+                    class="com.redhat.devtools.lsp4ij.dap.threads.DAPTerminateThreadAction">
+                <!-- Terminates the thread of the selected frame there -->
+                <add-to-group group-id="XDebugger.Frames.Tree.Popup" anchor="last"/>
+            </action>
+        </group>
+        <action id="DAP.JumpToValueSource"
+                class="com.redhat.devtools.lsp4ij.dap.client.variables.DAPJumpToValueSourceAction">
+            <add-to-group group-id="XDebugger.ValueGroup" anchor="after" relative-to-action="XDebugger.JumpToTypeSource"/>
+        </action>
+        <!-- Also added to the toolbar of a DAP debug session, after Step Out, by DAPDebugProcess.registerAdditionalActions.
+             No default shortcut, so that none conflicts with a shortcut of the IDE or of another plugin. -->
+        <action id="DAP.StepBack"
+                class="com.redhat.devtools.lsp4ij.dap.stepping.DAPStepBackAction"
+                icon="AllIcons.Actions.Back">
+            <add-to-group group-id="DebuggingActionsGroup" anchor="after" relative-to-action="StepOut"/>
+        </action>
+        <action id="DAP.ReverseContinue"
+                class="com.redhat.devtools.lsp4ij.dap.stepping.DAPReverseContinueAction"
+                icon="AllIcons.Actions.Play_back">
+            <add-to-group group-id="DebuggingActionsGroup" anchor="after" relative-to-action="DAP.StepBack"/>
+        </action>
+        <!-- After Run to Cursor, in the context menu of the editor and in Run | Debugging Actions. No default shortcut, as
+             for Step Back. -->
+        <action id="DAP.JumpToCursor"
+                class="com.redhat.devtools.lsp4ij.dap.stepping.DAPJumpToCursorAction">
+            <add-to-group group-id="EditorPopupMenuDebug" anchor="after" relative-to-action="ForceRunToCursor"/>
+            <add-to-group group-id="DebuggingActionsGroup" anchor="after" relative-to-action="ForceRunToCursor"/>
+        </action>
+    </actions>
+
+</idea-plugin>

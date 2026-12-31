@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,9 +23,10 @@ internal fun EditorAppMenuBar(
     expanded: Boolean,
     menuRuntime: EditorAppMenuRuntime,
 ) {
-    LaunchedEffect(menuRuntime, state, expanded) {
+    val currentExpanded by rememberUpdatedState(expanded)
+    LaunchedEffect(menuRuntime, state) {
         menuRuntime.commandBus.commands.collect { command ->
-            command.reduceInto(state, expanded)
+            command.reduceInto(state, currentExpanded)
         }
     }
 

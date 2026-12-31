@@ -1,0 +1,63 @@
+{
+  "id": "codelldb",
+  "name": "CodeLLDB",
+  "minLsp4ijVersion": "0.31.1",
+  "check": {
+    "fileExists": {
+      "name": "Check if CodeLLDB is installed",
+      "file": {
+        "windows": "${serverDist}/extension/adapter/codelldb.exe",
+        "default": "${serverDist}/extension/adapter/codelldb"
+      },
+      "onSuccess": {
+        "replaceTemplateCommand": {
+          "name": "Configure CodeLLDB server command",
+          "templateCommand": {
+            "windows": "\"$USER_HOME$/.lsp4ij/dap/codelldb/extension/adapter/codelldb.exe\"",
+            "default": "\"$USER_HOME$/.lsp4ij/dap/codelldb/extension/adapter/codelldb\""
+          },
+          "command": "\"${check.file}\""
+        }
+      }
+    }
+  },
+  "run": {
+    "download": {
+      "name": "Download CodeLLDB",
+      "github": {
+        "owner": "vadimcn",
+        "repository": "codelldb",
+        "prerelease": false,
+        "asset": {
+          "windows": "codelldb-win32-x64.vsix",
+          "unix": {
+            "x86_64": "codelldb-linux-x64.vsix",
+            "arm64": "codelldb-linux-arm64.vsix"
+          },
+          "mac": {
+            "x86_64": "codelldb-darwin-x64.vsix",
+            "arm64": "codelldb-darwin-arm64.vsix"
+          }
+        }
+      },
+      "output": {
+        "dir": "${serverDist}",
+        "file": {
+          "name": {
+            "windows": "extension/adapter/codelldb.exe",
+            "unix": "extension/adapter/codelldb",
+            "mac": "extension/adapter/codelldb"
+          },
+          "executable": true
+        }
+      },
+      "onSuccess": {
+        "configureServer": {
+          "name": "Configure CodeLLDB server command",
+          "command": "\"${output.dir}/${output.file.name}\"",
+          "update": true
+        }
+      }
+    }
+  }
+}

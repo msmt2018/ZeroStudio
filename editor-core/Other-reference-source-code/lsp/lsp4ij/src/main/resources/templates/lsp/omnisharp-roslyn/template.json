@@ -1,0 +1,29 @@
+{
+  "id": "omnisharp-roslyn",
+  "name": "C# Language Server (OmniSharp)",
+  "language": "C#",
+  "type": "OmniSharp",
+  "description": "The C# language server of OmniSharp, based on Roslyn, for C# files and scripts",
+  "lastChanged": "0.31.0",
+  "promotable": false,
+  "programArgs": {
+    "default": "dotnet \"$USER_HOME$/.lsp4ij/lsp/omnisharp-roslyn/OmniSharp.dll\" --languageserver"
+  },
+  "transports": [
+    {
+      "mode": "stdio"
+    }
+  ],
+  "expandConfiguration": true,
+  "fileTypeMappings": [
+    {
+      "fileType": {
+        "patterns": [
+          "*.cs",
+          "*.csx"
+        ]
+      },
+      "languageId": "csharp"
+    }
+  ]
+}

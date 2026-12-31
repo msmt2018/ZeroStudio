@@ -1,0 +1,80 @@
+{
+  "id": "swift-lldb",
+  "name": "Swift lldb-dap",
+  "language": "Swift, C, C++, Objective-C",
+  "type": "lldb-dap",
+  "description": "The debug adapter of LLDB, from the Swift toolchain or Xcode",
+  "lastChanged": "0.31.1",
+  "launch": {
+    "mac": "xcrun lldb-dap",
+    "default": "lldb-dap"
+  },
+  "attach": {
+    "port": "$port"
+  },
+  "fileTypeMappings": [
+    {
+      "fileType": {
+        "name": "C++"
+      }
+    },
+    {
+      "fileType": {
+        "patterns": [
+          "*.swiftinterface",
+          "*.swift"
+        ]
+      }
+    },
+    {
+      "fileType": {
+        "patterns": [
+          "*.m"
+        ]
+      }
+    },
+    {
+      "fileType": {
+        "patterns": [
+          "*.mm"
+        ]
+      }
+    },
+    {
+      "fileType": {
+        "patterns": [
+          "*.c",
+          "*.i"
+        ]
+      }
+    },
+    {
+      "fileType": {
+        "patterns": [
+          "*.cpp",
+          "*.cppm",
+          "*.cc",
+          "*.ccm",
+          "*.cxx",
+          "*.cxxm",
+          "*.c++",
+          "*.c++m",
+          "*.hpp",
+          "*.hh",
+          "*.hxx",
+          "*.h++",
+          "*.h",
+          "*.ii",
+          "*.ino",
+          "*.inl",
+          "*.ipp",
+          "*.ixx",
+          "*.tpp",
+          "*.txx",
+          "*.hpp.in",
+          "*.h.in"
+        ]
+      }
+    }
+  ]
+}

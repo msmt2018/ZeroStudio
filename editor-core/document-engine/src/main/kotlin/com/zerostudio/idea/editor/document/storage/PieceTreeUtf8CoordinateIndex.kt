@@ -118,7 +118,6 @@ class PieceTreeUtf8CoordinateIndex internal constructor(
     }.toInt()
   }
 
-
   /** Maps a zero-based line/column to a canonical UTF-8 byte offset. */
   fun offsetAt(
     line: Long,
@@ -216,8 +215,8 @@ class PieceTreeUtf8CoordinateIndex internal constructor(
   private val eolByteLength: Long = utf8Length(eol)
 
   /**
-   * Reads one line from the immutable snapshot using the caller's already-resolved UTF-16 line
-   * start. This avoids rescanning all preceding lines for every sparse-index step.
+   * Reads one line from the immutable snapshot in bounded piece chunks rather than calling
+   * `snapshot[offset]` per character (which would do an O(log pieces) binary search per char).
    */
   private fun lineContent(lineNumber: Int, lineStartUtf16Offset: Long): String {
     val stableSnapshot = snapshot
@@ -229,11 +228,39 @@ class PieceTreeUtf8CoordinateIndex internal constructor(
       "Snapshot line start is outside the captured document"
     }
     val start = Math.toIntExact(lineStartUtf16Offset)
-    var end = start
-    while (end < stableSnapshot.length && !matchesEolAt(stableSnapshot, end)) {
-      end++
+    val totalLength = stableSnapshot.length
+    if (start >= totalLength) return ""
+
+    val firstEolChar = eol[0]
+    val result = StringBuilder()
+    var cursor = start
+    while (cursor < totalLength) {
+      val chunk = stableSnapshot.getNearestChunk(cursor, LINE_SCAN_CHUNK_CHARS)
+      if (chunk.isEmpty()) break
+      var foundIndex = -1
+      var localIndex = 0
+      while (localIndex < chunk.length) {
+        if (chunk[localIndex] == firstEolChar) {
+          val matches = when {
+            eol.length == 1 -> true
+            localIndex + 1 < chunk.length -> chunk[localIndex + 1] == eol[1] && eol.length == 2
+            else -> matchesEolAt(stableSnapshot, cursor + localIndex)
+          }
+          if (matches) {
+            foundIndex = localIndex
+            break
+          }
+        }
+        localIndex++
+      }
+      if (foundIndex >= 0) {
+        result.append(chunk, 0, foundIndex)
+        return result.toString()
+      }
+      result.append(chunk)
+      cursor += chunk.length
     }
-    return stableSnapshot.substring(start, end)
+    return result.toString()
   }
 
   private fun matchesEolAt(snapshot: PieceTreeSnapshot, offset: Int): Boolean {
@@ -316,6 +343,7 @@ class PieceTreeUtf8CoordinateIndex internal constructor(
 
   companion object {
     const val CHECKPOINT_LINE_STRIDE = 256
+    private const val LINE_SCAN_CHUNK_CHARS = 16 * 1024
 
     internal fun utf8Length(text: String): Long {
       var bytes = 0L

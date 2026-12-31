@@ -1,0 +1,41 @@
+[versions]
+# libraries
+# LSP4J releases all its modules, the debug (DAP) ones included, at one version; the plugin bundles them
+lsp4j = "1.0.0"
+# The Markdown of the documentation, which the plugin bundles
+flexmark = "0.64.8"
+junit = "4.13.2"
+# JUnit 5: Jupiter, Vintage and the Platform launcher, from one BOM
+junit5 = "5.14.5"
+
+# plugins
+testlogger = "4.0.0"
+# The plugin runs against the Kotlin stdlib bundled with the IDE (kotlin.stdlib.default.dependency=false), which is
+# 2.2.20 in IntelliJ 2025.3 (pluginSinceBuild=253): build.gradle.kts sets apiVersion/languageVersion 2.2, which a
+# newer Kotlin compiler accepts as long as it supports language version 2.2.
+kotlin = "2.4.21"
+changelog = "2.5.0"
+gradleIntelliJPlugin = "2.20.1"
+kover = "0.9.11"
+
+[libraries]
+lsp4j = { group = "org.eclipse.lsp4j", name = "org.eclipse.lsp4j", version.ref = "lsp4j" }
+lsp4j-jsonrpc = { group = "org.eclipse.lsp4j", name = "org.eclipse.lsp4j.jsonrpc", version.ref = "lsp4j" }
+lsp4j-debug = { group = "org.eclipse.lsp4j", name = "org.eclipse.lsp4j.debug", version.ref = "lsp4j" }
+lsp4j-jsonrpc-debug = { group = "org.eclipse.lsp4j", name = "org.eclipse.lsp4j.jsonrpc.debug", version.ref = "lsp4j" }
+flexmark = { group = "com.vladsch.flexmark", name = "flexmark", version.ref = "flexmark" }
+flexmark-ext-tables = { group = "com.vladsch.flexmark", name = "flexmark-ext-tables", version.ref = "flexmark" }
+flexmark-ext-autolink = { group = "com.vladsch.flexmark", name = "flexmark-ext-autolink", version.ref = "flexmark" }
+flexmark-ext-gfm-strikethrough = { group = "com.vladsch.flexmark", name = "flexmark-ext-gfm-strikethrough", version.ref = "flexmark" }
+junit = { group = "junit", name = "junit", version.ref = "junit" }
+junit-bom = { group = "org.junit", name = "junit-bom", version.ref = "junit5" }
+junit-jupiter-api = { group = "org.junit.jupiter", name = "junit-jupiter-api" }
+junit-vintage-engine = { group = "org.junit.vintage", name = "junit-vintage-engine" }
+
+[plugins]
+changelog = { id = "org.jetbrains.changelog", version.ref = "changelog" }
+gradleIntelliJPlugin = { id = "org.jetbrains.intellij.platform", version.ref = "gradleIntelliJPlugin" }
+kotlin = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+testLogger = { id = "com.adarshr.test-logger", version.ref = "testlogger" }
+kover = { id = "org.jetbrains.kotlinx.kover", version.ref = "kover" }
+

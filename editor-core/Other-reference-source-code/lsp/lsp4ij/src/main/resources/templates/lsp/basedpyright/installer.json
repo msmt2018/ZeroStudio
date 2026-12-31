@@ -1,0 +1,63 @@
+{
+  "id": "basedpyright",
+  "name": "basedpyright",
+  "minLsp4ijVersion": "0.31.1",
+  "executeOnStartServer": false,
+  "check": {
+    "exec": {
+      "name": "Trying current command",
+      "command": "${server.command}",
+      "timeout": 2000,
+      "onSuccess": {
+        "initialize": {
+          "name": "Check that basedpyright-langserver starts"
+        }
+      }
+    }
+  },
+  "run": {
+    "checkRuntime": {
+      "name": "Check that Node.js runs, to install basedpyright with npm",
+      "runtime": "Node.js",
+      "url": "https://nodejs.org/",
+      "program": ["node", "nodejs"],
+      "command": "\"${runtime.program}\" --version",
+      "versionManagers": {
+        "mise": "node",
+        "asdf": "nodejs"
+      },
+      "onSuccess": {
+        "exec": {
+          "name": "Create the package.json of basedpyright",
+          "workingDir": "${serverDist}",
+          "ignoreStderr": true,
+          "command": {
+            "windows": "npm.cmd init -y --init-module=.none --workspaces=false",
+            "default": "npm init -y --init-module=.none --workspaces=false"
+          },
+          "onSuccess": {
+            "exec": {
+              "name": "Install basedpyright",
+              "workingDir": "${serverDist}",
+              "ignoreStderr": true,
+              "command": {
+                "windows": "npm.cmd install basedpyright@latest --force --workspaces=false",
+                "default": "npm install basedpyright@latest --force --workspaces=false"
+              },
+              "onSuccess": {
+                "configureServer": {
+                  "name": "Configure basedpyright command",
+                  "command": {
+                    "windows": "\"${serverDist}/node_modules/.bin/basedpyright-langserver.cmd\" --stdio",
+                    "default": "\"${serverDist}/node_modules/.bin/basedpyright-langserver\" --stdio"
+                  },
+                  "update": true
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

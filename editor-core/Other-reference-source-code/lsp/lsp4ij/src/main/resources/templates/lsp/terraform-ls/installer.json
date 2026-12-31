@@ -1,0 +1,64 @@
+{
+  "id": "terraform-ls",
+  "name": "Terraform Language Server",
+  "minLsp4ijVersion": "0.31.1",
+  "executeOnStartServer": false,
+  "check": {
+    "fileExists": {
+      "name": "Check if terraform-ls is installed",
+      "file": {
+        "windows": "${serverDist}/terraform-ls.exe",
+        "default": "${serverDist}/terraform-ls"
+      },
+      "onSuccess": {
+        "replaceTemplateCommand": {
+          "name": "Configure terraform-ls server command",
+          "templateCommand": {
+            "windows": "terraform-ls.exe serve",
+            "default": "terraform-ls serve"
+          },
+          "command": "\"${check.file}\" serve"
+        }
+      }
+    }
+  },
+  "run": {
+    "download": {
+      "name": "Download Terraform Language Server",
+      "url": {
+        "windows": {
+          "x86": "https://releases.hashicorp.com/terraform-ls/0.39.1/terraform-ls_0.39.1_windows_386.zip",
+          "amd64": "https://releases.hashicorp.com/terraform-ls/0.39.1/terraform-ls_0.39.1_windows_amd64.zip",
+          "arm64": "https://releases.hashicorp.com/terraform-ls/0.39.1/terraform-ls_0.39.1_windows_arm64.zip"
+        },
+        "unix": {
+          "x86": "https://releases.hashicorp.com/terraform-ls/0.39.1/terraform-ls_0.39.1_linux_386.zip",
+          "amd64": "https://releases.hashicorp.com/terraform-ls/0.39.1/terraform-ls_0.39.1_linux_amd64.zip",
+          "arm": "https://releases.hashicorp.com/terraform-ls/0.39.1/terraform-ls_0.39.1_linux_arm.zip",
+          "arm64": "https://releases.hashicorp.com/terraform-ls/0.39.1/terraform-ls_0.39.1_linux_arm64.zip"
+        },
+        "mac": {
+          "x86_64": "https://releases.hashicorp.com/terraform-ls/0.39.1/terraform-ls_0.39.1_darwin_amd64.zip",
+          "arm64": "https://releases.hashicorp.com/terraform-ls/0.39.1/terraform-ls_0.39.1_darwin_arm64.zip"
+        }
+      },
+      "output": {
+        "dir": "${serverDist}",
+        "file": {
+          "name": {
+            "windows": "terraform-ls.exe",
+            "default": "terraform-ls"
+          },
+          "executable": true
+        }
+      },
+      "onSuccess": {
+        "configureServer": {
+          "name": "Configure Terraform Language server command",
+          "command": "\"${output.dir}/${output.file.name}\" serve",
+          "update": true
+        }
+      }
+    }
+  }
+}

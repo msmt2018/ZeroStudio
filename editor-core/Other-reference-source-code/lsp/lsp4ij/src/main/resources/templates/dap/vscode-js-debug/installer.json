@@ -1,0 +1,53 @@
+{
+  "id": "vscode-js-debug",
+  "name": "vscode-js-debug",
+  "minLsp4ijVersion": "0.31.1",
+  "check": {
+    "fileExists": {
+      "name": "Check if vscode-js-debug is installed",
+      "file": "${serverDist}/js-debug/src/dapDebugServer.js",
+      "onSuccess": {
+        "replaceTemplateCommand": {
+          "name": "Configure VSCode JS Debug server command",
+          "templateCommand": "node \"$USER_HOME$/.lsp4ij/dap/vscode-js-debug/js-debug/src/dapDebugServer.js\" ${port} 127.0.0.1",
+          "command": "node \"${check.file}\" ${port} 127.0.0.1"
+        }
+      }
+    }
+  },
+  "run": {
+    "download": {
+      "name": "Download vscode-js-debug",
+      "github": {
+        "owner": "microsoft",
+        "repository": "vscode-js-debug",
+        "prerelease": false,
+        "asset": "js-debug-dap-*.tar.gz"
+      },
+      "url": "https://github.com/microsoft/vscode-js-debug/releases/download/v1.151.0/js-debug-dap-v1.151.0.tar.gz",
+      "output": {
+        "dir": "${serverDist}"
+      },
+      "onSuccess": {
+        "configureServer": {
+          "name": "Configure VSCode JS Debug server command",
+          "command": "node \"${output.dir}/src/dapDebugServer.js\" ${port} 127.0.0.1",
+          "update": true
+        }
+      }
+    }
+  },
+  "start": {
+    "checkRuntime": {
+      "name": "Check that Node.js runs where vscode-js-debug starts",
+      "runtime": "Node.js",
+      "url": "https://nodejs.org/",
+      "program": ["node", "nodejs"],
+      "command": "\"${runtime.program}\" --version",
+      "versionManagers": {
+        "mise": "node",
+        "asdf": "nodejs"
+      }
+    }
+  }
+}

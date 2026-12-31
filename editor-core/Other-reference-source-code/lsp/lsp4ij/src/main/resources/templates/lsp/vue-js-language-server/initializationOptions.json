@@ -1,0 +1,8 @@
+{
+    "typescript": {
+        "tsdk": "$USER_HOME$/.lsp4ij/lsp/vue-js-language-server/node_modules/typescript/lib"
+    },
+    "vue": {
+        "hybridMode": false
+    }
+}

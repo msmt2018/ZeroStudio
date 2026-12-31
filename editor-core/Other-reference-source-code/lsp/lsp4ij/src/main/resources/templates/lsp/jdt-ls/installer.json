@@ -1,0 +1,53 @@
+{
+  "id": "jdt-ls",
+  "name": "jdt-ls",
+  "minLsp4ijVersion": "0.31.1",
+  "check": {
+    "fileExists": {
+      "name": "Check if jdt-ls is installed",
+      "file": {
+        "windows": "${serverDist}/bin/jdtls.bat",
+        "default": "${serverDist}/bin/jdtls"
+      }
+    }
+  },
+  "run": {
+    "download": {
+      "name": "Download jdt-ls",
+      "url": "https://www.eclipse.org/downloads/download.php?file=/jdtls/snapshots/jdt-language-server-latest.tar.gz",
+      "output": {
+        "dir": "${serverDist}",
+        "file": {
+          "name": {
+            "windows": "bin/jdtls.bat",
+            "default": "bin/jdtls"
+          },
+          "executable": true
+        }
+      },
+      "onSuccess": {
+        "configureServer": {
+          "name": "Configure jdt-ls server command",
+          "command": "\"${output.dir}/${output.file.name}\" -configuration \"$USER_HOME$/.cache/jdtls\" -data \"${serverDist}/data/$ProjectLocationHash$\"",
+          "update": true
+        }
+      }
+    }
+  },
+  "start": {
+    "checkRuntime": {
+      "name": "Check that Python runs where jdt-ls starts",
+      "runtime": "Python",
+      "url": "https://www.python.org/downloads/",
+      "command": {
+        "windows": "python --version",
+        "default": "python3 --version"
+      },
+      "version": ">=3.9",
+      "versionManagers": {
+        "mise": "python",
+        "asdf": "python"
+      }
+    }
+  }
+}

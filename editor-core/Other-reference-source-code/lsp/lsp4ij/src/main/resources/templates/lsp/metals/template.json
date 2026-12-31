@@ -1,0 +1,26 @@
+{
+  "id": "metals",
+  "name": "Scala Language Server (Metals)",
+  "language": "Scala",
+  "type": "Metals",
+  "description": "The Scala language server of Scalameta, for Scala and sbt files",
+  "lastChanged": "0.31.0",
+  "programArgs": {
+    "windows": "\"$USER_HOME$/.lsp4ij/lsp/metals/metals.bat\"",
+    "default": "\"$USER_HOME$/.lsp4ij/lsp/metals/metals\""
+  },
+  "expandConfiguration": true,
+  "fileTypeMappings": [
+    {
+      "fileType": {
+        "name": "Scala",
+        "patterns": [
+          "*.scala",
+          "*.sbt",
+          "*.sc"
+        ]
+      },
+      "languageId": "scala"
+    }
+  ]
+}

@@ -36,7 +36,7 @@ class VisibleRangeCalculatorTest {
   @Test fun emptyViewportIntersectionProducesEmptyRange() {
     val result = VisibleRangeCalculator().calculate(layout(), 31f, 40f)
     assertNull(result.documentRange)
-    assertEquals(result.firstVisualLineIndex, result.lastVisibleVisualLine)
+    assertEquals(result.firstVisualLineIndex, result.lastVisualLineIndex)
   }
 
   @Test fun rejectsInvertedViewportBounds() {

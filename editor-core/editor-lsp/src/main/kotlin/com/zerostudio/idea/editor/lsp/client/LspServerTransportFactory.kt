@@ -5,16 +5,15 @@ import com.zerostudio.idea.editor.api.lsp.LspServerLaunchSpec
 import com.zerostudio.idea.editor.api.lsp.LspTransport
 import com.zerostudio.idea.editor.lsp.model.LspServerConnectionConfig
 import com.zerostudio.idea.editor.lsp.model.LspServerDefinition
-import com.zerostudio.idea.editor.lsp.model.TermuxCommandConfig
-import com.zerostudio.idea.editor.lsp.model.termuxBridge
 import java.io.File
 import java.io.IOException
+import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.util.concurrent.atomic.AtomicBoolean
 
 fun interface LspExecutableLocator {
-  /** Returns an executable file for [command], or null when it is not installed locally. */
+  /** Returns an executable file for [command], or null when unavailable. */
   fun locate(command: String): File?
 }
 
@@ -30,12 +29,7 @@ class DirectoryLspExecutableLocator(
   }
 }
 
-fun interface TermuxCommandLauncher {
-  @Throws(IOException::class)
-  fun launch(command: TermuxCommandConfig)
-}
-
-/** Host hook for Android toolchain/linker-aware local process startup. */
+/** Host hook for toolchain/sandbox-aware local process startup. */
 fun interface LspProcessLauncher {
   @Throws(IOException::class)
   fun launch(spec: LspServerLaunchSpec, onStderrLine: (String) -> Unit): LspTransport
@@ -49,22 +43,21 @@ class DirectLspProcessLauncher : LspProcessLauncher {
 }
 
 /**
- * Resolves the three supported registration modes into byte streams consumed by LSP4J.
+ * Resolves declarative [LspServerConnectionConfig] entries into raw [LspTransport] streams
+ * consumed directly by `org.eclipse.lsp4j.launch.LSPLauncher`.
  *
- * AUTO starts the app-local executable when found; otherwise it asks Termux to start a socat
- * bridge and connects to the configured loopback port. PROCESS never falls back to Termux.
- * SOCKET connects to an existing endpoint and optionally starts its configured Termux command.
+ * - `Process`: launches the approved executable strictly as argv (never through a shell).
+ * - `Socket`: connects over TCP; non-loopback hosts require explicit opt-in.
+ * - `Auto`: prefers local executable via [executableLocator], falling back to the explicit
+ *   TCP endpoint only when a `port` is declared.
  */
 class LspServerTransportFactory(
   private val executableLocator: LspExecutableLocator,
-  private val termuxLauncher: TermuxCommandLauncher,
   private val processLauncher: LspProcessLauncher = DirectLspProcessLauncher(),
-  private val socketConnectTimeoutMillis: Int = 1_000,
-  private val bridgeStartupTimeoutMillis: Long = 15_000,
+  private val socketConnectTimeoutMillis: Int = 1_500,
 ) {
   init {
     require(socketConnectTimeoutMillis > 0)
-    require(bridgeStartupTimeoutMillis > 0L)
   }
 
   fun connect(
@@ -80,9 +73,9 @@ class LspServerTransportFactory(
       )
     }
     is LspServerConnectionConfig.Socket -> connectSocket(
-      connection.host,
-      connection.port,
-      connection.termux,
+      host = connection.host,
+      port = connection.port,
+      allowNonLoopback = connection.allowNonLoopback,
     )
     is LspServerConnectionConfig.Auto -> {
       val local = executableLocator.locate(connection.command.first())
@@ -92,14 +85,22 @@ class LspServerTransportFactory(
           launchSpec(definition, command, connection.environment, workingDirectory),
           onStderrLine,
         )
+      } else if (connection.port != null) {
+        connectSocket(
+          host = connection.host,
+          port = connection.port,
+          allowNonLoopback = connection.allowNonLoopback,
+        )
       } else {
-        connectSocket(connection.host, connection.port, connection.termuxBridge())
+        throw IOException(
+          "LSP server '${definition.id}' executable '${connection.command.first()}' was not found " +
+            "and no fallback socket port is configured",
+        )
       }
     }
   }
 
   private fun resolveLocalCommand(command: List<String>): List<String> {
-    require(command.isNotEmpty())
     val executable = executableLocator.locate(command.first())
       ?: throw IOException("Local LSP executable not found: ${command.first()}")
     return listOf(executable.absolutePath) + command.drop(1)
@@ -116,42 +117,29 @@ class LspServerTransportFactory(
     arguments = command.drop(1),
     workingDirectory = workingDirectory?.absolutePath ?: definition.root,
     environment = environment,
-    languageIds = definition.extensions.map(definition::languageIdForExtension).toSet(),
+    languageIds = definition.allLanguageIds(),
   )
 
   private fun connectSocket(
     host: String,
     port: Int,
-    termuxCommand: TermuxCommandConfig?,
+    allowNonLoopback: Boolean,
   ): LspTransport {
-    val deadline = System.nanoTime() + bridgeStartupTimeoutMillis * 1_000_000L
-    var lastFailure: IOException? = null
-    var startedTermux = false
-    while (System.nanoTime() < deadline) {
-      val socket = Socket()
-      try {
-        socket.tcpNoDelay = true
-        socket.connect(InetSocketAddress(host, port), socketConnectTimeoutMillis)
-        return SocketLspTransport(socket)
-      } catch (failure: IOException) {
-        lastFailure = failure
-        runCatching { socket.close() }
-        if (!startedTermux && termuxCommand != null) {
-          termuxLauncher.launch(termuxCommand)
-          startedTermux = true
-        }
-        try {
-          Thread.sleep(SOCKET_RETRY_DELAY_MILLIS)
-        } catch (interrupted: InterruptedException) {
-          Thread.currentThread().interrupt()
-          throw IOException("Interrupted while connecting to LSP server at $host:$port", interrupted)
-        }
-      }
+    val address = InetAddress.getByName(host)
+    if (!allowNonLoopback && !address.isLoopbackAddress) {
+      throw SecurityException(
+        "Refusing non-loopback LSP socket connection to $host:$port without allowNonLoopback=true",
+      )
     }
-    throw IOException(
-      "Could not connect to LSP server at $host:$port within ${bridgeStartupTimeoutMillis}ms",
-      lastFailure,
-    )
+    val socket = Socket()
+    try {
+      socket.tcpNoDelay = true
+      socket.connect(InetSocketAddress(address, port), socketConnectTimeoutMillis)
+      return SocketLspTransport(socket)
+    } catch (failure: IOException) {
+      runCatching { socket.close() }
+      throw failure
+    }
   }
 
   private class SocketLspTransport(
@@ -165,9 +153,5 @@ class LspServerTransportFactory(
     override fun close() {
       if (closed.compareAndSet(false, true)) runCatching { socket.close() }
     }
-  }
-
-  private companion object {
-    const val SOCKET_RETRY_DELAY_MILLIS = 250L
   }
 }

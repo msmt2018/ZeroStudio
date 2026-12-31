@@ -1,0 +1,53 @@
+{
+  "id": "ruby-lsp",
+  "name": "Ruby LSP",
+  "language": "Ruby",
+  "type": "Ruby LSP",
+  "description": "The language server of Shopify for Ruby",
+  "lastChanged": "0.31.3",
+  "programArgs": {
+    "default": "ruby-lsp"
+  },
+  "expandConfiguration": true,
+  "fileTypeMappings": [
+    {
+      "fileType": {
+        "patterns": [
+          "*.rb",
+          "*.rbx",
+          "*.rjs",
+          "*.gemspec",
+          "*.rake",
+          "*.ru",
+          "*.erb",
+          "*.podspec",
+          "*.rbi",
+          "rakefile",
+          "gemfile",
+          "guardfile",
+          "podfile",
+          "capfile",
+          "cheffile",
+          "hobofile",
+          "vagrantfile",
+          "appraisals",
+          "rantfile",
+          "berksfile",
+          "berksfile.lock",
+          "thorfile",
+          "puppetfile",
+          "dangerfile",
+          "brewfile",
+          "fastfile",
+          "appfile",
+          "deliverfile",
+          "matchfile",
+          "scanfile",
+          "snapfile",
+          "gymfile"
+        ]
+      },
+      "languageId": "ruby"
+    }
+  ]
+}

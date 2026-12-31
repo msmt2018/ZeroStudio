@@ -1,0 +1,24 @@
+{
+  "id": "zls",
+  "name": "Zig Language Server (ZLS)",
+  "language": "Zig",
+  "type": "ZLS",
+  "description": "The Zig language server",
+  "lastChanged": "0.31.0",
+  "programArgs": {
+    "default": "zls"
+  },
+  "expandConfiguration": true,
+  "fileTypeMappings": [
+    {
+      "fileType": {
+        "name": "Zig",
+        "patterns": [
+          "*.zig",
+          "*.zon"
+        ]
+      },
+      "languageId": "zig"
+    }
+  ]
+}

@@ -1,0 +1,59 @@
+{
+  "id": "erlang-ls",
+  "name": "erlang-ls",
+  "minLsp4ijVersion": "0.31.1",
+  "executeOnStartServer": false,
+  "check": {
+    "exec": {
+      "name": "Check erlang runtime",
+      "command": "erl -version",
+      "ignoreStderr": true,
+      "onSuccess": {
+        "fileExists": {
+          "name": "Check if erlang-ls is installed",
+          "file": "${serverDist}/erlang_ls"
+        }
+      }
+    }
+  },
+  "run": {
+    "download": {
+      "name": "Download erlang-ls",
+      "github": {
+        "owner": "erlang-ls",
+        "repository": "erlang_ls",
+        "asset": {
+          "windows": "erlang_ls-win*.tar.gz",
+          "unix": "erlang_ls-linux-27.tar.gz",
+          "mac": "erlang_ls-macos-27.tar.gz"
+        }
+      },
+      "output": {
+        "dir": "${serverDist}",
+        "file": {
+          "name": "erlang_ls",
+          "executable": true
+        }
+      },
+      "onSuccess": {
+        "configureServer": {
+          "name": "Configure Erlang LS server command",
+          "command": "escript \"${output.dir}/${output.file.name}\"",
+          "update": true
+        }
+      }
+    }
+  },
+  "start": {
+    "checkRuntime": {
+      "name": "Check that Erlang/OTP runs where erlang-ls starts",
+      "runtime": "Erlang/OTP",
+      "url": "https://www.erlang.org/downloads",
+      "command": "erl -version",
+      "versionManagers": {
+        "mise": "erlang",
+        "asdf": "erlang"
+      }
+    }
+  }
+}

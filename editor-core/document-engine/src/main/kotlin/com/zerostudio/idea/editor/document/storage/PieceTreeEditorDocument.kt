@@ -58,6 +58,10 @@ class PieceTreeEditorDocument(
   ),
 ) : EditorDocument, LargeDocumentAccess {
   private val lock = ReentrantLock()
+  
+  private val snapshotLeases =
+    com.zerostudio.idea.editor.document.model.DocumentSnapshotLeaseRegistry(id)
+    
   /** Public API version; Piece Tree maintains a separate internal mutation version. */
   private var logicalVersion = DocumentVersion(storage.version.toLong())
   private data class ChangeListenerRegistration(
@@ -181,7 +185,9 @@ class PieceTreeEditorDocument(
 
   override fun snapshot() = lock.withLock {
     ensureOpen()
-    storage.createEditorSnapshot(id, metadata, logicalVersion)
+    snapshotLeases.acquire {
+      storage.createEditorSnapshot(id, metadata, logicalVersion)
+    }
   }
 
   override fun addChangeListener(listener: DocumentChangeListener): DocumentChangeSubscription {
@@ -367,6 +373,7 @@ class PieceTreeEditorDocument(
     val shouldDrain = lock.withLock {
       if (closed) return
       closed = true
+      snapshotLeases.closeOwner()
       historyCheckpoints.clear()
       fragmentServer.close()
       storage.close()

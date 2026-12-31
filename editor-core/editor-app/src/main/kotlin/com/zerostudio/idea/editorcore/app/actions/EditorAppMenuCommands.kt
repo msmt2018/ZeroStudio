@@ -6,6 +6,8 @@ import kotlinx.coroutines.flow.receiveAsFlow
 
 /** Commands emitted by registered Editor App actions and consumed by the Compose host. */
 enum class EditorAppMenuCommand {
+    OPEN_FILE,
+    SAVE_FILE,
     TOGGLE_PROJECT_TOOL_WINDOW,
     TOGGLE_AI_TOOL_WINDOW,
     TOGGLE_BOTTOM_TOOL_WINDOW,

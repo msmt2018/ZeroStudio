@@ -1,0 +1,31 @@
+{
+  "id": "vscode-html-language-server",
+  "name": "HTML Language Server",
+  "language": "HTML",
+  "type": "VS Code",
+  "description": "The HTML language server of Visual Studio Code",
+  "lastChanged": "0.31.0",
+  "dev": true,
+  "programArgs": {
+    "windows": "node \"$USER_HOME$/AppData/Local/Programs/Microsoft VS Code/resources/app/extensions/html-language-features/server/dist/node/htmlServerMain.js\" --stdio",
+    "mac": "node \"/Applications/Visual Studio Code.app/Contents/Resources/app/extensions/html-language-features/server/dist/node/htmlServerMain.js\" --stdio",
+    "unix": "node \"/usr/share/code/resources/app/extensions/html-language-features/server/dist/node/htmlServerMain.js\" --stdio",
+    "default": "node \"resources/app/extensions/html-language-features/server/dist/node/htmlServerMain.js\" --stdio"
+  },
+  "transports": [
+    {
+      "mode": "stdio",
+      "argument": "--stdio"
+    },
+    {
+      "mode": "startAndAccept",
+      "argument": "--socket=${port}"
+    }
+  ],
+  "languageMappings": [
+    {
+      "language": "HTML",
+      "languageId": "html"
+    }
+  ]
+}

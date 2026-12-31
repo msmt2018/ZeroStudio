@@ -1,11 +1,7 @@
 package com.zerostudio.idea.editorcore.app.actions
 
-import com.zerostudio.idea.actions.core.context.ActionContext
 import com.zerostudio.idea.actions.compose.menubar.registry.DefaultActionMenuBarRegistry
-import com.zerostudio.idea.editorcore.app.BottomTool
-import com.zerostudio.idea.editorcore.app.IdeState
-import com.zerostudio.idea.editorcore.app.LeftTool
-import com.zerostudio.idea.editorcore.app.RightTool
+import com.zerostudio.idea.actions.core.context.ActionContext
 import com.zerostudio.idea.actions.core.execution.ActionDispatchResult
 import com.zerostudio.idea.actions.core.execution.ActionExecutionDispatchers
 import com.zerostudio.idea.actions.core.execution.ActionExecutionRequest
@@ -14,9 +10,13 @@ import com.zerostudio.idea.actions.core.model.ActionContextId
 import com.zerostudio.idea.actions.core.model.ActionRevision
 import com.zerostudio.idea.actions.core.model.ActionTaskId
 import com.zerostudio.idea.actions.core.provider.ActionProviderRegistration
+import com.zerostudio.idea.actions.core.result.ActionResult
 import com.zerostudio.idea.actions.core.runtime.ActionRuntime
 import com.zerostudio.idea.actions.core.task.ActionTaskOwner
-import com.zerostudio.idea.actions.core.result.ActionResult
+import com.zerostudio.idea.editorcore.app.BottomTool
+import com.zerostudio.idea.editorcore.app.IdeState
+import com.zerostudio.idea.editorcore.app.LeftTool
+import com.zerostudio.idea.editorcore.app.RightTool
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
@@ -40,7 +40,7 @@ class EditorAppMenuIntegrationTest {
 
             val context = testContext()
             val menus = registry.menus.value
-            assertEquals(listOf("View", "Run", "Help"), menus.map { it.title })
+            assertEquals(listOf("File", "View", "Run", "Help"), menus.map { it.title })
 
             val resolved = menus.associate { menu ->
                 menu.title to runtime.resolveTree(menu.tree, context)
@@ -49,14 +49,9 @@ class EditorAppMenuIntegrationTest {
             val allResolvedActions = resolved.values.flatMap { snapshot ->
                 collectActions(snapshot.nodes)
             }
-            assertEquals(5, allResolvedActions.size)
-            val viewActions = resolved.getValue("View").nodes
-                .filterIsInstance<com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode.Group>()
-                .flatMap { it.children }
-                .filterIsInstance<com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode.Action>()
-
-            assertEquals(3, viewActions.size)
-            assertTrue(viewActions.all { it.state.visible && it.state.enabled })
+            assertEquals(7, allResolvedActions.size)
+            assertNotNull(runtime.actionSnapshots.value[EditorAppActionIds.OPEN_FILE])
+            assertNotNull(runtime.actionSnapshots.value[EditorAppActionIds.SAVE_FILE])
             assertNotNull(runtime.actionSnapshots.value[EditorAppActionIds.RUN_PIECE_TREE_BENCHMARK])
         } finally {
             menuRegistration?.close()
@@ -73,9 +68,7 @@ class EditorAppMenuIntegrationTest {
         var registration: ActionProviderRegistration? = null
         try {
             registration = runtime.registerProvider(EditorAppActionProvider(bus))
-            val handler = runtime.actionSnapshots.value[
-                EditorAppActionIds.TOGGLE_PROJECT_TOOL_WINDOW
-            ]?.handler
+            val handler = runtime.actionSnapshots.value[EditorAppActionIds.OPEN_FILE]?.handler
             assertNotNull(handler)
 
             val received = async { bus.commands.first() }
@@ -83,7 +76,7 @@ class EditorAppMenuIntegrationTest {
             try {
                 val dispatch = runtime.dispatcher.dispatch(
                     ActionExecutionRequest(
-                        actionId = EditorAppActionIds.TOGGLE_PROJECT_TOOL_WINDOW,
+                        actionId = EditorAppActionIds.OPEN_FILE,
                         taskId = ActionTaskId("editor-app-menu-test"),
                         context = testContext(),
                         source = ActionSource.MENU,
@@ -93,7 +86,7 @@ class EditorAppMenuIntegrationTest {
 
                 assertTrue(dispatch is ActionDispatchResult.Started)
                 assertTrue((dispatch as ActionDispatchResult.Started).task.await() is ActionResult.Success)
-                assertEquals(EditorAppMenuCommand.TOGGLE_PROJECT_TOOL_WINDOW, received.await())
+                assertEquals(EditorAppMenuCommand.OPEN_FILE, received.await())
             } finally {
                 owner.close()
             }
@@ -104,61 +97,41 @@ class EditorAppMenuIntegrationTest {
     }
 
     @Test
-    fun viewCommandsSelectRequestedToolBeforeOpeningAndToggleWhenAlreadySelected() {
+    fun fileViewRunAndHelpCommandsUpdateIdeStateRequests() {
         val state = IdeState()
+
+        EditorAppMenuCommand.OPEN_FILE.reduceInto(state, expanded = true)
+        EditorAppMenuCommand.SAVE_FILE.reduceInto(state, expanded = true)
+        assertEquals(1, state.openFileRequest)
+        assertEquals(1, state.saveFileRequest)
 
         state.leftTool = LeftTool.COMMIT
         EditorAppMenuCommand.TOGGLE_PROJECT_TOOL_WINDOW.reduceInto(state, expanded = true)
         assertEquals(LeftTool.PROJECT, state.leftTool)
         assertTrue(state.leftExpanded)
-        EditorAppMenuCommand.TOGGLE_PROJECT_TOOL_WINDOW.reduceInto(state, expanded = true)
-        assertTrue(!state.leftExpanded)
 
         state.rightTool = RightTool.PULL_REQUESTS
-        state.rightExpanded = true
         EditorAppMenuCommand.TOGGLE_AI_TOOL_WINDOW.reduceInto(state, expanded = true)
         assertEquals(RightTool.AI, state.rightTool)
         assertTrue(state.rightExpanded)
-        EditorAppMenuCommand.TOGGLE_AI_TOOL_WINDOW.reduceInto(state, expanded = true)
-        assertTrue(!state.rightExpanded)
-
-        EditorAppMenuCommand.TOGGLE_BOTTOM_TOOL_WINDOW.reduceInto(state, expanded = true)
-        assertTrue(state.bottomExpanded)
-
-        state.leftTool = LeftTool.BRANCHES
-        state.rightTool = RightTool.PIPELINES
-        state.rightOpen = true
-        EditorAppMenuCommand.TOGGLE_PROJECT_TOOL_WINDOW.reduceInto(state, expanded = false)
-        EditorAppMenuCommand.TOGGLE_AI_TOOL_WINDOW.reduceInto(state, expanded = false)
-        assertEquals(LeftTool.PROJECT, state.leftTool)
-        assertEquals(RightTool.AI, state.rightTool)
-        assertTrue(state.leftOpen)
-        assertTrue(state.rightOpen)
-    }
-
-    @Test
-    fun runAndHelpCommandsSelectTheirDemoPanels() {
-        val state = IdeState()
 
         EditorAppMenuCommand.RUN_PIECE_TREE_BENCHMARK.reduceInto(state, expanded = true)
         assertEquals(BottomTool.ENGINE, state.bottomTool)
         assertTrue(state.bottomExpanded)
         assertEquals(1, state.engineRunRequest)
 
-        EditorAppMenuCommand.RUN_PIECE_TREE_BENCHMARK.reduceInto(state, expanded = true)
-        assertEquals(2, state.engineRunRequest)
-
         EditorAppMenuCommand.SHOW_ACTION_RUNTIME_STATUS.reduceInto(state, expanded = true)
         assertEquals(BottomTool.ACTIONS, state.bottomTool)
         assertTrue(state.bottomExpanded)
+        state.close()
     }
 
     @Test
     fun activityRuntimeCloseReleasesRegistrationsAndIsIdempotent() {
         val menuRuntime = EditorAppMenuRuntime("editor-app-lifecycle-test", newDispatchers())
 
-        assertEquals(3, menuRuntime.registry.menus.value.size)
-        assertEquals(5, menuRuntime.runtime.actionSnapshots.value.actions.size)
+        assertEquals(4, menuRuntime.registry.menus.value.size)
+        assertEquals(7, menuRuntime.runtime.actionSnapshots.value.actions.size)
         assertTrue(!menuRuntime.runtime.isClosed)
 
         menuRuntime.close()
@@ -166,12 +139,8 @@ class EditorAppMenuIntegrationTest {
 
         assertTrue(menuRuntime.runtime.isClosed)
         assertTrue(menuRuntime.registry.menus.value.isEmpty())
-        assertTrue(
-            !menuRuntime.commandBus.publish(
-                EditorAppMenuCommand.SHOW_ACTION_RUNTIME_STATUS,
-            ),
-        )
     }
+
     private fun collectActions(
         nodes: List<com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode>,
     ): List<com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode.Action> =

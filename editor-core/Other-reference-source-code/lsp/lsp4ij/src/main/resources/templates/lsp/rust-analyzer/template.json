@@ -1,0 +1,32 @@
+{
+  "id": "rust-analyzer",
+  "name": "Rust Language Server",
+  "language": "Rust",
+  "description": "The language server of the Rust project",
+  "lastChanged": "0.31.0",
+  "programArgs": {
+    "default": "rust-analyzer",
+    "windows": "rust-analyzer.exe"
+  },
+  "expandConfiguration": true,
+  "fileTypeMappings": [
+    {
+      "fileType": {
+        "name": "Rust",
+        "patterns": [
+          "*.rs"
+        ]
+      },
+      "languageId": "rust"
+    },
+    {
+      "fileType": {
+        "name": "ra_syntax_tree",
+        "patterns": [
+          "*.rast"
+        ]
+      },
+      "languageId": "ra_syntax_tree"
+    }
+  ]
+}

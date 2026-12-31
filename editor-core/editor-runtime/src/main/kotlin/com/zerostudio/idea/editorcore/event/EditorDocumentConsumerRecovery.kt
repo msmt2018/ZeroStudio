@@ -15,6 +15,7 @@ import com.zerostudio.idea.flow.event.editor.recovery.ResyncResult
 import com.zerostudio.idea.flow.event.editor.stream.DocumentChangeStream
 import com.zerostudio.idea.flow.event.editor.stream.DocumentConsumerCursor
 import com.zerostudio.idea.flow.event.editor.stream.DocumentConsumerRegistration
+import com.zerostudio.idea.flow.event.editor.stream.DocumentStreamLifecycle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import java.util.UUID
@@ -139,12 +140,19 @@ internal class EditorDocumentConsumerRecovery(
     sequence: com.zerostudio.idea.flow.event.editor.identity.DocumentSequence,
   ) {
     val observed = stream.state.value
-    if (observed.lastCommittedRevision < revision || observed.lastCommittedSequence < sequence) {
+    if (
+      observed.lifecycle != DocumentStreamLifecycle.CLOSED &&
+      (observed.lastCommittedRevision < revision || observed.lastCommittedSequence < sequence)
+    ) {
       stream.state.first { state ->
-        state.lastCommittedRevision >= revision && state.lastCommittedSequence >= sequence
+        state.lifecycle == DocumentStreamLifecycle.CLOSED ||
+          (state.lastCommittedRevision >= revision && state.lastCommittedSequence >= sequence)
       }
     }
     val head = stream.state.value
+    check(head.lifecycle != DocumentStreamLifecycle.CLOSED) {
+      "Producer stream closed before reaching snapshot revision ${revision.value}"
+    }
     check(head.lastCommittedRevision == revision && head.lastCommittedSequence == sequence) {
       "The acquired snapshot is stale relative to the committed stream head; acquire a newer snapshot"
     }

@@ -1,0 +1,274 @@
+/*******************************************************************************
+ * Copyright (c) 2025 Red Hat, Inc.
+ * Distributed under license by Red Hat, Inc. All rights reserved.
+ * This program is made available under the terms of the
+ * Eclipse Public License v2.0 which accompanies this distribution,
+ * and is available at http://www.eclipse.org/legal/epl-v20.html
+ *
+ * Contributors:
+ * Red Hat, Inc. - initial API and implementation
+ ******************************************************************************/
+package com.redhat.devtools.lsp4ij.dap.console;
+
+import com.intellij.execution.impl.ConsoleState;
+import com.intellij.execution.impl.ConsoleViewImpl;
+import com.intellij.execution.impl.ConsoleViewRunningState;
+import com.intellij.execution.process.ProcessHandler;
+import com.intellij.execution.ui.ConsoleViewContentType;
+import com.intellij.openapi.actionSystem.ActionManager;
+import com.intellij.openapi.actionSystem.AnAction;
+import com.intellij.openapi.editor.Editor;
+import com.intellij.openapi.editor.actions.ScrollToTheEndToolbarAction;
+import com.intellij.openapi.project.Project;
+import com.intellij.psi.search.GlobalSearchScope;
+import com.redhat.devtools.lsp4ij.console.actions.AutoFoldingAction;
+import com.redhat.devtools.lsp4ij.console.actions.LSPClearConsoleAction;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.TestOnly;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+
+/**
+ * The console of a debug session, which folds the groups of the DAP output events. The DAP messages are in a console of
+ * their own, {@link DAPTraceConsoleView}.
+ */
+public class DAPConsoleView extends ConsoleViewImpl {
+
+    // The folding of the groups of the DAP output events
+    private final DAPOutputGroupFolding outputGroupFolding = new DAPOutputGroupFolding();
+
+    private volatile @Nullable Consumer<String> inputHandler;
+    // Whether the standard output of the debug adapter's process is the channel of the DAP messages, which only the DAP
+    // client reads, as for a debug adapter that talks over its process's stdio
+    private volatile boolean stdioTransport;
+    // Set by dispose(): ConsoleViewImpl doesn't say whether it is disposed, and Disposer.isDisposed is deprecated
+    private volatile boolean disposed;
+
+    public DAPConsoleView(@NotNull Project project,
+                          @NotNull GlobalSearchScope searchScope,
+                          boolean viewer,
+                          boolean usePredefinedMessageFilter) {
+        super(project, searchScope, viewer, new DAPConsoleState(), usePredefinedMessageFilter);
+    }
+
+    /**
+     * Sets what takes each line typed in the console, without its line end, such as the debug session, which
+     * evaluates it. Without one, the console takes no input, since a debug adapter's process input can be the debug
+     * protocol's channel.
+     *
+     * @param inputHandler what takes each typed line, or null for no input.
+     */
+    public void setInputHandler(@Nullable Consumer<String> inputHandler) {
+        this.inputHandler = inputHandler;
+    }
+
+    /**
+     * Returns what takes each line typed in the console, as a test types one.
+     */
+    @TestOnly
+    public @Nullable Consumer<String> getInputHandler() {
+        return inputHandler;
+    }
+
+    /**
+     * Sets that the debug adapter talks over a socket, so that its process output carries no DAP messages: it is the
+     * adapter's own output, or the debugged program's, such as the output of the program that Delve runs, and the
+     * console prints it as it is.
+     */
+    public void setSocketTransport() {
+        this.stdioTransport = false;
+    }
+
+    /**
+     * Sets that the debug adapter talks over its process's stdio, so that the standard output of its process is the
+     * channel of the DAP messages, which only the DAP client reads: the console no longer prints it, as VS Code doesn't
+     * (#2494). The DAP client reads the standard output from now on, so what the debug adapter wrote before, while it
+     * started, is no DAP message, and stays in the console. The standard error of the process, LSP4IJ's own messages and
+     * the program's output, which the debug adapter sends with 'output' events, are printed as before.
+     */
+    public void setStdioTransport() {
+        this.stdioTransport = true;
+    }
+
+    private static class DAPConsoleState extends ConsoleState.NotStartedStated {
+
+        @Override
+        public @NotNull ConsoleState attachTo(@NotNull ConsoleViewImpl console, @NotNull ProcessHandler processHandler) {
+            // The process's output is shown; its input, which can be the debug protocol's channel, takes nothing
+            var running = new ConsoleViewRunningState(console, processHandler, this, true, false);
+            return console instanceof DAPConsoleView dapConsole ?
+                    new InputState(running, () -> dapConsole.inputHandler) : running;
+        }
+    }
+
+    /**
+     * The state of a console attached to a process, which hands each line typed in the console to the console's input
+     * handler, if it has one, and is the given running state otherwise.
+     */
+    static class InputState extends ConsoleState {
+
+        private final ConsoleState running;
+        private final Supplier<@Nullable Consumer<String>> inputHandler;
+        private final StringBuilder typed = new StringBuilder();
+
+        InputState(@NotNull ConsoleState running, @NotNull Supplier<@Nullable Consumer<String>> inputHandler) {
+            this.running = running;
+            this.inputHandler = inputHandler;
+        }
+
+        @Override
+        public synchronized void sendUserInput(@NotNull String input) throws IOException {
+            var handler = inputHandler.get();
+            if (handler == null) {
+                running.sendUserInput(input);
+                return;
+            }
+            // A line not ended yet waits for its end
+            typed.append(input);
+            for (int end = typed.indexOf("\n"); end >= 0; end = typed.indexOf("\n")) {
+                int lineEnd = end > 0 && typed.charAt(end - 1) == '\r' ? end - 1 : end;
+                String line = typed.substring(0, lineEnd);
+                typed.delete(0, end + 1);
+                handler.accept(line);
+            }
+        }
+
+        @Override
+        public @NotNull ConsoleState attachTo(@NotNull ConsoleViewImpl console, @NotNull ProcessHandler processHandler) {
+            return dispose().attachTo(console, processHandler);
+        }
+
+        @Override
+        public @NotNull ConsoleState dispose() {
+            return running.dispose();
+        }
+
+        @Override
+        public boolean isFinished() {
+            return running.isFinished();
+        }
+
+        @Override
+        public boolean isRunning() {
+            return running.isRunning();
+        }
+
+        @Override
+        public boolean isCommandLine(@NotNull String line) {
+            return running.isCommandLine(line);
+        }
+    }
+
+    /**
+     * Prints text which is not the debug adapter's process output, such as LSP4IJ's own messages, the output of DAP
+     * 'output' events and the result of an evaluation typed in the console, which
+     * {@link #print(String, ConsoleViewContentType)} must not take for the DAP messages of a debug adapter that talks
+     * over its process's stdio.
+     *
+     * @param text        the text.
+     * @param contentType the console content type.
+     */
+    public void printUnfiltered(@NotNull String text, @NotNull ConsoleViewContentType contentType) {
+        super.print(text, contentType);
+    }
+
+    /**
+     * Prints the given text, as the process output of the debug adapter which the console is attached to comes, except
+     * its standard output once the debug adapter talks over its process's stdio (see {@link #setStdioTransport()}):
+     * that is the channel of the DAP messages, which only the DAP client reads, whatever the trace setting. A message
+     * of any size arrives in pieces of the process output that don't follow the messages, so no piece of it is printed
+     * (#2494).
+     *
+     * @param text        the text.
+     * @param contentType the console content type.
+     */
+    @Override
+    public void print(@NotNull String text, @NotNull ConsoleViewContentType contentType) {
+        if (stdioTransport && contentType == ConsoleViewContentType.NORMAL_OUTPUT) {
+            return;
+        }
+        super.print(text, contentType);
+    }
+
+    @Override
+    public AnAction @NotNull [] createConsoleActions() {
+        // Don't call super.createConsoleActions() to avoid having some action like previous occurrence that we don't need.
+        List<AnAction> consoleActions = new ArrayList<>();
+        var editor = getEditor();
+        if (editor != null) {
+            consoleActions.add(new AutoFoldingAction(editor));
+            consoleActions.add(new ScrollToTheEndToolbarAction(editor));
+        }
+        consoleActions.add(ActionManager.getInstance().getAction("Print"));
+        consoleActions.add(new LSPClearConsoleAction(this));
+        return consoleActions.toArray(AnAction.EMPTY_ARRAY);
+    }
+
+    @Override
+    protected void updateFoldings(int startLine, int endLine) {
+        super.updateFoldings(startLine, endLine);
+        var groupsEditor = getEditor();
+        if (groupsEditor != null) {
+            // The groups of DAP output which go on fold the lines that came
+            outputGroupFolding.update(groupsEditor);
+        }
+    }
+
+    /**
+     * Starts a group of the output of the given DAP session, whose header is the last line printed: the lines which the
+     * session prints until the end of the group fold under it, as VS Code shows the groups of {@code console.group()}.
+     * Called on the EDT, in the order of the prints.
+     *
+     * @param session   the DAP session.
+     * @param collapsed true if the group starts collapsed ({@code startCollapsed}), and false otherwise.
+     */
+    public void startOutputGroup(@NotNull Object session, boolean collapsed) {
+        var editor = getEditorWithOutput();
+        if (editor != null) {
+            outputGroupFolding.start(editor, session, collapsed);
+        }
+    }
+
+    /**
+     * Ends the innermost group of the output of the given DAP session, whose last line is the last line printed.
+     * Called on the EDT, in the order of the prints.
+     *
+     * @param session the DAP session.
+     */
+    public void endOutputGroup(@NotNull Object session) {
+        var editor = getEditorWithOutput();
+        if (editor != null) {
+            outputGroupFolding.end(editor, session);
+        }
+    }
+
+    /**
+     * Returns the editor of the console once the output printed so far is in its document, and null when the console
+     * has none, as once it is disposed. A console that isn't shown yet has no editor, which its component creates: a
+     * group then has its lines, and one that starts collapsed is folded once the console is shown.
+     */
+    private @Nullable Editor getEditorWithOutput() {
+        if (getEditor() == null && !disposed) {
+            getComponent();
+        }
+        flushDeferredText();
+        return getEditor();
+    }
+
+    @Override
+    public void dispose() {
+        disposed = true;
+        super.dispose();
+    }
+
+    @Override
+    protected void doClear() {
+        outputGroupFolding.clear();
+        super.doClear();
+    }
+}

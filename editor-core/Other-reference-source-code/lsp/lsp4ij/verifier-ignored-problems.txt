@@ -1,0 +1,7 @@
+// The notebook module is compiled against the Notebook Files plugin of IntelliJ 2025.3, and its classes are loaded
+// only with that plugin (plugin-notebook.xml), which IntelliJ IDEA doesn't bundle from 2026.2 on, nor IntelliJ IDEA
+// Community: there, the verifier finds none of its classes.
+// These entries aren't limited to an IDE version: NotebookSupport turns notebooks off if a later IDE breaks the API.
+com.redhat.devtools.lsp4ij:Access to unresolved class com\.intellij\.notebooks\.jupyter\.core\.jupyter\.CellType.*
+com.redhat.devtools.lsp4ij:Package 'com\.intellij\.notebooks\.visualization' is not found.*
+com.redhat.devtools.lsp4ij:Invocation of unresolved method com\.intellij\.notebooks\.visualization\.NotebookCellLines\.Interval\.getType\(\).*

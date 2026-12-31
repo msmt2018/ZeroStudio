@@ -1,0 +1,60 @@
+{
+  "id": "gopls",
+  "name": "Go Language Server",
+  "language": "Go",
+  "description": "The language server of the Go team, which go install installs",
+  "lastChanged": "0.31.0",
+  "programArgs": {
+    "default": "gopls -mode=stdio",
+    "windows": "gopls -mode=stdio"
+  },
+  "expandConfiguration": false,
+  "fileTypeMappings": [
+    {
+      "fileType": {
+        "name": "Go",
+        "patterns": [
+          "*.go"
+        ]
+      },
+      "languageId": "go"
+    },
+    {
+      "fileType": {
+        "name": "Go Module File",
+        "patterns": [
+          "go.mod"
+        ]
+      },
+      "languageId": "go.mod"
+    },
+    {
+      "fileType": {
+        "name": "Go Work File",
+        "patterns": [
+          "go.work"
+        ]
+      },
+      "languageId": "go.work"
+    },
+    {
+      "fileType": {
+        "name": "Go Checksum File",
+        "patterns": [
+          "go.sum"
+        ]
+      },
+      "languageId": "go.sum"
+    },
+    {
+      "fileType": {
+        "name": "Go Template File",
+        "patterns": [
+          "*.tmpl",
+          "*.gotmpl"
+        ]
+      },
+      "languageId": "gotmpl"
+    }
+  ]
+}

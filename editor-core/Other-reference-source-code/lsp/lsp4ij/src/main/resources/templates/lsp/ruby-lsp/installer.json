@@ -1,0 +1,39 @@
+{
+  "id": "ruby-lsp",
+  "name": "Ruby LSP",
+  "scope": "global",
+  "executeOnStartServer": false,
+  "check": {
+    "exec": {
+      "name": "Trying current command",
+      "command": "${server.command}",
+      "timeout": 2000,
+      "onSuccess": {
+        "initialize": {
+          "name": "Check that ruby-lsp starts"
+        }
+      }
+    }
+  },
+  "run": {
+    "exec": {
+      "name": "Install Ruby LSP",
+      "ignoreStderr": true,
+      "command": "gem install ruby-lsp"
+    }
+  },
+  "start": {
+    "checkRuntime": {
+      "name": "Check that Ruby runs where ruby-lsp starts",
+      "runtime": "Ruby",
+      "url": "https://www.ruby-lang.org/en/downloads/",
+      "program": "ruby",
+      "command": "\"${runtime.program}\" --version",
+      "version": ">=3.0",
+      "versionManagers": {
+        "mise": "ruby",
+        "asdf": "ruby"
+      }
+    }
+  }
+}

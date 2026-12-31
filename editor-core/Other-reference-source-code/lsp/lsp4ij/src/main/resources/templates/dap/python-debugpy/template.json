@@ -1,0 +1,33 @@
+{
+  "id": "python-debugpy",
+  "name": "Python - Debugpy",
+  "language": "Python",
+  "type": "debugpy",
+  "description": "The Python debugger of Microsoft",
+  "lastChanged": "0.31.0",
+  "launch": {
+    "windows": "python -m debugpy.adapter",
+    "default": "python3 -m debugpy.adapter"
+  },
+  "attach": {
+    "address": "$connect.host",
+    "port": "$connect.port"
+  },
+  "fileTypeMappings": [
+    {
+      "fileType": {
+        "patterns": [
+          "*.py",
+          "*.rpy",
+          "*.pyw",
+          "*.cpy",
+          "*.gyp",
+          "*.gypi",
+          "*.pyi",
+          "*.ipy",
+          "*.pyt"
+        ]
+      }
+    }
+  ]
+}

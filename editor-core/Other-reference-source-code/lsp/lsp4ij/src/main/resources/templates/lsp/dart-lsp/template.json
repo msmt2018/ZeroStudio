@@ -1,0 +1,22 @@
+{
+  "id": "dart-lsp",
+  "name": "Dart LSP server",
+  "language": "Dart",
+  "type": "Dart analysis server",
+  "description": "The analysis server of the Dart SDK, which talks LSP",
+  "lastChanged": "0.31.0",
+  "programArgs": {
+    "default": "dart language-server"
+  },
+  "expandConfiguration": true,
+  "fileTypeMappings": [
+    {
+      "fileType": {
+        "patterns": [
+          "*.dart"
+        ]
+      },
+      "languageId": "dart"
+    }
+  ]
+}

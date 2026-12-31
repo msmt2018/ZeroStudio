@@ -1,0 +1,82 @@
+{
+  "id": "sourcekit-lsp",
+  "name": "SourceKit-LSP",
+  "language": "Swift, C, C++, Objective-C",
+  "description": "The language server of Swift, from the Swift toolchain",
+  "lastChanged": "0.31.0",
+  "programArgs": {
+    "default": "sourcekit-lsp"
+  },
+  "expandConfiguration": true,
+  "fileTypeMappings": [
+    {
+      "fileType": {
+        "name": "C++"
+      },
+      "languageId": "cpp"
+    },
+    {
+      "fileType": {
+        "patterns": [
+          "*.swiftinterface",
+          "*.swift"
+        ]
+      },
+      "languageId": "swift"
+    },
+    {
+      "fileType": {
+        "patterns": [
+          "*.m"
+        ]
+      },
+      "languageId": "objective-c"
+    },
+    {
+      "fileType": {
+        "patterns": [
+          "*.mm"
+        ]
+      },
+      "languageId": "objective-cpp"
+    },
+    {
+      "fileType": {
+        "patterns": [
+          "*.c",
+          "*.i"
+        ]
+      },
+      "languageId": "c"
+    },
+    {
+      "fileType": {
+        "patterns": [
+          "*.cpp",
+          "*.cppm",
+          "*.cc",
+          "*.ccm",
+          "*.cxx",
+          "*.cxxm",
+          "*.c++",
+          "*.c++m",
+          "*.hpp",
+          "*.hh",
+          "*.hxx",
+          "*.h++",
+          "*.h",
+          "*.ii",
+          "*.ino",
+          "*.inl",
+          "*.ipp",
+          "*.ixx",
+          "*.tpp",
+          "*.txx",
+          "*.hpp.in",
+          "*.h.in"
+        ]
+      },
+      "languageId": "cpp"
+    }
+  ]
+}

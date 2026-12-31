@@ -1,0 +1,56 @@
+{
+  "id": "camel-lsp-server",
+  "name": "Camel Language Server",
+  "minLsp4ijVersion": "0.31.1",
+  "executeOnStartServer": false,
+  "check": {
+    "fileExists": {
+      "name": "Check if Camel Language Server is installed",
+      "file": "${serverDist}/camel-lsp-server*.jar",
+      "onSuccess": {
+        "replaceTemplateCommand": {
+          "name": "Configure Camel Language Server command",
+          "templateCommand": "java -jar \"$USER_HOME$/.lsp4ij/lsp/camel-lsp-server/camel-lsp-server.jar\"",
+          "command": "java -jar \"${check.file}\""
+        }
+      }
+    }
+  },
+  "run": {
+    "download": {
+      "name": "Download Camel Language Server",
+      "maven": {
+        "groupId": "com.github.camel-tooling",
+        "artifactId": "camel-lsp-server"
+      },
+      "url": "https://repo1.maven.org/maven2/com/github/camel-tooling/camel-lsp-server/1.38.0/camel-lsp-server-1.38.0.jar",
+      "output": {
+        "dir": "${serverDist}",
+        "file": {
+          "name": "camel-lsp-server.jar"
+        }
+      },
+      "onSuccess": {
+        "configureServer": {
+          "name": "Configure Camel Language Server command",
+          "command": "java -jar \"${output.dir}/${output.file.name}\"",
+          "update": true
+        }
+      }
+    }
+  },
+  "start": {
+    "checkRuntime": {
+      "name": "Check that Java runs where camel-lsp-server starts",
+      "runtime": "Java",
+      "url": "https://adoptium.net/",
+      "program": "java",
+      "command": "\"${runtime.program}\" -version",
+      "version": ">=17",
+      "versionManagers": {
+        "mise": "java",
+        "asdf": "java"
+      }
+    }
+  }
+}

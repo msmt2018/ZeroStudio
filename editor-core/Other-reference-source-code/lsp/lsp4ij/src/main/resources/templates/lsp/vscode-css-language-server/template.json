@@ -1,0 +1,51 @@
+{
+  "id": "vscode-css-language-server",
+  "name": "CSS Language Server",
+  "language": "CSS, LESS, SCSS",
+  "type": "VS Code",
+  "description": "The CSS language server of Visual Studio Code, for CSS, LESS and SCSS",
+  "lastChanged": "0.31.2",
+  "programArgs": {
+    "default": "node \"$USER_HOME$/.lsp4ij/lsp/vscode-langservers-extracted/node_modules/vscode-langservers-extracted/lib/css-language-server/node/cssServerMain.js\" --stdio"
+  },
+  "transports": [
+    {
+      "mode": "stdio",
+      "argument": "--stdio"
+    },
+    {
+      "mode": "startAndAccept",
+      "argument": "--socket=${port}"
+    }
+  ],
+  "expandConfiguration": true,
+  "fileTypeMappings": [
+    {
+      "fileType": {
+        "name": "CSS",
+        "patterns": [
+          "*.css"
+        ]
+      },
+      "languageId": "css"
+    },
+    {
+      "fileType": {
+        "name": "LESS",
+        "patterns": [
+          "*.less"
+        ]
+      },
+      "languageId": "less"
+    },
+    {
+      "fileType": {
+        "name": "SCSS",
+        "patterns": [
+          "*.scss"
+        ]
+      },
+      "languageId": "scss"
+    }
+  ]
+}

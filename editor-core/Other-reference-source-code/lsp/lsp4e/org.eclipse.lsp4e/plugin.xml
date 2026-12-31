@@ -1,0 +1,1385 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?eclipse version="3.4"?>
+<plugin>
+   <extension-point id="languageServer" name="Language Server" schema="schema/languageServer.exsd" />
+   <extension-point id="symbolIconsProvider" name="Symbol Icons Provider" schema="schema/symbolIconsProvider.exsd"/>
+   <extension-point id="inlineCompletion" name="Inline Completion" schema="schema/inlineCompletion.exsd"/>
+
+   <!-- ===================================== -->
+   <!-- Setup Text Doc To LS Connection       -->
+   <!-- ===================================== -->
+   <extension point="org.eclipse.core.filebuffers.documentSetup">
+      <participant
+            class="org.eclipse.lsp4e.ConnectDocumentToLanguageServerSetupParticipant"
+            contentTypeId="org.eclipse.core.runtime.text" />
+   </extension>
+
+
+   <!-- ===================================== -->
+   <!-- Key Bindings                          -->
+   <!-- ===================================== -->
+   <extension point="org.eclipse.ui.bindings">
+      <!-- goto symbols -->
+      <key sequence="M1+O"
+            commandId="org.eclipse.lsp4e.symbolInFile"
+            contextId="org.eclipse.ui.textEditorScope"
+            schemeId="org.eclipse.ui.defaultAcceleratorConfiguration" />
+      <key sequence="M1+M2+T"
+            commandId="org.eclipse.lsp4e.symbolInWorkspace"
+            contextId="org.eclipse.ui.contexts.window"
+            schemeId="org.eclipse.ui.defaultAcceleratorConfiguration" />
+
+      <!-- formatting -->
+      <key sequence="M1+M2+F"
+            commandId="org.eclipse.lsp4e.format"
+            contextId="org.eclipse.ui.textEditorScope"
+            schemeId="org.eclipse.ui.defaultAcceleratorConfiguration" />
+
+      <!-- refactoring -->
+      <key sequence="M2+M3+R"
+            commandId="org.eclipse.ui.edit.rename"
+            contextId="org.eclipse.ui.genericeditor.genericEditorContext"
+            schemeId="org.eclipse.ui.defaultAcceleratorConfiguration" />
+
+      <!-- edit -->
+      <key sequence="M2+M3+ARROW_UP"
+            contextId="org.eclipse.ui.genericeditor.genericEditorContext"
+            commandId="org.eclipse.lsp4e.selectionRange.up"
+            schemeId="org.eclipse.ui.defaultAcceleratorConfiguration" />
+      <key sequence="M2+M3+ARROW_DOWN"
+            contextId="org.eclipse.ui.genericeditor.genericEditorContext"
+            commandId="org.eclipse.lsp4e.selectionRange.down"
+            schemeId="org.eclipse.ui.defaultAcceleratorConfiguration" />
+
+      <key sequence="M1+T"
+            commandId="org.eclipse.lsp4e.typeHierarchy"
+            contextId="org.eclipse.ui.textEditorScope"
+            schemeId="org.eclipse.ui.defaultAcceleratorConfiguration" />
+      <key sequence="F4"
+            commandId="org.eclipse.lsp4e.openTypeHierarchy"
+            contextId="org.eclipse.ui.genericeditor.genericEditorContext"
+            schemeId="org.eclipse.ui.defaultAcceleratorConfiguration" />
+      <key sequence="Ctrl+Alt+H"
+            commandId="org.eclipse.lsp4e.openCallHierarchy"
+            contextId="org.eclipse.ui.genericeditor.genericEditorContext"
+            schemeId="org.eclipse.ui.defaultAcceleratorConfiguration" />
+   </extension>
+
+
+   <!-- ===================================== -->
+   <!-- Resource Markers                      -->
+   <!-- ===================================== -->
+   <!-- Extension point will ideally be "org.eclipse.text...." because
+   the feature should be part of the generic text editor -->
+   <extension point="org.eclipse.core.resources.markers"
+         id="diagnostic"
+         name="%markers.name">
+      <super type="org.eclipse.core.resources.problemmarker" />
+   </extension>
+   <extension point="org.eclipse.core.resources.markers"
+         id="org.eclipse.lsp4e.diagnostic.hint"
+         name="%markers.hint.name">
+      <super type="org.eclipse.lsp4e.diagnostic" />
+   </extension>
+
+   <extension point="org.eclipse.ui.ide.markerResolution">
+      <markerResolutionGenerator
+            class="org.eclipse.lsp4e.operations.codeactions.LSPCodeActionMarkerResolution"
+            markerType="org.eclipse.lsp4e.diagnostic"
+            matchChildren="true" />
+   </extension>
+
+
+   <!-- ===================================== -->
+   <!-- LSP4E Categories                      -->
+   <!-- ===================================== -->
+   <extension point="org.eclipse.ui.views">
+      <category
+            id="org.eclipse.lsp4e.views"
+            name="%viewsCategory.name" />
+   </extension>
+   <extension point="org.eclipse.ui.commands">
+      <category
+            id="org.eclipse.lsp4e.category"
+            name="%commands.category.name" />
+   </extension>
+
+
+   <!-- ===================================== -->
+   <!-- Dark Theme                            -->
+   <!-- ===================================== -->
+   <extension point="org.eclipse.e4.ui.css.swt.theme">
+      <stylesheet uri="resources/css/dark.css">
+         <themeid refid="org.eclipse.e4.ui.css.theme.e4_dark" />
+      </stylesheet>
+   </extension>
+
+
+   <!-- ===================================== -->
+   <!-- Preferences                           -->
+   <!-- ===================================== -->
+   <extension point="org.eclipse.ui.preferencePages">
+      <page
+            class="org.eclipse.lsp4e.ui.LanguageServerPreferencePage"
+            id="org.eclipse.lsp4e.preferences"
+            name="%languageservers.preferences.page" />
+      <page
+            category="org.eclipse.lsp4e.preferences"
+            class="org.eclipse.lsp4e.ui.LoggingPreferencePage"
+            id="org.eclipse.lsp4e.preferences.logging"
+            name="%languageservers.preferences.logging.page" />
+   </extension>
+
+
+   <!-- ===================================== -->
+   <!-- Folding Support                       -->
+   <!-- ===================================== -->
+   <extension point="org.eclipse.ui.preferencePages">
+      <page
+            category="org.eclipse.lsp4e.preferences"
+            class="org.eclipse.lsp4e.ui.FoldingPreferencePage"
+            id="org.eclipse.lsp4e.preferences.folding"
+            name="%languageservers.preferences.folding.page" />
+      <page
+            category="org.eclipse.lsp4e.preferences"
+            class="org.eclipse.lsp4e.ui.InlineCompletionPreferencePage"
+            id="org.eclipse.lsp4e.preferences.inlineCompletion"
+            name="%languageservers.preferences.inlineCompletion.page" />
+      <page
+            category="org.eclipse.lsp4e.preferences"
+            class="org.eclipse.lsp4e.ui.FormatterPreferencePage"
+            id="org.eclipse.lsp4e.preferences.formatter"
+            name="%languageservers.preferences.formatter.page">
+      </page>
+   </extension>
+
+   <extension point="org.eclipse.core.runtime.preferences">
+      <initializer class="org.eclipse.lsp4e.ui.FoldingPreferencePage$PreferenceInitializer"/>
+      <initializer class="org.eclipse.lsp4e.ui.InlineCompletionPreferencePage$PreferenceInitializer"/>
+      <initializer
+            class="org.eclipse.lsp4e.operations.linkedediting.LSPLinkedEditingBase$PreferenceInitializer">
+      </initializer>
+      <initializer
+            class="org.eclipse.lsp4e.operations.rename.LSPInlineRenameLinkedMode$PreferenceInitializer">
+      </initializer>
+   </extension>
+
+   <extension point="org.eclipse.ui.genericeditor.foldingReconcilers">
+      <foldingReconcilingStrategy
+            class="org.eclipse.lsp4e.operations.folding.LSPFoldingReconcilingStrategy"
+            contentType="org.eclipse.core.runtime.text">
+         <enabledWhen>
+            <reference definitionId="org.eclipse.lsp4e.editorHasLanguageServer" />
+         </enabledWhen>
+      </foldingReconcilingStrategy>
+   </extension>
+
+   <!-- inline completion: commands, handlers, key bindings -->
+   <extension point="org.eclipse.ui.contexts">
+      <context
+            id="org.eclipse.lsp4e.inlineCompletion.visible"
+            name="%context.inlineCompletion.visible.name"
+            description="%context.inlineCompletion.visible.description"
+            parentId="org.eclipse.ui.textEditorScope" />
+   </extension>
+   <extension point="org.eclipse.ui.commands">
+      <command
+            categoryId="org.eclipse.lsp4e.inlineCompletion.category"
+            id="org.eclipse.lsp4e.inlineCompletion.trigger"
+            name="%command.inlineCompletion.trigger.name" />
+      <command
+            categoryId="org.eclipse.lsp4e.inlineCompletion.category"
+            id="org.eclipse.lsp4e.inlineCompletion.next"
+            name="%command.inlineCompletion.next.name" />
+      <command
+            categoryId="org.eclipse.lsp4e.inlineCompletion.category"
+            id="org.eclipse.lsp4e.inlineCompletion.previous"
+            name="%command.inlineCompletion.previous.name" />
+      <command
+            categoryId="org.eclipse.lsp4e.inlineCompletion.category"
+            id="org.eclipse.lsp4e.inlineCompletion.accept"
+            name="%command.inlineCompletion.accept.name" />
+      <command
+            categoryId="org.eclipse.lsp4e.inlineCompletion.category"
+            id="org.eclipse.lsp4e.inlineCompletion.acceptNextWord"
+            name="%command.inlineCompletion.acceptNextWord.name" />
+      <command
+            categoryId="org.eclipse.lsp4e.inlineCompletion.category"
+            id="org.eclipse.lsp4e.inlineCompletion.acceptNextLine"
+            name="%command.inlineCompletion.acceptNextLine.name" />
+      <command
+            categoryId="org.eclipse.lsp4e.inlineCompletion.category"
+            id="org.eclipse.lsp4e.inlineCompletion.dismiss"
+            name="%command.inlineCompletion.dismiss.name" />
+      <command
+            categoryId="org.eclipse.lsp4e.inlineCompletion.category"
+            defaultHandler="org.eclipse.lsp4e.operations.inlinecompletion.internal.InlineCompletionHandlers$ToggleTriggerMode"
+            id="org.eclipse.lsp4e.inlineCompletion.toggleTriggerMode"
+            name="%command.inlineCompletion.toggleTriggerMode.name" />
+   </extension>
+   <extension point="org.eclipse.ui.handlers">
+      <handler
+            class="org.eclipse.lsp4e.operations.inlinecompletion.internal.InlineCompletionHandlers$Trigger"
+            commandId="org.eclipse.lsp4e.inlineCompletion.trigger">
+         <activeWhen>
+            <or>
+               <reference definitionId="org.eclipse.lsp4e.textSelectionHasLanguageServer" />
+               <reference definitionId="org.eclipse.lsp4e.editorHasLanguageServer" />
+            </or>
+         </activeWhen>
+      </handler>
+      <handler
+            class="org.eclipse.lsp4e.operations.inlinecompletion.internal.InlineCompletionHandlers$Next"
+            commandId="org.eclipse.lsp4e.inlineCompletion.next">
+         <activeWhen>
+            <or>
+               <reference definitionId="org.eclipse.lsp4e.textSelectionHasLanguageServer" />
+               <reference definitionId="org.eclipse.lsp4e.editorHasLanguageServer" />
+            </or>
+         </activeWhen>
+      </handler>
+      <handler
+            class="org.eclipse.lsp4e.operations.inlinecompletion.internal.InlineCompletionHandlers$Previous"
+            commandId="org.eclipse.lsp4e.inlineCompletion.previous">
+         <activeWhen>
+            <or>
+               <reference definitionId="org.eclipse.lsp4e.textSelectionHasLanguageServer" />
+               <reference definitionId="org.eclipse.lsp4e.editorHasLanguageServer" />
+            </or>
+         </activeWhen>
+      </handler>
+      <handler
+            class="org.eclipse.lsp4e.operations.inlinecompletion.internal.InlineCompletionHandlers$Accept"
+            commandId="org.eclipse.lsp4e.inlineCompletion.accept">
+         <activeWhen>
+            <or>
+               <reference definitionId="org.eclipse.lsp4e.textSelectionHasLanguageServer" />
+               <reference definitionId="org.eclipse.lsp4e.editorHasLanguageServer" />
+            </or>
+         </activeWhen>
+      </handler>
+      <handler
+            class="org.eclipse.lsp4e.operations.inlinecompletion.internal.InlineCompletionHandlers$AcceptNextWord"
+            commandId="org.eclipse.lsp4e.inlineCompletion.acceptNextWord">
+         <activeWhen>
+            <or>
+               <reference definitionId="org.eclipse.lsp4e.textSelectionHasLanguageServer" />
+               <reference definitionId="org.eclipse.lsp4e.editorHasLanguageServer" />
+            </or>
+         </activeWhen>
+      </handler>
+      <handler
+            class="org.eclipse.lsp4e.operations.inlinecompletion.internal.InlineCompletionHandlers$AcceptNextLine"
+            commandId="org.eclipse.lsp4e.inlineCompletion.acceptNextLine">
+         <activeWhen>
+            <or>
+               <reference definitionId="org.eclipse.lsp4e.textSelectionHasLanguageServer" />
+               <reference definitionId="org.eclipse.lsp4e.editorHasLanguageServer" />
+            </or>
+         </activeWhen>
+      </handler>
+      <handler
+            class="org.eclipse.lsp4e.operations.inlinecompletion.internal.InlineCompletionHandlers$Dismiss"
+            commandId="org.eclipse.lsp4e.inlineCompletion.dismiss">
+         <activeWhen>
+            <or>
+               <reference definitionId="org.eclipse.lsp4e.textSelectionHasLanguageServer" />
+               <reference definitionId="org.eclipse.lsp4e.editorHasLanguageServer" />
+            </or>
+         </activeWhen>
+      </handler>
+   </extension>
+   <extension point="org.eclipse.ui.bindings">
+      <key sequence="M3+\"
+            commandId="org.eclipse.lsp4e.inlineCompletion.trigger"
+            contextId="org.eclipse.ui.textEditorScope"
+            schemeId="org.eclipse.ui.defaultAcceleratorConfiguration" />
+      <key sequence="M3+]"
+            commandId="org.eclipse.lsp4e.inlineCompletion.next"
+            contextId="org.eclipse.lsp4e.inlineCompletion.visible"
+            schemeId="org.eclipse.ui.defaultAcceleratorConfiguration" />
+      <key sequence="M3+["
+            commandId="org.eclipse.lsp4e.inlineCompletion.previous"
+            contextId="org.eclipse.lsp4e.inlineCompletion.visible"
+            schemeId="org.eclipse.ui.defaultAcceleratorConfiguration" />
+      <key sequence="M3+;"
+            commandId="org.eclipse.lsp4e.inlineCompletion.acceptNextWord"
+            contextId="org.eclipse.lsp4e.inlineCompletion.visible"
+            schemeId="org.eclipse.ui.defaultAcceleratorConfiguration" />
+      <key sequence="M3+'"
+            commandId="org.eclipse.lsp4e.inlineCompletion.acceptNextLine"
+            contextId="org.eclipse.lsp4e.inlineCompletion.visible"
+            schemeId="org.eclipse.ui.defaultAcceleratorConfiguration" />
+      <key sequence="M2+M3+\"
+            commandId="org.eclipse.lsp4e.inlineCompletion.toggleTriggerMode"
+            contextId="org.eclipse.ui.textEditorScope"
+            schemeId="org.eclipse.ui.defaultAcceleratorConfiguration" />
+      <!-- on macOS, Option+key types a character (e.g. Option+\ types «): use Ctrl there -->
+      <key sequence="M3+\" platform="cocoa"
+            contextId="org.eclipse.ui.textEditorScope"
+            schemeId="org.eclipse.ui.defaultAcceleratorConfiguration" />
+      <key sequence="M3+]" platform="cocoa"
+            contextId="org.eclipse.lsp4e.inlineCompletion.visible"
+            schemeId="org.eclipse.ui.defaultAcceleratorConfiguration" />
+      <key sequence="M3+[" platform="cocoa"
+            contextId="org.eclipse.lsp4e.inlineCompletion.visible"
+            schemeId="org.eclipse.ui.defaultAcceleratorConfiguration" />
+      <key sequence="M3+;" platform="cocoa"
+            contextId="org.eclipse.lsp4e.inlineCompletion.visible"
+            schemeId="org.eclipse.ui.defaultAcceleratorConfiguration" />
+      <key sequence="M3+'" platform="cocoa"
+            contextId="org.eclipse.lsp4e.inlineCompletion.visible"
+            schemeId="org.eclipse.ui.defaultAcceleratorConfiguration" />
+      <key sequence="M2+M3+\" platform="cocoa"
+            contextId="org.eclipse.ui.textEditorScope"
+            schemeId="org.eclipse.ui.defaultAcceleratorConfiguration" />
+      <key sequence="M2+M4+\" platform="cocoa"
+            commandId="org.eclipse.lsp4e.inlineCompletion.toggleTriggerMode"
+            contextId="org.eclipse.ui.textEditorScope"
+            schemeId="org.eclipse.ui.defaultAcceleratorConfiguration" />
+      <key sequence="M4+\" platform="cocoa"
+            commandId="org.eclipse.lsp4e.inlineCompletion.trigger"
+            contextId="org.eclipse.ui.textEditorScope"
+            schemeId="org.eclipse.ui.defaultAcceleratorConfiguration" />
+      <key sequence="M4+]" platform="cocoa"
+            commandId="org.eclipse.lsp4e.inlineCompletion.next"
+            contextId="org.eclipse.lsp4e.inlineCompletion.visible"
+            schemeId="org.eclipse.ui.defaultAcceleratorConfiguration" />
+      <key sequence="M4+[" platform="cocoa"
+            commandId="org.eclipse.lsp4e.inlineCompletion.previous"
+            contextId="org.eclipse.lsp4e.inlineCompletion.visible"
+            schemeId="org.eclipse.ui.defaultAcceleratorConfiguration" />
+      <key sequence="M4+;" platform="cocoa"
+            commandId="org.eclipse.lsp4e.inlineCompletion.acceptNextWord"
+            contextId="org.eclipse.lsp4e.inlineCompletion.visible"
+            schemeId="org.eclipse.ui.defaultAcceleratorConfiguration" />
+      <key sequence="M4+'" platform="cocoa"
+            commandId="org.eclipse.lsp4e.inlineCompletion.acceptNextLine"
+            contextId="org.eclipse.lsp4e.inlineCompletion.visible"
+            schemeId="org.eclipse.ui.defaultAcceleratorConfiguration" />
+   </extension>
+
+   <!-- folding: define commands -->
+   <extension point="org.eclipse.ui.commands">
+      <command
+            categoryId="org.eclipse.lsp4e.category"
+            id="org.eclipse.lsp4e.folding.collapseAll"
+            name="%command.folding.foldAll.name" />
+      <command
+            categoryId="org.eclipse.lsp4e.category"
+            id="org.eclipse.lsp4e.folding.expandAll"
+            name="%command.folding.unfoldAll.name" />
+   </extension>
+
+   <!-- folding: register command handlers -->
+   <extension point="org.eclipse.ui.handlers">
+      <handler
+            class="org.eclipse.lsp4e.operations.folding.FoldAllHandler"
+            commandId="org.eclipse.lsp4e.folding.collapseAll">
+         <activeWhen>
+            <or>
+               <reference definitionId="org.eclipse.lsp4e.textSelectionHasLanguageServer" />
+               <reference definitionId="org.eclipse.lsp4e.editorHasLanguageServer" />
+            </or>
+         </activeWhen>
+      </handler>
+      <handler
+            class="org.eclipse.lsp4e.operations.folding.UnfoldAllHandler"
+            commandId="org.eclipse.lsp4e.folding.expandAll">
+         <activeWhen>
+            <or>
+               <reference definitionId="org.eclipse.lsp4e.textSelectionHasLanguageServer" />
+               <reference definitionId="org.eclipse.lsp4e.editorHasLanguageServer" />
+            </or>
+         </activeWhen>
+      </handler>
+   </extension>
+
+   <!-- folding: register menu entries -->
+   <extension point="org.eclipse.ui.menus">
+      <menuContribution
+            allPopups="true"
+            locationURI="popup:org.eclipse.ui.genericeditor.source.menu?after=additions">
+         <separator name="org.eclipse.lsp4e.folding.group.start" visible="true"/>
+         <command commandId="org.eclipse.lsp4e.folding.collapseAll" label="%command.folding.foldAll.name">
+            <visibleWhen>
+               <reference definitionId="org.eclipse.lsp4e.textSelectionHasLanguageServer" />
+            </visibleWhen>
+         </command>
+         <command commandId="org.eclipse.lsp4e.folding.expandAll" label="%command.folding.unfoldAll.name">
+            <visibleWhen>
+               <reference definitionId="org.eclipse.lsp4e.textSelectionHasLanguageServer" />
+            </visibleWhen>
+         </command>
+         <separator name="org.eclipse.lsp4e.folding.group.end" visible="true"/>
+      </menuContribution>
+   </extension>
+
+   <!-- folding: add commands to main Window > Source menu contributed by TM4E -->
+   <extension point="org.eclipse.ui.menus">
+      <menuContribution locationURI="menu:org.eclipse.tm4e.source.menu?after=additions">
+         <separator name="org.eclipse.lsp4e.folding.main.group.start" visible="true"/>
+         <command commandId="org.eclipse.lsp4e.folding.collapseAll" label="%command.folding.foldAll.name">
+            <visibleWhen>
+               <or>
+                  <with variable="activeEditorInput">
+                     <test property="org.eclipse.lsp4e.hasLanguageServer" />
+                  </with>
+                  <with variable="activeEditor">
+                     <test property="org.eclipse.lsp4e.hasLanguageServer" />
+                  </with>
+               </or>
+            </visibleWhen>
+         </command>
+         <command commandId="org.eclipse.lsp4e.folding.expandAll" label="%command.folding.unfoldAll.name">
+            <visibleWhen>
+               <or>
+                  <with variable="activeEditorInput">
+                     <test property="org.eclipse.lsp4e.hasLanguageServer" />
+                  </with>
+                  <with variable="activeEditor">
+                     <test property="org.eclipse.lsp4e.hasLanguageServer" />
+                  </with>
+               </or>
+            </visibleWhen>
+         </command>
+         <separator name="org.eclipse.lsp4e.folding.main.group.end" visible="true"/>
+      </menuContribution>
+   </extension>
+
+   <!-- folding: key bindings -->
+   <extension point="org.eclipse.ui.bindings">
+      <key sequence="M1+M2+NUMPAD_DIVIDE"
+            commandId="org.eclipse.lsp4e.folding.collapseAll"
+            contextId="org.eclipse.ui.genericeditor.genericEditorContext"
+            schemeId="org.eclipse.ui.defaultAcceleratorConfiguration" />
+      <key sequence="M1+M2+NUMPAD_MULTIPLY"
+            commandId="org.eclipse.lsp4e.folding.expandAll"
+            contextId="org.eclipse.ui.genericeditor.genericEditorContext"
+            schemeId="org.eclipse.ui.defaultAcceleratorConfiguration" />
+   </extension>
+
+
+   <!-- ===================================== -->
+   <!-- Find References Support               -->
+   <!-- ===================================== -->
+   <extension point="org.eclipse.search.searchResultViewPages">
+      <viewPage
+            class="org.eclipse.lsp4e.operations.references.LSSearchResultPage"
+            id="org.eclipse.lsp4e.lsResultPage"
+            searchResultClass="org.eclipse.lsp4e.operations.references.LSSearchResult" />
+   </extension>
+
+   <!-- find references: register command handlers -->
+   <extension point="org.eclipse.ui.handlers">
+      <handler
+            class="org.eclipse.lsp4e.operations.references.LSFindReferences"
+            commandId="org.eclipse.ui.genericeditor.findReferences">
+         <activeWhen>
+            <reference definitionId="org.eclipse.lsp4e.textSelectionHasLanguageServer" />
+         </activeWhen>
+      </handler>
+   </extension>
+
+   <!-- find references: register menu entries -->
+   <extension point="org.eclipse.ui.menus">
+      <menuContribution locationURI="popup:#TextEditorContext?before=org.eclipse.ui.genericeditor.findReferences">
+         <command commandId="org.eclipse.lsp4e.openCallHierarchy">
+            <visibleWhen checkEnabled="false">
+               <and>
+                  <with variable="selection">
+                      <instanceof value="org.eclipse.jface.text.ITextSelection" />
+                  </with>
+                  <with variable="activeEditorInput">
+                      <test property="org.eclipse.lsp4e.hasLanguageServer" />
+                  </with>
+               </and>
+            </visibleWhen>
+         </command>
+      </menuContribution>
+      <menuContribution locationURI="popup:#TextEditorContext?before=org.eclipse.ui.genericeditor.findReferences">
+         <command commandId="org.eclipse.lsp4e.typeHierarchy">
+            <visibleWhen checkEnabled="true" />
+         </command>
+      </menuContribution>
+      <menuContribution locationURI="popup:#TextEditorContext?before=org.eclipse.ui.genericeditor.findReferences">
+         <command commandId="org.eclipse.lsp4e.openTypeHierarchy">
+            <visibleWhen checkEnabled="true" />
+         </command>
+      </menuContribution>
+   </extension>
+
+
+   <!-- ===================================== -->
+   <!-- Format Source Code Support            -->
+   <!-- ===================================== -->
+   <!-- format: define commands -->
+   <extension point="org.eclipse.ui.commands">
+      <command
+            categoryId="org.eclipse.lsp4e.category"
+            id="org.eclipse.lsp4e.format"
+            name="%format.command.name" />
+      <command
+            categoryId="org.eclipse.lsp4e.category"
+            id="org.eclipse.lsp4e.formatfile"
+            name="%format.command.name" />
+   </extension>
+
+   <!-- format: register command handlers -->
+   <extension point="org.eclipse.ui.handlers">
+      <handler
+            class="org.eclipse.lsp4e.operations.format.LSPFormatHandler"
+            commandId="org.eclipse.lsp4e.format">
+         <activeWhen>
+            <reference definitionId="org.eclipse.lsp4e.textSelectionHasLanguageServer" />
+         </activeWhen>
+      </handler>
+      <handler
+            class="org.eclipse.lsp4e.operations.format.LSPFormatFilesHandler"
+            commandId="org.eclipse.lsp4e.formatfile">
+      </handler>
+   </extension>
+
+   <!-- format: register menu entries -->
+   <extension point="org.eclipse.ui.menus">
+      <menuContribution
+            allPopups="true"
+            locationURI="popup:org.eclipse.ui.genericeditor.source.menu?after=additions">
+         <!-- "Source/Format" menu entry in editor popup menu -->
+         <command commandId="org.eclipse.lsp4e.format">
+            <visibleWhen>
+                <reference definitionId="org.eclipse.lsp4e.textSelectionHasLanguageServer" />
+            </visibleWhen>
+         </command>
+      </menuContribution>
+      <menuContribution locationURI="popup:org.eclipse.ui.popup.any?endof=group.generate">
+         <!-- https://github.com/eclipse-platform/eclipse.platform.ui/blob/master/bundles/org.eclipse.ui.navigator/src/org/eclipse/ui/navigator/ICommonMenuConstants.java -->
+         <!-- "Source/Format" menu entry in navigator popup menu -->
+         <menu id="org.eclipse.lsp4e.menu.source"
+               label="Source"
+               mnemonic="S">
+            <command commandId="org.eclipse.lsp4e.formatfile">
+               <visibleWhen>
+                  <iterate>
+                     <or>
+                         <adapt type="org.eclipse.core.resources.IFile">
+                            <test property="org.eclipse.lsp4e.hasLanguageServer" />
+                         </adapt>
+                         <adapt type="org.eclipse.core.resources.IFolder" />
+                         <adapt type="org.eclipse.core.resources.IProject" />
+                     </or>
+                  </iterate>
+               </visibleWhen>
+            </command>
+         </menu>
+      </menuContribution>
+   </extension>
+
+
+   <!-- ===================================== -->
+   <!-- Go To Symbols Support                 -->
+   <!-- ===================================== -->
+   <extension point="org.eclipse.ui.commands">
+      <command
+            categoryId="org.eclipse.lsp4e.category"
+            id="org.eclipse.lsp4e.symbolInFile"
+            name="%commands.symbolsInFile.name" />
+      <command
+            categoryId="org.eclipse.lsp4e.category"
+            id="org.eclipse.lsp4e.symbolInWorkspace"
+            name="%commands.symbolsInWorkspace.name" />
+   </extension>
+
+   <extension point="org.eclipse.ui.handlers">
+      <handler
+            class="org.eclipse.lsp4e.operations.symbols.LSPSymbolInFileHandler"
+            commandId="org.eclipse.lsp4e.symbolInFile">
+      </handler>
+      <handler
+            class="org.eclipse.lsp4e.operations.symbols.LSPSymbolInWorkspaceHandler"
+            commandId="org.eclipse.lsp4e.symbolInWorkspace">
+         <activeWhen>
+            <reference
+                  definitionId="org.eclipse.lsp4e.textSelectionHasLanguageServer">
+            </reference>
+         </activeWhen>
+      </handler>
+   </extension>
+
+   <extension point="org.eclipse.ui.quickAccess">
+      <computer
+            class="org.eclipse.lsp4e.operations.symbols.WorkspaceSymbolsQuickAccessProvider"
+            name="Workspace Symbols"
+            requiresUIAccess="false"/>
+   </extension>
+
+
+   <!-- ===================================== -->
+   <!-- Hyperlink Detector Support            -->
+   <!-- ===================================== -->
+   <extension point="org.eclipse.ui.workbench.texteditor.hyperlinkDetectors">
+      <hyperlinkDetector
+            id="org.eclipse.lsp4e.hyperlinkDetector"
+            activate="true"
+            class="org.eclipse.lsp4e.operations.declaration.OpenDeclarationHyperlinkDetector"
+            description="%openDeclarationHyperlink_description"
+            name="%openDeclarationHyperlink_name"
+            targetId="org.eclipse.ui.DefaultTextEditor" />
+      <hyperlinkDetector
+            id="org.eclipse.lsp4e.documentLinkDetector"
+            activate="true"
+            class="org.eclipse.lsp4e.operations.documentLink.DocumentLinkDetector"
+            description="Document Link Detector"
+            name="Document Link Detector"
+            targetId="org.eclipse.ui.DefaultTextEditor" />
+   </extension>
+
+
+   <!-- ===================================== -->
+   <!-- Refactoring: Rename Support           -->
+   <!-- ===================================== -->
+
+   <extension point="org.eclipse.ui.handlers">
+      <handler
+            class="org.eclipse.lsp4e.operations.rename.LSPRenameHandler"
+            commandId="org.eclipse.ui.edit.rename">
+         <activeWhen>
+            <reference definitionId="org.eclipse.lsp4e.textSelectionHasLanguageServer" />
+         </activeWhen>
+      </handler>
+   </extension>
+
+   <extension point="org.eclipse.ui.menus">
+      <menuContribution
+            allPopups="true"
+            locationURI="popup:#TextEditorContext?after=additions">
+         <menu id="org.eclipse.lsp4e.menu.refactorings"
+               label="%refactorings.menu.label">
+            <command commandId="org.eclipse.ui.edit.rename" style="push" />
+            <separator name="org.eclipse.lsp4e.refactoringseparator" />
+         </menu>
+         <menu id="org.eclipse.lsp4e.menu.codeActions"
+               label="%codeactions.menu.label">
+            <dynamic
+                  class="org.eclipse.lsp4e.operations.codeactions.LSPCodeActionsMenu"
+                  id="org.eclipse.lsp4e.codeActions" />
+         </menu>
+      </menuContribution>
+   </extension>
+
+   <extension point="org.eclipse.ltk.core.refactoring.createParticipants">
+      <createParticipant
+            id="org.eclipse.lsp4e.operations.createParticipant"
+            class="org.eclipse.lsp4e.operations.rename.LSPCreateParticipant"
+            name="LSPCreateParticipant">
+         <enablement>
+            <or>
+               <and>
+                  <instanceof value="org.eclipse.core.resources.IFile" />
+                  <test forcePluginActivation="true" property="org.eclipse.lsp4e.hasLanguageServer" />
+               </and>
+               <instanceof value="org.eclipse.core.resources.IFolder" />
+            </or>
+         </enablement>
+      </createParticipant>
+   </extension>
+   <extension point="org.eclipse.ltk.core.refactoring.deleteParticipants">
+      <deleteParticipant
+            id="org.eclipse.lsp4e.operations.deleteParticipant"
+            class="org.eclipse.lsp4e.operations.rename.LSPDeleteParticipant"
+            name="LSPDeleteParticipant">
+         <enablement>
+            <or>
+               <and>
+                  <instanceof value="org.eclipse.core.resources.IFile" />
+                  <test forcePluginActivation="true" property="org.eclipse.lsp4e.hasLanguageServer" />
+               </and>
+               <instanceof value="org.eclipse.core.resources.IFolder" />
+            </or>
+         </enablement>
+      </deleteParticipant>
+   </extension>
+   <extension point="org.eclipse.ltk.core.refactoring.moveParticipants">
+      <moveParticipant
+            id="org.eclipse.lsp4e.operations.moveParticipant"
+            class="org.eclipse.lsp4e.operations.rename.LSPMoveParticipant"
+            name="LSPMoveParticipant">
+         <enablement>
+            <or>
+               <and>
+                  <instanceof value="org.eclipse.core.resources.IFile" />
+                  <test forcePluginActivation="true" property="org.eclipse.lsp4e.hasLanguageServer" />
+               </and>
+               <instanceof value="org.eclipse.core.resources.IFolder" />
+            </or>
+         </enablement>
+      </moveParticipant>
+   </extension>
+   <extension point="org.eclipse.ltk.core.refactoring.renameParticipants">
+      <renameParticipant
+            id="org.eclipse.lsp4e.operations.renameParticipant"
+            class="org.eclipse.lsp4e.operations.rename.LSPRenameParticipant"
+            name="LSPRenameParticipant">
+         <enablement>
+            <or>
+               <and>
+                  <instanceof value="org.eclipse.core.resources.IFile" />
+                  <test forcePluginActivation="true" property="org.eclipse.lsp4e.hasLanguageServer" />
+               </and>
+               <instanceof value="org.eclipse.core.resources.IFolder" />
+            </or>
+         </enablement>
+       </renameParticipant>
+    </extension>
+
+
+   <!-- ===================================== -->
+   <!-- Selection Range Support               -->
+   <!-- ===================================== -->
+
+   <!-- define commands -->
+   <extension point="org.eclipse.ui.commands">
+      <command
+            categoryId="org.eclipse.lsp4e.category"
+            description="%command.selection.range.up.description"
+            id="org.eclipse.lsp4e.selectionRange.up"
+            name="%command.selection.range.up.name" />
+      <command
+            categoryId="org.eclipse.lsp4e.category"
+            description="%command.selection.range.down.description"
+            id="org.eclipse.lsp4e.selectionRange.down"
+            name="%command.selection.range.down.name" />
+   </extension>
+
+   <!-- register command handlers -->
+   <extension point="org.eclipse.ui.handlers">
+      <handler
+            class="org.eclipse.lsp4e.operations.selectionRange.LSPSelectionRangeUpHandler"
+            commandId="org.eclipse.lsp4e.selectionRange.up">
+         <activeWhen>
+            <reference definitionId="org.eclipse.lsp4e.textSelectionHasLanguageServer" />
+         </activeWhen>
+      </handler>
+      <handler
+            class="org.eclipse.lsp4e.operations.selectionRange.LSPSelectionRangeDownHandler"
+            commandId="org.eclipse.lsp4e.selectionRange.down">
+         <activeWhen>
+            <reference definitionId="org.eclipse.lsp4e.textSelectionHasLanguageServer" />
+         </activeWhen>
+      </handler>
+   </extension>
+
+
+   <!-- ===================================== -->
+   <!-- Code Assistance Features              -->
+   <!-- ===================================== -->
+
+   <extension point="org.eclipse.ui.workbench.texteditor.codeMiningProviders">
+      <!-- first, so that ghost text comes before other minings at the same place -->
+      <codeMiningProvider
+            class="org.eclipse.lsp4e.operations.inlinecompletion.internal.InlineCompletionProvider"
+            id="org.eclipse.lsp4e.inlineCompletion"
+            label="Inline Completion">
+         <enabledWhen>
+            <reference definitionId="org.eclipse.lsp4e.editorHasLanguageServer" />
+         </enabledWhen>
+      </codeMiningProvider>
+      <codeMiningProvider
+            class="org.eclipse.lsp4e.operations.codelens.CodeLensProvider"
+            id="org.eclipse.lsp4e.codelens"
+            label="CodeLens">
+         <enabledWhen>
+            <reference definitionId="org.eclipse.lsp4e.editorHasLanguageServer" />
+         </enabledWhen>
+      </codeMiningProvider>
+      <codeMiningProvider
+            class="org.eclipse.lsp4e.operations.color.DocumentColorProvider"
+            id="org.eclipse.lsp4e.documentColor"
+            label="Color">
+         <enabledWhen>
+            <reference definitionId="org.eclipse.lsp4e.editorHasLanguageServer" />
+         </enabledWhen>
+      </codeMiningProvider>
+      <codeMiningProvider
+            class="org.eclipse.lsp4e.operations.inlayhint.InlayHintProvider"
+            id="org.eclipse.lsp4e.inlayhint"
+            label="InlayHint">
+         <enabledWhen>
+            <reference definitionId="org.eclipse.lsp4e.editorHasLanguageServer" />
+         </enabledWhen>
+      </codeMiningProvider>
+   </extension>
+
+   <extension point="org.eclipse.ui.genericeditor.contentAssistProcessors">
+      <contentAssistProcessor
+            class="org.eclipse.lsp4e.operations.completion.LSContentAssistProcessor"
+            contentType="org.eclipse.core.runtime.text" />
+   </extension>
+
+   <extension point="org.eclipse.ui.genericeditor.reconcilers">
+      <reconcilingStrategy
+            class="org.eclipse.lsp4e.operations.linkedediting.LSPLinkedEditingReconcilingStrategy"
+            contentType="org.eclipse.core.runtime.text">
+         <enabledWhen>
+            <reference definitionId="org.eclipse.lsp4e.editorHasLanguageServer" />
+         </enabledWhen>
+      </reconcilingStrategy>
+      <reconcilingStrategy
+            class="org.eclipse.lsp4e.operations.documentLink.LSPDocumentLinkPresentationReconcilingStrategy"
+            contentType="org.eclipse.core.runtime.text">
+         <enabledWhen>
+            <reference definitionId="org.eclipse.lsp4e.editorHasLanguageServer" />
+         </enabledWhen>
+      </reconcilingStrategy>
+      <reconcilingStrategy
+            class="org.eclipse.lsp4e.operations.semanticTokens.SemanticHighlightReconcilerStrategy"
+            contentType="org.eclipse.core.runtime.text">
+         <enabledWhen>
+            <reference definitionId="org.eclipse.lsp4e.editorHasLanguageServer" />
+         </enabledWhen>
+      </reconcilingStrategy>
+      <reconcilingStrategy
+            class="org.eclipse.lsp4e.operations.format.LSPonTypeFormattingReconcilingStrategy"
+            contentType="org.eclipse.core.runtime.text">
+         <enabledWhen>
+            <reference definitionId="org.eclipse.lsp4e.editorHasLanguageServer" />
+         </enabledWhen>
+      </reconcilingStrategy>
+      <reconcilingStrategy
+            class="org.eclipse.lsp4e.operations.diagnostics.PullDiagnosticsReconcilingStrategy"
+            contentType="org.eclipse.core.runtime.text">
+         <enabledWhen>
+            <reference definitionId="org.eclipse.lsp4e.editorHasLanguageServer" />
+         </enabledWhen>
+      </reconcilingStrategy>
+   </extension>
+
+   <extension point="org.eclipse.ui.genericeditor.highlightReconcilers">
+      <highlightReconcilingStrategy
+            class="org.eclipse.lsp4e.operations.highlight.HighlightReconcilingStrategy"
+            contentType="org.eclipse.core.runtime.text">
+         <enabledWhen>
+            <reference definitionId="org.eclipse.lsp4e.editorHasLanguageServer" />
+         </enabledWhen>
+      </highlightReconcilingStrategy>
+   </extension>
+
+   <extension point="org.eclipse.ui.genericeditor.hoverProviders">
+      <hoverProvider
+            class="org.eclipse.lsp4e.operations.hover.LSPTextHover"
+            contentType="org.eclipse.core.runtime.text"
+            id="org.eclipse.lsp4e.operations.hover.LSPTextHover" />
+   </extension>
+
+   <extension point="org.eclipse.ui.genericeditor.quickAssistProcessors">
+      <quickAssistProcessor
+            class="org.eclipse.lsp4e.operations.codeactions.LSPCodeActionQuickAssistProcessor"
+            contentType="org.eclipse.core.runtime.text">
+      </quickAssistProcessor>
+   </extension>
+
+
+   <!-- ===================================== -->
+   <!-- Editor Annotation Types               -->
+   <!-- ===================================== -->
+   <extension point="org.eclipse.ui.editors.annotationTypes">
+      <type name="org.eclipse.lsp4e.read" />
+      <type name="org.eclipse.lsp4e.write" />
+      <type name="org.eclipse.lsp4e.text" />
+      <!-- LSP hint diagnostics: VS Code shows them only as a small mark in the text.
+           No super type: the vertical ruler also shows subtypes of the info type. -->
+      <type name="org.eclipse.lsp4e.hint"
+         markerType="org.eclipse.lsp4e.diagnostic.hint"
+         markerSeverity="0" />
+   </extension>
+   <extension point="org.eclipse.ui.editors.markerAnnotationSpecification">
+      <specification annotationType="org.eclipse.lsp4e.hint"
+         label="%annotation.hint.label"
+         symbolicIcon="info"
+         textPreferenceKey="LSP4EHintIndication"
+         textPreferenceValue="true"
+         textStylePreferenceKey="LSP4EHintTextStyle"
+         textStylePreferenceValue="DASHED_BOX"
+         highlightPreferenceKey="LSP4EHintHighlighting"
+         highlightPreferenceValue="false"
+         overviewRulerPreferenceKey="LSP4EHintIndicationInOverviewRuler"
+         overviewRulerPreferenceValue="false"
+         verticalRulerPreferenceKey="LSP4EHintIndicationInVerticalRuler"
+         verticalRulerPreferenceValue="false"
+         colorPreferenceKey="LSP4EHintIndicationColor"
+         colorPreferenceValue="160,160,160"
+         contributesToHeader="false"
+         presentationLayer="3"
+         isGoToNextNavigationTarget="false"
+         isGoToNextNavigationTargetKey="LSP4EHintIsGoToNextNavigationTarget"
+         showInNextPrevDropdownToolbarAction="false"
+         showInNextPrevDropdownToolbarActionKey="LSP4EHintShowInNextPrevDropdownToolbarAction"
+         includeOnPreferencePage="true" />
+   </extension>
+   <extension point="org.eclipse.ui.editors.markerAnnotationSpecification">
+      <specification annotationType="org.eclipse.lsp4e.read"
+         label="LSP Read Occurrence"
+         textPreferenceKey="LSP4EReadOccurrenceIndication"
+         textPreferenceValue="false"
+         highlightPreferenceKey="LSP4EReadOccurrenceHighlighting"
+         highlightPreferenceValue="true"
+         contributesToHeader="false"
+         overviewRulerPreferenceKey="LSP4EReadOccurrenceIndicationInOverviewRuler"
+         overviewRulerPreferenceValue="true"
+         verticalRulerPreferenceKey="LSP4EReadOccurrenceIndicationInVerticalRuler"
+         verticalRulerPreferenceValue="false"
+         colorPreferenceKey="LSP4EReadOccurrenceIndicationColor"
+         colorPreferenceValue="212,212,212"
+         presentationLayer="4"
+         showInNextPrevDropdownToolbarAction="true"
+         showInNextPrevDropdownToolbarActionKey="org.eclipse.lsp4e.read.showInNextPrevDropdownToolbarAction"
+         isGoToNextNavigationTarget="true"
+         isGoToNextNavigationTargetKey="org.eclipse.lsp4e.read.isGoToNextNavigationTarget"
+         isGoToPreviousNavigationTarget="true"
+         isGoToPreviousNavigationTargetKey="org.eclipse.lsp4e.read.isGoToPreviousNavigationTarget"
+         textStylePreferenceKey="LSP4EReadOccurrenceTextStyle"
+         textStylePreferenceValue="NONE" />
+   </extension>
+   <extension point="org.eclipse.ui.editors.markerAnnotationSpecification">
+      <specification annotationType="org.eclipse.lsp4e.write"
+         label="LSP Write Occurrence"
+         textPreferenceKey="LSP4EWriteOccurrenceIndication"
+         textPreferenceValue="false"
+         highlightPreferenceKey="LSP4EWriteOccurrenceHighlighting"
+         highlightPreferenceValue="true"
+         contributesToHeader="false"
+         overviewRulerPreferenceKey="LSP4EWriteOccurrenceIndicationInOverviewRuler"
+         overviewRulerPreferenceValue="true"
+         verticalRulerPreferenceKey="LSP4EWriteOccurrenceIndicationInVerticalRuler"
+         verticalRulerPreferenceValue="false"
+         colorPreferenceKey="LSP4EWriteOccurrenceIndicationColor"
+         colorPreferenceValue="240,216,168"
+         presentationLayer="4"
+         showInNextPrevDropdownToolbarAction="true"
+         showInNextPrevDropdownToolbarActionKey="org.eclipse.lsp4e.write.showInNextPrevDropdownToolbarAction"
+         isGoToNextNavigationTarget="true"
+         isGoToNextNavigationTargetKey="org.eclipse.lsp4e.write.isGoToNextNavigationTarget"
+         isGoToPreviousNavigationTarget="true"
+         isGoToPreviousNavigationTargetKey="org.eclipse.lsp4e.write.isGoToPreviousNavigationTarget"
+         textStylePreferenceKey="LSP4EWriteOccurrenceTextStyle"
+         textStylePreferenceValue="NONE" />
+   </extension>
+   <extension point="org.eclipse.ui.editors.markerAnnotationSpecification">
+      <specification annotationType="org.eclipse.lsp4e.text"
+         label="LSP Text Occurrence"
+         textPreferenceKey="LSP4ETextOccurrenceIndication"
+         textPreferenceValue="false"
+         highlightPreferenceKey="LSP4ETextOccurrenceHighlighting"
+         highlightPreferenceValue="true"
+         contributesToHeader="false"
+         overviewRulerPreferenceKey="LSP4ETextOccurrenceIndicationInOverviewRuler"
+         overviewRulerPreferenceValue="true"
+         verticalRulerPreferenceKey="LSP4ETextOccurrenceIndicationInVerticalRuler"
+         verticalRulerPreferenceValue="false"
+         colorPreferenceKey="LSP4ETextOccurrenceIndicationColor"
+         colorPreferenceValue="212,212,212"
+         presentationLayer="4"
+         showInNextPrevDropdownToolbarAction="true"
+         showInNextPrevDropdownToolbarActionKey="org.eclipse.lsp4e.text.showInNextPrevDropdownToolbarAction"
+         isGoToNextNavigationTarget="true"
+         isGoToNextNavigationTargetKey="org.eclipse.lsp4e.text.isGoToNextNavigationTarget"
+         isGoToPreviousNavigationTarget="true"
+         isGoToPreviousNavigationTargetKey="org.eclipse.lsp4e.text.isGoToPreviousNavigationTarget"
+         textStylePreferenceKey="LSP4ETextOccurrenceTextStyle"
+         textStylePreferenceValue="NONE" />
+   </extension>
+
+
+   <!-- ===================================== -->
+   <!-- reusable expression definitions, see https://wiki.eclipse.org/Command_Core_Expressions -->
+   <!-- ===================================== -->
+   <extension point="org.eclipse.core.expressions.definitions">
+      <definition id="org.eclipse.lsp4e.editorHasLanguageServer">
+         <or>
+            <with variable="editorInput">
+               <test forcePluginActivation="true"
+                     property="org.eclipse.lsp4e.hasLanguageServer"/>
+            </with>
+            <with variable="viewer">
+               <test forcePluginActivation="true"
+                     property="org.eclipse.lsp4e.hasLanguageServer"/>
+            </with>
+         </or>
+      </definition>
+      <definition id="org.eclipse.lsp4e.textSelectionHasLanguageServer">
+         <and>
+            <with variable="selection">
+               <instanceof value="org.eclipse.jface.text.ITextSelection" />
+            </with>
+            <or>
+               <with variable="activeEditor">
+                  <test property="org.eclipse.lsp4e.hasLanguageServer"/>
+               </with>
+               <with variable="activeEditorInput">
+                  <test property="org.eclipse.lsp4e.hasLanguageServer" />
+               </with>
+            </or>
+         </and>
+      </definition>
+      <definition id="org.eclipse.lsp4e.activePartHasCNFOutlinePage">
+         <with variable="activePart">
+            <and>
+               <instanceof value="org.eclipse.ui.views.contentoutline.ContentOutline" />
+               <test property="org.eclipse.lsp4e.hasCNFOutlinePage" />
+            </and>
+         </with>
+      </definition>
+      <definition id="org.eclipse.lsp4e.activeEditorHasCNFOutlinePage">
+         <with variable="activeEditor">
+            <test property="org.eclipse.lsp4e.hasCNFOutlinePage" />
+         </with>
+      </definition>
+   </extension>
+   <extension point="org.eclipse.core.expressions.propertyTesters">
+      <propertyTester
+            class="org.eclipse.lsp4e.HasLanguageServerPropertyTester"
+            id="org.eclipse.lsp4e.hasLanguageServerPropertyTester"
+            namespace="org.eclipse.lsp4e"
+            properties="hasLanguageServer"
+            type="java.lang.Object" />
+      <propertyTester
+            class="org.eclipse.lsp4e.outline.HasCNFOutlinePage"
+            id="org.eclipse.lsp4e.hasCNFOutlinePage"
+            namespace="org.eclipse.lsp4e"
+            properties="hasCNFOutlinePage"
+            type="java.lang.Object" />
+      <propertyTester
+            class="org.eclipse.lsp4e.outline.SymbolInformationPropertyTester"
+            id="org.eclipse.lsp4e.SymbolInformationPropertyTester"
+            namespace="org.eclipse.lsp4e.symbolInformation"
+            properties="extension,contentTypeId"
+            type="java.lang.Object" />
+   </extension>
+
+
+   <!-- ===================================== -->
+   <!-- Call/Type Hierarchy Support           -->
+   <!-- ===================================== -->
+   <extension point="org.eclipse.ui.views">
+      <view
+            category="org.eclipse.lsp4e.views"
+            class="org.eclipse.lsp4e.callhierarchy.CallHierarchyView"
+            icon="icons/full/eview16/call_hierarchy.svg"
+            id="org.eclipse.lsp4e.callHierarchy.callHierarchyView"
+            name="%view.callHierarchy.name"
+            restorable="true" />
+      <view
+            category="org.eclipse.lsp4e.views"
+            class="org.eclipse.lsp4e.operations.typeHierarchy.TypeHierarchyView"
+            icon="icons/full/eview16/type_hierarchy.svg"
+            id="org.eclipse.lsp4e.operations.typeHierarchy.TypeHierarchyView"
+            name="%view.typeHierarchy.name"
+            restorable="true" />
+   </extension>
+
+   <!-- call/type hierarchy: define commands -->
+   <extension point="org.eclipse.ui.commands">
+      <command
+            categoryId="org.eclipse.lsp4e.category"
+            description="%command.open.call.hierarchy.description"
+            id="org.eclipse.lsp4e.openCallHierarchy"
+            name="%command.open.call.hierarchy.name" />
+      <command
+            categoryId="org.eclipse.lsp4e.category"
+            description="%command.selection.range.down.description"
+            id="org.eclipse.lsp4e.selectionRange.down"
+            name="%command.selection.range.down.name" />
+      <command
+            categoryId="org.eclipse.lsp4e.category"
+            description="%command.open.quick.type.hierarchy.description"
+            id="org.eclipse.lsp4e.typeHierarchy"
+            name="%command.open.quick.type.hierarchy.name" />
+      <command
+            categoryId="org.eclipse.lsp4e.category"
+            description="%command.open.type.hierarchy.description"
+            id="org.eclipse.lsp4e.openTypeHierarchy"
+            name="%command.open.type.hierarchy.name" />
+   </extension>
+
+   <!-- call/type hierarchy: register command handlers -->
+   <extension point="org.eclipse.ui.handlers">
+      <handler
+            class="org.eclipse.lsp4e.callhierarchy.CallHierarchyCommandHandler"
+            commandId="org.eclipse.lsp4e.openCallHierarchy" />
+      <handler
+            class="org.eclipse.lsp4e.operations.typeHierarchy.TypeHierarchyHandler"
+            commandId="org.eclipse.lsp4e.typeHierarchy">
+         <activeWhen>
+            <reference definitionId="org.eclipse.lsp4e.textSelectionHasLanguageServer" />
+         </activeWhen>
+      </handler>
+      <handler
+            class="org.eclipse.lsp4e.operations.typeHierarchy.TypeHierarchyViewHandler"
+            commandId="org.eclipse.lsp4e.openTypeHierarchy">
+         <activeWhen>
+            <reference definitionId="org.eclipse.lsp4e.textSelectionHasLanguageServer" />
+         </activeWhen>
+      </handler>
+   </extension>
+
+
+   <!-- ===================================== -->
+   <!-- Outline Support                       -->
+   <!-- ===================================== -->
+   <extension point="org.eclipse.core.runtime.adapters">
+      <factory
+            adaptableType="org.eclipse.ui.internal.genericeditor.ExtensionBasedTextEditor"
+            class="org.eclipse.lsp4e.outline.EditorToOutlineAdapterFactory">
+         <adapter type="org.eclipse.ui.views.contentoutline.IContentOutlinePage" />
+         <adapter type="org.eclipse.lsp4e.outline.CNFOutlinePage" />
+      </factory>
+   </extension>
+
+   <!-- outline: navigator content -->
+   <extension point="org.eclipse.ui.navigator.navigatorContent">
+      <navigatorContent
+            activeByDefault="true"
+            contentProvider="org.eclipse.lsp4e.outline.LSSymbolsContentProvider"
+            labelProvider="org.eclipse.lsp4e.outline.SymbolsLabelProvider"
+            id="org.eclipse.lsp4e.outline.content"
+            name="LS Symbols">
+         <triggerPoints>
+            <or /> <!-- don't remove otherwise the outline will be empty -->
+         </triggerPoints>
+         <commonSorter
+               id="org.eclipse.lsp4e.outline.OutlineSorter"
+               class="org.eclipse.lsp4e.outline.OutlineSorter" />
+      </navigatorContent>
+   </extension>
+
+   <extension point="org.eclipse.ui.navigator.viewer">
+      <viewer viewerId="org.eclipse.lsp4e.outline" />
+      <viewerContentBinding viewerId="org.eclipse.lsp4e.outline">
+         <includes>
+            <contentExtension pattern="org.eclipse.lsp4e.outline.content" isRoot="true" />
+         </includes>
+      </viewerContentBinding>
+   </extension>
+
+   <!-- outline: define commands -->
+   <extension point="org.eclipse.ui.commands">
+      <command
+            categoryId="org.eclipse.lsp4e.category"
+            id="org.eclipse.lsp4e.collapseAllOutline"
+            name="%command.toggle.outline.collapseAll.name" />
+      <command
+            categoryId="org.eclipse.lsp4e.category"
+            id="org.eclipse.lsp4e.toggleSortOutline"
+            name="%command.toggle.outline.sort.name">
+         <state
+               class="org.eclipse.ui.handlers.RegistryToggleState:false"
+               id="org.eclipse.ui.commands.toggleState" />
+      </command>
+      <command
+            categoryId="org.eclipse.lsp4e.category"
+            id="org.eclipse.lsp4e.toggleHideFieldsOutline"
+            name="%command.toggle.outline.hideFields.name">
+         <state
+               class="org.eclipse.ui.handlers.RegistryToggleState:false"
+               id="org.eclipse.ui.commands.toggleState" />
+      </command>
+      <command
+            categoryId="org.eclipse.lsp4e.category"
+            id="org.eclipse.lsp4e.toggleLinkWithEditor"
+            name="Toggle Link with Editor">
+         <state
+               class="org.eclipse.ui.handlers.RegistryToggleState:true"
+               id="org.eclipse.ui.commands.toggleState" />
+      </command>
+      <command
+            categoryId="org.eclipse.lsp4e.category"
+            id="org.eclipse.lsp4e.showKindInOutline"
+            name="Show Kind in Outline">
+         <state
+               class="org.eclipse.ui.handlers.RegistryToggleState:true"
+               id="org.eclipse.ui.commands.toggleState" />
+      </command>
+   </extension>
+
+   <!-- outline: register command handlers -->
+   <extension point="org.eclipse.ui.handlers">
+      <handler commandId="org.eclipse.lsp4e.collapseAllOutline">
+         <class class="org.eclipse.lsp4e.outline.CollapseAllOutlineHandler" />
+      </handler>
+      <handler commandId="org.eclipse.lsp4e.toggleSortOutline">
+         <class class="org.eclipse.lsp4e.outline.ToggleSortOutlineHandler" />
+      </handler>
+      <handler commandId="org.eclipse.lsp4e.toggleHideFieldsOutline">
+         <class class="org.eclipse.lsp4e.outline.ToggleHideFieldsOutlineHandler" />
+      </handler>
+      <handler commandId="org.eclipse.lsp4e.toggleLinkWithEditor">
+         <class class="org.eclipse.lsp4e.outline.ToggleLinkingHandler" />
+      </handler>
+      <handler commandId="org.eclipse.lsp4e.showKindInOutline">
+         <class class="org.eclipse.lsp4e.outline.ShowKindHandler" />
+      </handler>
+   </extension>
+
+   <!-- outline: command images -->
+   <extension point="org.eclipse.ui.commandImages">
+      <image
+            commandId="org.eclipse.lsp4e.collapseAllOutline"
+            icon="platform:/plugin/org.eclipse.ui/icons/full/elcl16/collapseall.svg" />
+      <image
+            commandId="org.eclipse.lsp4e.toggleSortOutline"
+            icon="icons/full/elcl16/alphab_sort_co.svg" />
+      <image
+            commandId="org.eclipse.lsp4e.toggleHideFieldsOutline"
+            icon="icons/full/elcl16/fields_co.svg" />
+      <image
+            commandId="org.eclipse.lsp4e.toggleLinkWithEditor"
+            icon="icons/full/elcl16/link_to_editor.svg" />
+   </extension>
+
+   <!-- outline: register commands as toolbar buttons -->
+   <extension point="org.eclipse.ui.menus">
+      <menuContribution
+             allPopups="false"
+             locationURI="toolbar:org.eclipse.ui.views.ContentOutline?after=additions">
+         <command
+               commandId="org.eclipse.lsp4e.collapseAllOutline"
+               id="org.eclipse.lsp4e.outline.toolbar.collapseAll"
+               label="%command.toggle.outline.collapseAll.label"
+               style="push">
+            <visibleWhen>
+               <reference definitionId="org.eclipse.lsp4e.activeEditorHasCNFOutlinePage" />
+            </visibleWhen>
+         </command>
+      </menuContribution>
+      <menuContribution
+             allPopups="false"
+             locationURI="toolbar:org.eclipse.ui.views.ContentOutline?after=org.eclipse.lsp4e.outline.toolbar.collapseAll">
+         <command
+               commandId="org.eclipse.lsp4e.toggleSortOutline"
+               id="org.eclipse.lsp4e.outline.toolbar.sort"
+               label="%command.toggle.outline.sort.label"
+               style="toggle">
+            <visibleWhen>
+               <reference definitionId="org.eclipse.lsp4e.activeEditorHasCNFOutlinePage" />
+            </visibleWhen>
+         </command>
+      </menuContribution>
+      <menuContribution
+            allPopups="false"
+            locationURI="toolbar:org.eclipse.ui.views.ContentOutline?after=org.eclipse.lsp4e.outline.toolbar.sort">
+         <command
+               commandId="org.eclipse.lsp4e.toggleHideFieldsOutline"
+               label="%command.toggle.outline.hideFields.label"
+               style="toggle">
+            <visibleWhen>
+               <reference definitionId="org.eclipse.lsp4e.activeEditorHasCNFOutlinePage" />
+            </visibleWhen>
+         </command>
+      </menuContribution>
+   </extension>
+
+   <!-- outline: register commands as toolbar sandwich menu -->
+   <extension point="org.eclipse.ui.menus">
+      <menuContribution
+            allPopups="false"
+            locationURI="menu:org.eclipse.ui.views.ContentOutline">
+         <command
+               commandId="org.eclipse.lsp4e.toggleLinkWithEditor"
+               label="Link with Editor"
+               style="toggle">
+            <visibleWhen>
+               <reference definitionId="org.eclipse.lsp4e.activeEditorHasCNFOutlinePage" />
+            </visibleWhen>
+         </command>
+      </menuContribution>
+      <menuContribution
+            allPopups="false"
+            locationURI="menu:org.eclipse.ui.views.ContentOutline">
+         <command
+               commandId="org.eclipse.lsp4e.showKindInOutline"
+               label="Show Kind"
+               style="toggle">
+            <visibleWhen>
+               <reference definitionId="org.eclipse.lsp4e.activeEditorHasCNFOutlinePage" />
+            </visibleWhen>
+         </command>
+      </menuContribution>
+      <menuContribution
+            allPopups="false"
+            locationURI="menu:org.eclipse.ui.views.ContentOutline">
+         <menu id="org.eclipse.lsp4e.outline.hideMenu"
+               label="Hide...">
+            <visibleWhen>
+               <reference definitionId="org.eclipse.lsp4e.activeEditorHasCNFOutlinePage" />
+            </visibleWhen>
+         </menu>
+      </menuContribution>
+      <menuContribution
+            allPopups="false"
+            locationURI="menu:org.eclipse.lsp4e.outline.hideMenu">
+         <dynamic
+               class="org.eclipse.lsp4e.outline.OutlineViewHideSymbolKindMenuContributor"
+               id="org.eclipse.lsp4e.filters.dynamic" />
+      </menuContribution>
+   </extension>
+
+
+   <!-- ===================================== -->
+   <!-- Language Servers View                 -->
+   <!-- ===================================== -->
+   <extension point="org.eclipse.ui.views">
+      <view
+            category="org.eclipse.lsp4e.views"
+            class="org.eclipse.lsp4e.ui.explorer.LanguageServerExplorerView"
+            icon="icons/full/obj16/server.svg"
+            id="org.eclipse.lsp4e.ui.languageServersView"
+            name="Language Servers Explorer"
+            restorable="true" />
+   </extension>
+
+
+   <!-- ===================================== -->
+   <!-- Deprecated                            -->
+   <!-- ===================================== -->
+   <!-- used by deprecated org.eclipse.lsp4e.command.CommandExecutor -->
+   <extension point="org.eclipse.ui.commands">
+      <commandParameterType
+            converter="org.eclipse.lsp4e.command.internal.CommandConverter"
+            id="org.eclipse.lsp4e.commandParameterType"
+            type="org.eclipse.lsp4j.Command" />
+      <commandParameterType
+            converter="org.eclipse.lsp4e.command.internal.PathConverter"
+            id="org.eclipse.lsp4e.pathParameterType"
+            type="org.eclipse.core.runtime.IPath" />
+   </extension>
+
+
+   <!-- ===================================== -->
+   <!-- Inline Completion                     -->
+   <!-- ===================================== -->
+   <extension point="org.eclipse.ui.commands">
+      <category
+            id="org.eclipse.lsp4e.inlineCompletion.category"
+            name="%inlineCompletion.category.name" />
+      <command
+            categoryId="org.eclipse.lsp4e.inlineCompletion.category"
+            defaultHandler="org.eclipse.lsp4e.operations.inlinecompletion.internal.DisplayStatus"
+            id="org.eclipse.lsp4e.inlineCompletion.displayStatus"
+            name="%command.inlineCompletion.displayStatus.name" />
+      <command
+            categoryId="org.eclipse.lsp4e.inlineCompletion.category"
+            defaultHandler="org.eclipse.lsp4e.operations.inlinecompletion.internal.CustomizeKeyBindings"
+            id="org.eclipse.lsp4e.inlineCompletion.customizeKeyBindings"
+            name="%command.inlineCompletion.customizeKeyBindings.name" />
+   </extension>
+   <extension point="org.eclipse.ui.menus">
+      <menuContribution locationURI="toolbar:org.eclipse.ui.trim.status">
+         <toolbar id="org.eclipse.lsp4e.inlineCompletion.status">
+            <control
+                  class="org.eclipse.lsp4e.operations.inlinecompletion.internal.InlineCompletionStatusWidget"
+                  id="org.eclipse.lsp4e.inlineCompletion.statusWidget" />
+         </toolbar>
+      </menuContribution>
+   </extension>
+
+</plugin>

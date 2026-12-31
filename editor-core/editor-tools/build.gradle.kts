@@ -13,4 +13,6 @@ dependencies {
   api(project(":editor-core:editor-api"))
   implementation(project(":editor-core:document-engine"))
   implementation(project(":editor-core:document-paging"))
+
+  testImplementation(libs.tests.junit)
 }

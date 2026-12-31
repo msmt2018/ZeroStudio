@@ -11,6 +11,12 @@ internal fun EditorAppMenuCommand.reduceInto(
     expanded: Boolean,
 ) {
     when (this) {
+        EditorAppMenuCommand.OPEN_FILE -> {
+            state.openFileRequest = Math.incrementExact(state.openFileRequest)
+        }
+        EditorAppMenuCommand.SAVE_FILE -> {
+            state.saveFileRequest = Math.incrementExact(state.saveFileRequest)
+        }
         EditorAppMenuCommand.TOGGLE_PROJECT_TOOL_WINDOW -> {
             if (state.leftTool == LeftTool.PROJECT) {
                 if (expanded) state.leftExpanded = !state.leftExpanded

@@ -2,114 +2,205 @@ package com.zerostudio.idea.editor.document.io.encoding
 
 import com.zerostudio.idea.editor.api.document.EditorDocument
 import com.zerostudio.idea.editor.api.encoding.DocumentEncodingController
-import com.zerostudio.idea.editor.api.encoding.*
+import com.zerostudio.idea.editor.api.encoding.EncodingBomPolicy
+import com.zerostudio.idea.editor.api.encoding.EncodingChangeMode
+import com.zerostudio.idea.editor.api.encoding.EncodingChangePreview
+import com.zerostudio.idea.editor.api.encoding.EncodingChangeRejection
+import com.zerostudio.idea.editor.api.encoding.EncodingChangeRequest
+import com.zerostudio.idea.editor.api.encoding.EncodingChangeResult
+import com.zerostudio.idea.editor.api.encoding.EncodingChangeWarning
+import com.zerostudio.idea.editor.api.encoding.TextEncodingRegistry
+import com.zerostudio.idea.editor.api.encoding.UnmappableCharacterPolicy
 import com.zerostudio.idea.editor.api.model.DocumentEncodingState
 import com.zerostudio.idea.editor.api.model.DocumentId
 import com.zerostudio.idea.editor.api.model.DocumentVersion
 import com.zerostudio.idea.editor.api.model.TextBom
+import com.zerostudio.idea.editor.api.model.TextOffset
+import com.zerostudio.idea.editor.api.model.TextRange
 import com.zerostudio.idea.editor.document.io.metadata.DocumentIoMetadataStore
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.OutputStream
+import java.nio.CharBuffer
 import java.nio.charset.CharacterCodingException
+import java.nio.charset.CharsetEncoder
+import kotlin.coroutines.coroutineContext
 
+/**
+ * Coordinates previewing and applying output-encoding changes against one immutable document
+ * snapshot without materializing the full document in memory.
+ *
+ * Output-encoding changes preserve the in-memory Unicode text and only update the serialization
+ * metadata stored in [metadataStore]. Destructive source re-decoding is intentionally handled by
+ * [SourceReDecodeCoordinator] through a host-supplied atomic reload transaction.
+ */
 class EncodingChangeCoordinator(
   private val documentLookup: (DocumentId) -> EditorDocument?,
   private val registry: TextEncodingRegistry,
   private val metadataStore: DocumentIoMetadataStore,
   private val encoder: TextEncoderPipeline = TextEncoderPipeline(),
-  private val readBufferBytes: Int = 256 * 1024,
+  private val readBufferBytes: Int = DEFAULT_READ_BUFFER_BYTES,
+  private val codecDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : DocumentEncodingController {
-  init { require(readBufferBytes > 0) }
+
+  init {
+    require(readBufferBytes > 0) { "readBufferBytes must be positive" }
+  }
 
   override suspend fun preview(
     documentId: DocumentId,
     request: EncodingChangeRequest,
   ): EncodingChangePreview {
     val document = documentLookup(documentId)
-      ?: return rejectedPreview(documentId, request.expectedVersion, DocumentEncodingState(), 0L,
-        EncodingChangeRejection.DOCUMENT_VERSION_CONFLICT, "Document is unavailable")
+      ?: return rejectedPreview(
+        id = documentId,
+        version = request.expectedVersion,
+        state = DocumentEncodingState(),
+        length = 0L,
+        reason = EncodingChangeRejection.DOCUMENT_VERSION_CONFLICT,
+      )
     val initial = metadataStore.get(documentId)
     val current = initial?.encoding ?: document.metadata.textEncoding
     if (document.metadata.isReadOnly) {
-      return rejectedPreview(documentId, document.version, current, document.byteLength,
-        EncodingChangeRejection.DOCUMENT_READ_ONLY, "Document is read-only")
+      return rejectedPreview(
+        id = documentId,
+        version = document.version,
+        state = current,
+        length = document.byteLength,
+        reason = EncodingChangeRejection.DOCUMENT_READ_ONLY,
+      )
     }
+
     val snapshot = document.snapshot()
     try {
       if (snapshot.version != request.expectedVersion) {
-        return rejectedPreview(documentId, snapshot.version, current, snapshot.byteLength,
-          EncodingChangeRejection.DOCUMENT_VERSION_CONFLICT, "Document version changed")
+        return rejectedPreview(
+          id = documentId,
+          version = snapshot.version,
+          state = current,
+          length = snapshot.byteLength,
+          reason = EncodingChangeRejection.DOCUMENT_VERSION_CONFLICT,
+        )
       }
       if (request.mode == EncodingChangeMode.REDECODE_SOURCE) {
-        return rejectedPreview(documentId, snapshot.version, current, snapshot.byteLength,
-          EncodingChangeRejection.SOURCE_BYTES_UNAVAILABLE,
-          "Source re-decode requires a source-byte reload transaction")
+        return rejectedPreview(
+          id = documentId,
+          version = snapshot.version,
+          state = current,
+          length = snapshot.byteLength,
+          reason = EncodingChangeRejection.SOURCE_BYTES_UNAVAILABLE,
+        )
       }
+
       val baseTarget = registry.charset(request.targetEncoding)
-        ?: return rejectedPreview(documentId, snapshot.version, current, snapshot.byteLength,
-          EncodingChangeRejection.TARGET_ENCODING_UNAVAILABLE, request.targetEncoding.canonicalName)
+        ?: return rejectedPreview(
+          id = documentId,
+          version = snapshot.version,
+          state = current,
+          length = snapshot.byteLength,
+          reason = EncodingChangeRejection.TARGET_ENCODING_UNAVAILABLE,
+        )
+
+      val expectedBom = BomCodec.defaultFor(baseTarget)
       val bom = when (request.bomPolicy) {
         EncodingBomPolicy.PRESERVE -> current.outputBom
-        EncodingBomPolicy.ADD -> BomCodec.defaultFor(baseTarget)
+        EncodingBomPolicy.ADD -> expectedBom
         EncodingBomPolicy.REMOVE -> TextBom.NONE
-        EncodingBomPolicy.MATCH_TARGET -> BomCodec.defaultFor(baseTarget)
+        EncodingBomPolicy.MATCH_TARGET -> expectedBom
       }
-      val expectedBom = BomCodec.defaultFor(baseTarget)
       if (bom != TextBom.NONE && bom != expectedBom) {
-        return rejectedPreview(documentId, snapshot.version, current, snapshot.byteLength,
-          EncodingChangeRejection.BOM_UNSUPPORTED, "BOM does not match target charset")
+        return rejectedPreview(
+          id = documentId,
+          version = snapshot.version,
+          state = current,
+          length = snapshot.byteLength,
+          reason = EncodingChangeRejection.BOM_UNSUPPORTED,
+        )
       }
+
       val target = BomCodec.effectiveCharset(baseTarget, bom)
-      val sink = object : OutputStream() {
-        override fun write(value: Int) = Unit
-        override fun write(bytes: ByteArray, offset: Int, length: Int) = Unit
+      val probeEncoder = try {
+        target.newEncoder()
+      } catch (_: UnsupportedOperationException) {
+        return rejectedPreview(
+          id = documentId,
+          version = snapshot.version,
+          state = current,
+          length = snapshot.byteLength,
+          reason = EncodingChangeRejection.TARGET_ENCODING_UNAVAILABLE,
+        )
       }
-      val encoded = try {
-        withContext(Dispatchers.Default) {
+
+      val replaceUnmappable =
+        request.unmappableCharacterPolicy == UnmappableCharacterPolicy.REPLACE
+      val (outputByteLength, unmappableCodePoints) = try {
+        withContext(codecDispatcher) {
+          val sink = CountingNullOutputStream
           val session = encoder.session(
-            sink,
-            target,
-            bom,
-            request.unmappableCharacterPolicy == UnmappableCharacterPolicy.REPLACE,
+            output = sink,
+            charset = target,
+            bom = bom,
+            replaceUnmappable = replaceUnmappable,
           )
           var offset = 0L
-          var unmappableCodePoints = 0L
-          while (offset < snapshot.byteLength) {
+          var unmappableCount = 0L
+          val documentEnd = snapshot.byteLength
+          while (offset < documentEnd) {
+            coroutineContext.ensureActive()
             val chunk = snapshot.read(
-              com.zerostudio.idea.editor.api.model.TextRange(
-                com.zerostudio.idea.editor.api.model.TextOffset(offset),
-                com.zerostudio.idea.editor.api.model.TextOffset(snapshot.byteLength),
-              ),
+              TextRange(TextOffset(offset), TextOffset(documentEnd)),
               readBufferBytes,
             )
-            check(chunk.range.end.byteOffset > offset) { "Snapshot read made no forward progress" }
-            if (!baseTarget.newEncoder().canEncode(chunk.text)) {
-              var index = 0
-              while (index < chunk.text.length) {
-                val codePoint = Character.codePointAt(chunk.text, index)
-                val value = String(Character.toChars(codePoint))
-                if (!baseTarget.newEncoder().canEncode(value)) unmappableCodePoints++
-                index += Character.charCount(codePoint)
-              }
+            check(chunk.range.end.byteOffset > offset) {
+              "Snapshot read made no forward progress"
             }
+            unmappableCount += countUnmappableCodePoints(probeEncoder, chunk.text)
             session.write(chunk.text)
             offset = chunk.range.end.byteOffset
           }
+          coroutineContext.ensureActive()
           session.finish()
-          session.bytesWritten to unmappableCodePoints
+          session.bytesWritten to unmappableCount
         }
-      } catch (failure: CharacterCodingException) {
-        return rejectedPreview(documentId, snapshot.version, current, snapshot.byteLength,
-          EncodingChangeRejection.UNMAPPABLE_CHARACTERS, failure.message)
+      } catch (cancelled: CancellationException) {
+        throw cancelled
+      } catch (_: CharacterCodingException) {
+        return rejectedPreview(
+          id = documentId,
+          version = snapshot.version,
+          state = current,
+          length = snapshot.byteLength,
+          reason = EncodingChangeRejection.UNMAPPABLE_CHARACTERS,
+        )
+      } catch (_: UnsupportedOperationException) {
+        return rejectedPreview(
+          id = documentId,
+          version = snapshot.version,
+          state = current,
+          length = snapshot.byteLength,
+          reason = EncodingChangeRejection.TARGET_ENCODING_UNAVAILABLE,
+        )
       }
-      val outputByteLength = encoded.first
-      val unmappableCodePoints = encoded.second
-      val proposed = current.copy(outputEncoding = request.targetEncoding, outputBom = bom)
+
+      val proposed = current.copy(
+        outputEncoding = request.targetEncoding,
+        outputBom = bom,
+      )
       val warnings = buildSet {
-        if (registry.find(request.targetEncoding)?.isStateful == true) add(EncodingChangeWarning.OUTPUT_ENCODING_IS_STATEFUL)
-        if (unmappableCodePoints > 0L) add(EncodingChangeWarning.REPLACEMENT_CHARACTERS_REQUIRED)
+        if (registry.find(request.targetEncoding)?.isStateful == true) {
+          add(EncodingChangeWarning.OUTPUT_ENCODING_IS_STATEFUL)
+        }
+        if (unmappableCodePoints > 0L) {
+          add(EncodingChangeWarning.REPLACEMENT_CHARACTERS_REQUIRED)
+        }
+        if (request.bomPolicy == EncodingBomPolicy.ADD && expectedBom == TextBom.NONE) {
+          add(EncodingChangeWarning.BOM_NOT_SUPPORTED_BY_TARGET)
+        }
       }
+
       return EncodingChangePreview(
         documentId = documentId,
         documentVersion = snapshot.version,
@@ -133,23 +224,64 @@ class EncodingChangeCoordinator(
     request: EncodingChangeRequest,
   ): EncodingChangeResult {
     val preview = preview(documentId, request)
-    if (!preview.canApply) {
-      return EncodingChangeResult.Rejected(
-        preview.rejectionReason ?: EncodingChangeRejection.TARGET_ENCODING_UNAVAILABLE,
-      )
-    }
     val document = documentLookup(documentId)
       ?: return EncodingChangeResult.Rejected(EncodingChangeRejection.DOCUMENT_VERSION_CONFLICT)
+
+    if (!preview.canApply) {
+      val reason = preview.rejectionReason ?: EncodingChangeRejection.TARGET_ENCODING_UNAVAILABLE
+      return if (reason == EncodingChangeRejection.DOCUMENT_VERSION_CONFLICT &&
+        preview.documentVersion != request.expectedVersion
+      ) {
+        EncodingChangeResult.VersionConflict(request.expectedVersion, preview.documentVersion)
+      } else {
+        EncodingChangeResult.Rejected(reason)
+      }
+    }
+
+    if (document.metadata.isReadOnly) {
+      return EncodingChangeResult.Rejected(EncodingChangeRejection.DOCUMENT_READ_ONLY)
+    }
     if (document.version != request.expectedVersion) {
       return EncodingChangeResult.VersionConflict(request.expectedVersion, document.version)
     }
-    val updated = metadataStore.update(documentId) { it.copy(encoding = preview.proposedState) }
-    if (!updated) return EncodingChangeResult.Rejected(EncodingChangeRejection.SOURCE_BYTES_UNAVAILABLE)
+
+    val updated = metadataStore.update(documentId) { current ->
+      current.copy(encoding = preview.proposedState)
+    }
+    if (!updated) {
+      return EncodingChangeResult.Rejected(EncodingChangeRejection.SOURCE_BYTES_UNAVAILABLE)
+    }
+
     return EncodingChangeResult.Applied(
       newVersion = document.version,
       state = preview.proposedState,
       outputByteLength = preview.estimatedOutputByteLength,
     )
+  }
+
+  /**
+   * Reuses a single [CharsetEncoder] to count unmappable Unicode scalar values without allocating
+   * an encoder per chunk or a String per supplementary code point.
+   */
+  private fun countUnmappableCodePoints(
+    probeEncoder: CharsetEncoder,
+    text: String,
+  ): Long {
+    if (text.isEmpty() || probeEncoder.canEncode(text)) return 0L
+    var count = 0L
+    var index = 0
+    while (index < text.length) {
+      val codePoint = Character.codePointAt(text, index)
+      val charCount = Character.charCount(codePoint)
+      val encodable = if (charCount == 1) {
+        probeEncoder.canEncode(text[index])
+      } else {
+        probeEncoder.canEncode(CharBuffer.wrap(text, index, index + charCount))
+      }
+      if (!encodable) count++
+      index += charCount
+    }
+    return count
   }
 
   private fun rejectedPreview(
@@ -158,7 +290,6 @@ class EncodingChangeCoordinator(
     state: DocumentEncodingState,
     length: Long,
     reason: EncodingChangeRejection,
-    detail: String?,
   ) = EncodingChangePreview(
     documentId = id,
     documentVersion = version,
@@ -173,4 +304,13 @@ class EncodingChangeCoordinator(
     warnings = emptySet(),
     rejectionReason = reason,
   )
+
+  private object CountingNullOutputStream : OutputStream() {
+    override fun write(value: Int) = Unit
+    override fun write(bytes: ByteArray, offset: Int, length: Int) = Unit
+  }
+
+  companion object {
+    const val DEFAULT_READ_BUFFER_BYTES: Int = 256 * 1024
+  }
 }

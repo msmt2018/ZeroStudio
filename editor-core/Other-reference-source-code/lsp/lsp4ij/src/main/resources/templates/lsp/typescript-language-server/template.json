@@ -1,0 +1,55 @@
+{
+  "id": "typescript-language-server",
+  "name": "TypeScript Language Server",
+  "language": "TypeScript, JavaScript",
+  "description": "TypeScript and JavaScript, also with React, through the TypeScript server, tsserver",
+  "lastChanged": "0.31.3",
+  "programArgs": {
+    "windows": "typescript-language-server.cmd --stdio",
+    "default": "typescript-language-server --stdio"
+  },
+  "transports": [
+    {
+      "mode": "stdio",
+      "argument": "--stdio"
+    }
+  ],
+  "fileTypeMappings": [
+    {
+      "fileType": {
+        "name": "JavaScript",
+        "patterns": [
+          "*.js"
+        ]
+      },
+      "languageId": "javascript"
+    },
+    {
+      "fileType": {
+        "name": "JavaScript-React",
+        "patterns": [
+          "*.jsx"
+        ]
+      },
+      "languageId": "javascriptreact"
+    },
+    {
+      "fileType": {
+        "name": "TypeScript",
+        "patterns": [
+          "*.ts"
+        ]
+      },
+      "languageId": "typescript"
+    },
+    {
+      "fileType": {
+        "name": "TypeScript-React",
+        "patterns": [
+          "*.tsx"
+        ]
+      },
+      "languageId": "typescriptreact"
+    }
+  ]
+}

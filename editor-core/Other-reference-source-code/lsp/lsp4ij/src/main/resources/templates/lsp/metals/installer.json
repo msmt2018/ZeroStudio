@@ -1,0 +1,102 @@
+{
+  "id": "metals",
+  "name": "Scala Language Server (Metals)",
+  "minLsp4ijVersion": "0.31.1",
+  "executeOnStartServer": false,
+  "check": {
+    "exec": {
+      "name": "Trying current command",
+      "command": "${server.command}",
+      "timeout": 2000,
+      "onSuccess": {
+        "initialize": {
+          "name": "Check that Metals starts"
+        }
+      },
+      "onFail": {
+        "exec": {
+          "name": "Checking cs",
+          "command": "cs --version",
+          "ignoreStderr": true,
+          "onSuccess": {
+            "fileExists": {
+              "name": "Check if Scala Language Server is installed",
+              "file": {
+                "windows": "${serverDist}/metals.bat",
+                "default": "${serverDist}/metals"
+              }
+            }
+          },
+          "onFail": {
+            "exec": {
+              "name": "Checking coursier",
+              "command": "coursier --version",
+              "ignoreStderr": true,
+              "onSuccess": {
+                "fileExists": {
+                  "name": "Check if Scala Language Server is installed",
+                  "file": {
+                    "windows": "${serverDist}/metals.bat",
+                    "default": "${serverDist}/metals"
+                  }
+                }
+              },
+              "onFail": {
+                "showMessage": {
+                  "name": "Scala Language Server install problem",
+                  "content": [
+                    "<a href=\"https://get-coursier.io/docs/cli-overview\">Coursier</a> is required to install Scala Language Server (Metals).",
+                    "<a href=\"https://get-coursier.io/docs/cli-installation\">Install it</a> with <code>cs setup</code>, or with Homebrew: <code>brew install coursier</code>, or <code>brew install coursier/formulas/coursier</code>. Make sure that <code>cs</code> or <code>coursier</code> is in your system PATH, and restart your IDE if needed."
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "run": {
+    "exec": {
+      "name": "Checking cs",
+      "command": "cs --version",
+      "ignoreStderr": true,
+      "onSuccess": {
+        "exec": {
+          "name": "Install Scala Language Server",
+          "workingDir": "${serverDist}",
+          "ignoreStderr": true,
+          "command": "cs install metals --install-dir .",
+          "onSuccess": {
+            "configureServer": {
+              "name": "Configure Scala Language Server command",
+              "command": {
+                "windows": "\"${serverDist}/metals.bat\"",
+                "default": "\"${serverDist}/metals\""
+              },
+              "update": true
+            }
+          }
+        }
+      },
+      "onFail": {
+        "exec": {
+          "name": "Install Scala Language Server with coursier",
+          "workingDir": "${serverDist}",
+          "ignoreStderr": true,
+          "command": "coursier install metals --install-dir .",
+          "onSuccess": {
+            "configureServer": {
+              "name": "Configure Scala Language Server command",
+              "command": {
+                "windows": "\"${serverDist}/metals.bat\"",
+                "default": "\"${serverDist}/metals\""
+              },
+              "update": true
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "id": "ruby-rdbg",
+  "name": "Ruby Debug",
+  "language": "Ruby",
+  "type": "rdbg",
+  "description": "The Ruby debugger rdbg, of the debug gem",
+  "lastChanged": "0.31.3",
+  "minLsp4ijVersion": "0.31.0",
+  "launch": {
+    "default": "rdbg --open --port ${port} --stop-at-load \"${file}\""
+  },
+  "debugServerReadyPattern": "DEBUGGER: Debugger can attach via TCP/IP (${address}:${port})",
+  "attach": {
+    "port": "$port"
+  },
+  "fileTypeMappings": [
+      {
+        "fileType": {
+          "patterns": [
+            "*.rb",
+            "*.rbx",
+            "*.rjs",
+            "*.gemspec",
+            "*.rake",
+            "*.ru",
+            "*.erb",
+            "*.podspec",
+            "*.rbi",
+            "rakefile",
+            "gemfile",
+            "guardfile",
+            "podfile",
+            "capfile",
+            "cheffile",
+            "hobofile",
+            "vagrantfile",
+            "appraisals",
+            "rantfile",
+            "berksfile",
+            "berksfile.lock",
+            "thorfile",
+            "puppetfile",
+            "dangerfile",
+            "brewfile",
+            "fastfile",
+            "appfile",
+            "deliverfile",
+            "matchfile",
+            "scanfile",
+            "snapfile",
+            "gymfile"
+          ]
+        }
+      }
+    ]
+}

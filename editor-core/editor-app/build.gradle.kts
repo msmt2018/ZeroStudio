@@ -31,8 +31,6 @@ dependencies {
   implementation(project(":editor-core:editor-tools"))
   implementation(project(":editor-core:editor-language"))
   implementation(project(":editor-core:editor-lsp"))
-  implementation(project(":editor-core:editor-lsp-android"))
-  implementation(project(":editor-core:sora-editor"))
   implementation(project(":editor-core:editor-core"))
 
   // Editor App menu contributions reuse the shared Actions Core runtime and Compose host.

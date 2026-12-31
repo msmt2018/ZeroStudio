@@ -15,6 +15,7 @@ import com.zerostudio.idea.editor.document.io.provider.DefaultDocumentProviderRo
 import com.zerostudio.idea.editor.document.io.provider.ProviderIdentityNormalizer
 import com.zerostudio.idea.editor.document.io.recovery.RecoveryCleanupCoordinator
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -31,6 +32,7 @@ class DocumentSaveCoordinator(
   private val conflictDetector: SaveConflictDetector = SaveConflictDetector(),
   private val recoveryCleanup: RecoveryCleanupCoordinator? = null,
   private val operationRegistry: SaveOperationRegistry = SaveOperationRegistry(),
+  private val writeDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
   private class LockEntry {
     val mutex = Mutex()
@@ -70,7 +72,8 @@ class DocumentSaveCoordinator(
       ?: return@withDocumentLock SaveResult.Failed(IllegalStateException("Document I/O metadata is unavailable"))
     val snapshot = document.snapshot()
     try {
-      val sameSource = ProviderIdentityNormalizer.normalize(destination.uri) == ProviderIdentityNormalizer.normalize(initial.resource.uri)
+      val sameSource = ProviderIdentityNormalizer.normalize(destination.uri) ==
+        ProviderIdentityNormalizer.normalize(initial.resource.uri)
       val saved = persist(snapshot, initial, destination, options, checkSourceConflict = sameSource)
       if (saved is SaveResult.Saved) {
         document.history.markSaved(snapshot.version)
@@ -129,7 +132,13 @@ class DocumentSaveCoordinator(
         else OutputCommitCapabilityPolicy.Mode.EXPLICIT_NON_ATOMIC,
       )
       if (checkSourceConflict) {
-        val checkpoint = SaveVersionCheckpoint(snapshot.version, initial.resource.providerRevision, initial.resource.uri.toString(), initial.resource.byteLength, initial.resource.modifiedAtMillis)
+        val checkpoint = SaveVersionCheckpoint(
+          snapshot.version,
+          initial.resource.providerRevision,
+          initial.resource.uri.toString(),
+          initial.resource.byteLength,
+          initial.resource.modifiedAtMillis,
+        )
         val observed = provider.metadata(destination)
         if (conflictDetector.hasConflict(checkpoint, observed)) {
           return SaveResult.Conflict(snapshot.version)
@@ -161,10 +170,37 @@ class DocumentSaveCoordinator(
         insertFinalNewline = options.insertFinalNewline,
         trimTrailingWhitespace = options.trimTrailingWhitespace,
       )
-      val result = withContext(Dispatchers.IO) { saver.save(snapshot, outputHandle, plan) }
+      val result = withContext(writeDispatcher) { saver.save(snapshot, outputHandle, plan) }
       output = null
-      val updated = metadataStore.update(snapshot.documentId) { it.copy(resource = result.outputMetadata) }
-      if (!updated) metadataStore.put(snapshot.documentId, initial.copy(resource = result.outputMetadata))
+      // Invalidate open-time SHA-256 fingerprint after write so external-change monitor does not
+      // raise a false conflict comparing old open bytes against the newly committed output.
+      val updatedEncoding = initial.encoding.copy(
+        sourceEncoding = targetId,
+        outputEncoding = targetId,
+        sourceBom = outputBom,
+        outputBom = outputBom,
+      )
+      val updated = metadataStore.update(snapshot.documentId) { current ->
+        current.copy(
+          resource = result.outputMetadata,
+          encoding = updatedEncoding,
+          detectedBom = outputBom,
+          sourceFingerprintSha256 = null,
+          sourceFingerprintBytes = null,
+        )
+      }
+      if (!updated) {
+        metadataStore.put(
+          snapshot.documentId,
+          initial.copy(
+            resource = result.outputMetadata,
+            encoding = updatedEncoding,
+            detectedBom = outputBom,
+            sourceFingerprintSha256 = null,
+            sourceFingerprintBytes = null,
+          ),
+        )
+      }
       return SaveResult.Saved(result.snapshotVersion)
     } catch (cancelled: CancellationException) {
       output?.let { runCatching { it.abort() } }

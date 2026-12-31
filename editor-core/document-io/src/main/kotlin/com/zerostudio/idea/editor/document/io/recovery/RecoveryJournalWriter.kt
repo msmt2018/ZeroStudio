@@ -77,8 +77,11 @@ class RecoveryJournalWriter(
               val request = command.request
               acceptedSequence.accumulateAndGet(request.sequence) { current, update -> maxOf(current, update) }
               try {
-                if (lastVersion != null && request.baseVersion != lastVersion) {
-                  throw IllegalStateException("Recovery journal version gap before full-replacement checkpoint")
+                // Full-replacement checkpoints may re-anchor the version chain after a dropped
+                // commit (when RecoveryCoordinator sets needsCheckpointAfterDrop), so only reject
+                // version regression instead of failing on a forward version gap.
+                if (lastVersion != null && request.baseVersion.value < lastVersion!!.value) {
+                  throw IllegalStateException("Recovery journal version regression before full-replacement checkpoint")
                 }
                 if (lastSequence != null && request.sequence != lastSequence!! + 1L) {
                   throw IllegalStateException("Recovery journal sequence gap before full-replacement checkpoint")

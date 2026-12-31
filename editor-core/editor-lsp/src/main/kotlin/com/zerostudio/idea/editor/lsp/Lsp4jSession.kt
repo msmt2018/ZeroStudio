@@ -54,18 +54,25 @@ class Lsp4jSession(
           selectedEncoding == null ||
             selectedEncoding == PositionEncodingKind.UTF8 ||
             selectedEncoding == PositionEncodingKind.UTF16 ||
-            selectedEncoding == PositionEncodingKind.UTF32
+            selectedEncoding == PositionEncodingKind.UTF32,
         ) {
           "Language server selected unsupported position encoding: $selectedEncoding"
         }
+        if (lifecycle.get() != LspConnectionState.INITIALIZING) {
+          throw IllegalStateException("LSP session was stopped before initialization completed")
+        }
         result = initialized
         connection.server.initialized(InitializedParams())
-        lifecycle.set(LspConnectionState.RUNNING)
+        if (!lifecycle.compareAndSet(LspConnectionState.INITIALIZING, LspConnectionState.RUNNING)) {
+          runCatching { connection.server.exit() }
+          runCatching { connection.close() }
+          throw IllegalStateException("LSP session was stopped during initialization")
+        }
         initialized
       }
       .whenComplete { _, failure ->
         if (failure != null) {
-          lifecycle.set(LspConnectionState.FAILED)
+          lifecycle.compareAndSet(LspConnectionState.INITIALIZING, LspConnectionState.FAILED)
           runCatching { connection.close() }
         }
       }

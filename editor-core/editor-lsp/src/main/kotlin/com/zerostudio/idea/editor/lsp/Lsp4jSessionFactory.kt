@@ -13,7 +13,10 @@ import org.eclipse.lsp4j.InitializeParams
 import org.eclipse.lsp4j.PositionEncodingKind
 import org.eclipse.lsp4j.services.LanguageClient
 
-/** Creates LSP4J sessions over process, socket, Termux bridge or injected transports. */
+/**
+ * Attaches official LSP4J `LSPLauncher` / `Launcher<LanguageServer>` instances to resolved
+ * [LspTransport] byte streams. All JSON-RPC framing and dispatching remain strictly inside LSP4J.
+ */
 class Lsp4jSessionFactory(
   private val connectionFactory: LspConnectionFactory = Lsp4jClientConnector(),
 ) {
@@ -27,19 +30,12 @@ class Lsp4jSessionFactory(
     return connect(spec.id, transport, initializeParams, client)
   }
 
-  /**
-   * Attaches LSP4J to an already-resolved transport. The transport resolver owns process/socket/
-   * Termux selection; the protocol implementation remains exclusively LSP4J.
-   */
   fun connect(
     id: LspServerId,
     transport: LspTransport,
     initializeParams: InitializeParams,
     client: LanguageClient,
   ): LspSession {
-    // Prefer UTF-16 for compatibility while advertising UTF-8/UTF-32 so capable servers can
-    // negotiate their native coordinate representation. The document snapshot mapper supports
-    // all three and always converts back to canonical UTF-8 byte offsets.
     val clientCapabilities = initializeParams.capabilities ?: ClientCapabilities()
     val generalCapabilities = clientCapabilities.general ?: GeneralClientCapabilities()
     generalCapabilities.positionEncodings = listOf(

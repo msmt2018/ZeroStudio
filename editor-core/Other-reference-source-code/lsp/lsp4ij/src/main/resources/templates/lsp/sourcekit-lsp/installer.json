@@ -1,0 +1,52 @@
+{
+  "id": "sourcekit-lsp",
+  "name": "SourceKit-LSP",
+  "executeOnStartServer": false,
+  "check": {
+    "exec": {
+      "name": "Trying current command",
+      "command": "${server.command}",
+      "timeout": 2000,
+      "onSuccess": {
+        "initialize": {
+          "name": "Check that sourcekit-lsp starts"
+        }
+      },
+      "onFail": {
+        "exec": {
+          "name": "Checking swift",
+          "command": "swift --version",
+          "ignoreStderr": true,
+          "onFail": {
+            "showMessage": {
+              "name": "Swift SDK not found",
+              "content": [
+                "Install the <a href=\"https://www.swift.org/getting-started/\">Swift toolchain</a> (includes the <a href=\"https://github.com/apple/sourcekit-lsp\">SourceKit-LSP</a> language server).",
+                "Make sure <code>swift</code> is in your system PATH and restart your IDE."
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "run": {
+    "configureServer": {
+      "name": "Configure SourceKit-LSP command",
+      "command": "sourcekit-lsp",
+      "update": true
+    }
+  },
+  "start": {
+    "checkRuntime": {
+      "name": "Check that Swift runs where sourcekit-lsp starts",
+      "runtime": "Swift",
+      "url": "https://www.swift.org/install/",
+      "command": "swift --version",
+      "versionManagers": {
+        "mise": "swift",
+        "asdf": "swift"
+      }
+    }
+  }
+}
