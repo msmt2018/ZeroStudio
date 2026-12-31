@@ -47,7 +47,8 @@ class UprootBackend(
         }
         verifyElfArchitecture(executable, request.architecture)
         val workdir = validateGuestWorkingDirectory(rootfs, request.guestWorkingDirectory)
-        val options = UprootArguments.validate(request.arguments, rootfs, workdir)
+        val validatedOptions = UprootArguments.validate(request.arguments, rootfs, workdir)
+        val options = resolveGpuHostOptionPaths(validatedOptions, hostWorkingDirectory)
         val tempRoot = File(files, "runtime/tmp/uproot").canonicalFile
         val temp = File(tempRoot, request.sessionId).canonicalFile
         if (temp.parentFile != tempRoot) {
@@ -319,6 +320,34 @@ class UprootBackend(
     private fun resolveHostOptionPath(path: String, workingDirectory: File): File {
         val candidate = File(path)
         return (if (candidate.isAbsolute) candidate else File(workingDirectory, path)).canonicalFile
+    }
+
+    private fun resolveGpuHostOptionPaths(options: List<String>, workingDirectory: File): List<String> {
+        val pathOptions = setOf("--gpu-sock", "--gpu-lib", "--gpu-vk-icd")
+        val resolved = ArrayList<String>(options.size)
+        var index = 0
+        while (index < options.size) {
+            val token = options[index]
+            val name = token.substringBefore('=')
+            if (name in pathOptions) {
+                val supplied = if (token == name) {
+                    if (index + 1 >= options.size) {
+                        throw TerminalBackendException.InvalidArguments("Missing value for " + name)
+                    }
+                    options[++index]
+                } else {
+                    token.substringAfter('=')
+                }
+                if (supplied.isBlank()) {
+                    throw TerminalBackendException.InvalidArguments("Missing value for " + name)
+                }
+                resolved += name + "=" + resolveHostOptionPath(supplied, workingDirectory).path
+            } else {
+                resolved += token
+            }
+            index++
+        }
+        return resolved
     }
 
     private fun optionValue(options: List<String>, name: String): String? {
