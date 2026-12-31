@@ -127,6 +127,7 @@ class ComposeActivitySpecialAccessCoordinator(
       access == ComposeSpecialAccess.EXACT_ALARMS ->
         alarmManager?.canScheduleExactAlarms() == true
       access == ComposeSpecialAccess.ALL_FILES -> Environment.isExternalStorageManager()
+      else -> false
     }
     return ComposeSpecialAccessSnapshot(
       access = access,
