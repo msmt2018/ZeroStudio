@@ -34,20 +34,9 @@ class RootfsInstallationEngine(
     private val linuxSystemDirectory = File(applicationContext.filesDir, "LinuxSystem")
     private val leaseManager = RootfsLeaseManager(linuxSystemDirectory)
     private val deploymentWorkspaceDirectory = File(linuxSystemDirectory, ".deployment-workspaces")
-    private val bootstrapCoordinator = RuntimeRootfsBootstrapCoordinator(applicationContext)
     private val installer = RuntimeRootfsArchiveInstaller(
         rootfsBaseDirectory = linuxSystemDirectory,
         deploymentWorkspaceDirectory = deploymentWorkspaceDirectory,
-        initializeRootfs = { rootfsId, rootfsDirectory, backendId, architecture, rootAccessConfirmed, onProgress ->
-            bootstrapCoordinator.initialize(
-                rootfsId = rootfsId,
-                rootfsDirectory = rootfsDirectory,
-                backendId = backendId,
-                architecture = architecture,
-                rootAccessConfirmed = rootAccessConfirmed,
-                onProgress = onProgress,
-            )
-        },
     )
 
     override suspend fun execute(
@@ -95,7 +84,6 @@ class RootfsInstallationEngine(
                 ".zerostudio-apt-bootstrap-ready",
             ).map { File(rootfsDirectory, it) }
             if (rootfsDirectory.isDirectory && readyMarkers.any { it.isFile }) {
-                installer.patchExistingRootfs(rootfsDirectory)
                 val recovered = try {
                     integrityVerifier.verify(rootfsDirectory, request)
                 } catch (_: Exception) {
@@ -133,8 +121,6 @@ class RootfsInstallationEngine(
                     )
                 }
             }
-
-            bootstrapCoordinator.preflight(request.backendId, request.rootAccessConfirmed)
 
             val isLocalArchive = request.archiveUrl.startsWith("file:", ignoreCase = true)
             emit(
@@ -248,9 +234,6 @@ class RootfsInstallationEngine(
                                 }
                             },
                             expectedSha256 = request.expectedSha256,
-                            backendId = request.backendId,
-                            architecture = request.architecture,
-                            rootAccessConfirmed = request.rootAccessConfirmed,
                             verifyRootfs = { rootfs -> integrityVerifier.verify(rootfs, request) },
                         )
                     }
