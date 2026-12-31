@@ -119,7 +119,20 @@ internal class RuntimeRootfsArchiveExtractor {
         }
 
         resolvePendingHardLinks(root, pendingHardLinks)
-        // Apply directory modes deepest-first so read-only parents never block child chmod.
+
+        // Runtime mount points are created before restoring parent timestamps and modes.
+        listOf("dev/pts", "dev/shm", "proc", "sys", "run", "tmp", "var/tmp", "root", "etc/profile.d").forEach { relative ->
+            val dir = File(root, relative)
+            if (!Files.isSymbolicLink(dir.toPath())) {
+                ensureSafeParent(root, dir.parentFile)
+                check(dir.isDirectory || dir.mkdirs()) {
+                    "Unable to create Rootfs runtime directory: ${dir.absolutePath}"
+                }
+            }
+        }
+
+        // Apply directory ownership, modes and timestamps deepest-first so read-only parents
+        // never block child metadata restoration and parent timestamps remain stable.
         directoryModes.entries
             .sortedByDescending { it.key.path.length }
             .forEach { (directory, metadata) ->
@@ -132,15 +145,6 @@ internal class RuntimeRootfsArchiveExtractor {
                     )
                 }
             }
-
-        listOf("dev/pts", "dev/shm", "proc", "sys", "run", "tmp", "var/tmp", "root", "etc/profile.d").forEach { relative ->
-            val dir = File(root, relative)
-            if (!Files.isSymbolicLink(dir.toPath())) {
-                check(dir.isDirectory || dir.mkdirs()) {
-                    "Unable to create Rootfs runtime directory: ${dir.absolutePath}"
-                }
-            }
-        }
     }
 
     /** Detects gzip / xz / plain tar by magic bytes so .wsl packages work regardless of suffix. */
