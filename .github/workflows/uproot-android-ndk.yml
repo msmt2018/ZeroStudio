@@ -63,7 +63,8 @@ jobs:
 
       - name: Install Android NDK and GNU Make
         run: |
-          sdkmanager --install "ndk;29.0.14206865" "cmake;3.31.1"
+          sdkmanager --install "platforms;android-37.1" "build-tools;37.0.0" "ndk;29.0.14206865" "cmake;3.31.1"
+          test -f "$ANDROID_HOME/platforms/android-37.1/android.jar"
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends make python3-pip libvulkan-dev
           python3 -m pip install --user --break-system-packages ziglang==0.13.0
