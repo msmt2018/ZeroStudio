@@ -166,6 +166,5 @@ class RuntimeRootfsActivationRecoveryTest {
     private fun installer(workspace: File) = RuntimeRootfsArchiveInstaller(
         rootfsBaseDirectory = File(workspace, "LinuxSystem"),
         deploymentWorkspaceDirectory = File(workspace, "workspace"),
-        initializeRootfs = { _, _, _, _, _, _ -> },
     )
 }
