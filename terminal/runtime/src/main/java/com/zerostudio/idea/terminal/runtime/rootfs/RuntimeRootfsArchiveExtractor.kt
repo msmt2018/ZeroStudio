@@ -339,8 +339,10 @@ internal class RuntimeRootfsArchiveExtractor {
      */
     private fun applyOwnership(file: File, userId: Long, groupId: Long, noFollowLinks: Boolean = false) {
         if (userId !in 0..Int.MAX_VALUE.toLong() || groupId !in 0..Int.MAX_VALUE.toLong()) return
-        // Ownership restoration is best-effort: Android app sandboxes normally lack
-        // CAP_CHOWN, while privileged deployments can apply the archive's numeric IDs.
+        // Do not issue one guaranteed-to-fail chown syscall per archive entry in a normal app.
+        // Android app sandboxes run with the app UID and do not hold CAP_CHOWN.
+        if (runCatching { android.os.Process.myUid() }.getOrNull() != 0) return
+        // Privileged deployments can apply the archive's numeric IDs.
         runCatching {
             if (noFollowLinks) {
                 Os.lchown(file.absolutePath, userId.toInt(), groupId.toInt())
