@@ -6,6 +6,7 @@ on:
       - feat/terminal-runtime-core-module
     paths:
       - "terminal/emulator/**"
+      - "terminal/uproot/**"
       - "terminal/runtime/**"
       - "terminal/shell/**"
       - "core/rootfs-catalog/**"
@@ -25,6 +26,7 @@ on:
       - "scripts/rootfs/**"
       - "core/app/src/main/java/com/zerostudio/idea/viewmodel/onboarding/**"
       - "terminal/emulator/**"
+      - "terminal/uproot/**"
       - "flow-event/flow-event-core/**"
       - "gradle/libs.versions.toml"
       - "build-logic/**"
@@ -72,6 +74,16 @@ jobs:
           yes | "$SDKMANAGER" --licenses
           "$SDKMANAGER" --install "platforms;android-37.1" "build-tools;37.0.0"
           test -f "$ANDROID_HOME/platforms/android-37.1/android.jar"
+
+      - name: Install pinned Zig for native runtime dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends make python3-pip libvulkan-dev
+          ZIG_PYTHON_DIR="$RUNNER_TEMP/ziglang-python"
+          python3 -m pip install --no-warn-script-location --target "$ZIG_PYTHON_DIR" ziglang==0.13.0
+          echo "PYTHONPATH=$ZIG_PYTHON_DIR${PYTHONPATH:+:$PYTHONPATH}" >> "$GITHUB_ENV"
+          export PYTHONPATH="$ZIG_PYTHON_DIR${PYTHONPATH:+:$PYTHONPATH}"
+          python3 -m ziglang version | grep -Fx "0.13.0"
 
       - name: Grant wrapper permission
         run: chmod +x ./gradlew
