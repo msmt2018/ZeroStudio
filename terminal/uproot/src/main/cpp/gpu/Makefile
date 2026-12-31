@@ -41,7 +41,7 @@ fi
 
 all: host guest vk mc vaapi
 
-# Standalone Termux Native Bionic guest ICDs (compiled directly with HOST_CC / Android Bionic).
+# Standalone Termux Native Bionic guest ICDs (compiled with the Android NDK BIONIC_CC).
 bionic: guest-bionic vk-bionic mc-bionic vaapi-bionic
 
 codegen:
