@@ -126,7 +126,8 @@ class ComposeActivitySpecialAccessCoordinator(
       access == ComposeSpecialAccess.OVERLAY -> android.provider.Settings.canDrawOverlays(activity)
       access == ComposeSpecialAccess.EXACT_ALARMS ->
         alarmManager?.canScheduleExactAlarms() == true
-      access == ComposeSpecialAccess.ALL_FILES -> Environment.isExternalStorageManager()
+      access == ComposeSpecialAccess.ALL_FILES ->
+        runCatching { Environment.isExternalStorageManager() }.getOrDefault(false)
       else -> false
     }
     return ComposeSpecialAccessSnapshot(
