@@ -67,9 +67,9 @@ class EditorDocumentForegroundService : Service() {
         }
         when (result) {
           is DocumentOpenResult.Opened -> updateNotification("文件已载入", 100)
-          is DocumentOpenResult.Rejected -> updateNotification("文件无法打开：\${result.reason}", null)
+          is DocumentOpenResult.Rejected -> updateNotification("文件无法打开：${result.reason}", null)
           is DocumentOpenResult.Failed -> updateNotification(
-            "打开失败：\${result.cause.javaClass.simpleName}",
+            "打开失败：${result.cause.javaClass.simpleName}",
             null,
           )
         }
@@ -90,9 +90,9 @@ class EditorDocumentForegroundService : Service() {
 
   private fun progressLabel(progress: DocumentLoadProgress): String =
     when (progress.stage.name) {
-      "DECODING" -> "正在解码：\${progress.bytesRead} 字节"
+      "DECODING" -> "正在解码：${progress.bytesRead} 字节"
       "COMPLETED" -> "文件载入完成"
-      else -> "正在打开文件：\${progress.stage.name.lowercase()}"
+      else -> "正在打开文件：${progress.stage.name.lowercase()}"
     }
 
   private fun progressPercent(progress: DocumentLoadProgress): Int? {
