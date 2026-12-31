@@ -165,6 +165,7 @@ class DefaultTerminalRuntimeFacade(
                         warnings += "Orphaned Chroot mount namespace markers exist; next authorized Chroot launch will recover them"
                     }
                 }
+                else -> blockers += "Backend ${target.id.persistedValue} does not expose a preflight capability check"
             }
             return RuntimeBackendPreflight(
                 backendId = target.id.persistedValue,
