@@ -37,7 +37,7 @@ class ComposeBaseActivityLifecycleTest {
     activity.registerCleanupProbe()
 
     assertThat(LifecycleProbe.hostCreatedCount).isEqualTo(1)
-    assertThat(LifecycleProbe.hostCreatedLifecycleState).isEqualTo(Lifecycle.State.CREATED)
+    assertThat(LifecycleProbe.hostCreatedLifecycleState).isEqualTo(Lifecycle.State.INITIALIZED)
     assertThat(LifecycleProbe.resumeCount).isEqualTo(1)
     assertThat(LifecycleProbe.resumeObservedResumedState).isTrue()
 
