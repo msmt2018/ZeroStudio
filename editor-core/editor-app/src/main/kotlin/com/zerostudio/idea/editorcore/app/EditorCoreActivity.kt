@@ -337,12 +337,17 @@ class EditorCoreActivity : ComponentActivity() {
         val service = (binder as? EditorDocumentForegroundService.LocalBinder)?.service()
         if (service == null) {
           releaseConnection()
+          stopService(intent)
           onResult(DocumentOpenResult.Failed(IllegalStateException("Editor document service binder is unavailable")))
           return
         }
         val task = lifecycleScope.launch {
           try {
-            onResult(service.openDocument(uri).await())
+            val result = service.openDocument(uri).await()
+            if (result is DocumentOpenResult.Opened) {
+              service.claimDocument(result.document)
+            }
+            onResult(result)
           } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
           } catch (failure: Throwable) {
@@ -364,11 +369,13 @@ class EditorCoreActivity : ComponentActivity() {
 
       override fun onBindingDied(name: ComponentName?) {
         releaseConnection()
+        stopService(intent)
         onResult(DocumentOpenResult.Failed(IllegalStateException("Editor document service binding died")))
       }
 
       override fun onNullBinding(name: ComponentName?) {
         releaseConnection()
+        stopService(intent)
         onResult(DocumentOpenResult.Failed(IllegalStateException("Editor document service returned a null binding")))
       }
     }
