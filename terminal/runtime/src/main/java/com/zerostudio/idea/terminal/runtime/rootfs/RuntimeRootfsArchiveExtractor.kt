@@ -209,7 +209,9 @@ internal class RuntimeRootfsArchiveExtractor {
         val resolvableSources = ArrayDeque<String>()
         pendingBySource.keys.forEach { sourcePath ->
             checkInterrupted()
-            if (Files.exists(safeResolve(root, sourcePath).toPath(), LinkOption.NOFOLLOW_LINKS)) {
+            val source = safeResolve(root, sourcePath)
+            ensureSafeParent(root, source.parentFile)
+            if (Files.exists(source.toPath(), LinkOption.NOFOLLOW_LINKS)) {
                 resolvableSources.addLast(sourcePath)
             }
         }
@@ -278,6 +280,10 @@ internal class RuntimeRootfsArchiveExtractor {
     private fun ensureSafeParent(root: File, parent: File?) {
         if (parent == null) return
         val rootPath = root.canonicalFile.toPath()
+        val resolvedBeforeCreation = parent.canonicalFile.toPath()
+        require(resolvedBeforeCreation.startsWith(rootPath)) {
+            "Rootfs entry parent escapes target directory: ${parent.absolutePath}"
+        }
         if (!parent.exists()) {
             check(parent.mkdirs()) {
                 "Unable to create Rootfs parent directory: ${parent.absolutePath}"
