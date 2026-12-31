@@ -80,7 +80,7 @@ class RootfsInstallationEngine(
                 linuxDirectory = rootfsDirectory,
             )
             val readyMarkers = listOf(
-                RuntimeRootfsBootstrapCoordinator.READY_MARKER,
+                ".zerostudio-runtime-bootstrap-ready",
                 ".zerostudio-apt-bootstrap-ready",
             ).map { File(rootfsDirectory, it) }
             if (rootfsDirectory.isDirectory && readyMarkers.any { it.isFile }) {
