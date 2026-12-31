@@ -112,6 +112,19 @@ jobs:
         run: |
           ./gradlew :terminal:runtime:test --no-daemon --stacktrace
 
+      - name: Build PuppyGit native dependencies for APK assembly
+        env:
+          NDK_VERSION: "29.0.14206865"
+          CMAKE_VERSION: "3.31.1"
+        run: |
+          set -euo pipefail
+          bash core/git/lib_build_scripts/build_native_libs.sh
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            for library in libcrypto.so libssl.so libssh2.so libgit2.so; do
+              test -s "core/git/src/main/jniLibs/$abi/$library"
+            done
+          done
+
       - name: Assemble application APK with uProot and GPU assets
         run: |
           ./gradlew :core:app:assembleDebug \
