@@ -126,6 +126,7 @@ class EditorDrawFrameAssembler(
             EditorDrawTextDirection.LTR
           },
         )
+      }
 
       val markers = if (lastMarkerLogicalLine != visualLine.logicalLine) {
         lastMarkerLogicalLine = visualLine.logicalLine
