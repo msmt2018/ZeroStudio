@@ -18,6 +18,8 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.MainThread
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import java.io.Closeable
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CompletableDeferred
@@ -89,17 +91,14 @@ class ComposeActivityPermissionCoordinator(
       handleRequestResult(result)
     }
 
-  private val permissionChangeListener =
-    PackageManager.OnPermissionsChangedListener { uid ->
-      if (uid == Process.myUid() && !closed.get()) {
-        mainHandler.post {
-          if (!closed.get()) refresh()
-        }
-      }
+  private val permissionLifecycleObserver = LifecycleEventObserver { _, event ->
+    if (event == Lifecycle.Event.ON_RESUME && !closed.get()) {
+      refresh()
     }
+  }
 
   init {
-    appContext.packageManager.addOnPermissionsChangedListener(permissionChangeListener)
+    activity.lifecycle.addObserver(permissionLifecycleObserver)
     refresh()
   }
 
@@ -294,7 +293,7 @@ class ComposeActivityPermissionCoordinator(
 
   override fun close() {
     if (!closed.compareAndSet(false, true)) return
-    appContext.packageManager.removeOnPermissionsChangedListener(permissionChangeListener)
+    activity.lifecycle.removeObserver(permissionLifecycleObserver)
     launcher.unregister()
     pendingResult?.cancel()
     pendingResult = null
