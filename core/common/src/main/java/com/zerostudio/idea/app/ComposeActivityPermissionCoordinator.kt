@@ -257,7 +257,7 @@ class ComposeActivityPermissionCoordinator(
     val manager = appContext.packageManager
     return runCatching {
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        manager.getPermissionInfo(permission, PackageManager.PermissionInfoFlags.of(0))
+        manager.getPermissionInfo(permission, 0)
       } else {
         @Suppress("DEPRECATION")
         manager.getPermissionInfo(permission, 0)
