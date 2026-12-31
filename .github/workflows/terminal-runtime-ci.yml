@@ -81,8 +81,11 @@ jobs:
           sudo apt-get install -y --no-install-recommends make python3-pip libvulkan-dev
           ZIG_PYTHON_DIR="$RUNNER_TEMP/ziglang-python"
           python3 -m pip install --no-warn-script-location --target "$ZIG_PYTHON_DIR" ziglang==0.13.0
+          echo "ZEROSTUDIO_ZIG_PYTHONPATH=$ZIG_PYTHON_DIR" >> "$GITHUB_ENV"
           echo "PYTHONPATH=$ZIG_PYTHON_DIR${PYTHONPATH:+:$PYTHONPATH}" >> "$GITHUB_ENV"
+          export ZEROSTUDIO_ZIG_PYTHONPATH="$ZIG_PYTHON_DIR"
           export PYTHONPATH="$ZIG_PYTHON_DIR${PYTHONPATH:+:$PYTHONPATH}"
+          test -d "$ZIG_PYTHON_DIR/ziglang"
           python3 -m ziglang version | grep -Fx "0.13.0"
 
       - name: Grant wrapper permission

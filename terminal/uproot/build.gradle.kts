@@ -397,10 +397,19 @@ val buildUprootAndroidBinaries = tasks.register<UprootAndroidBinariesTask>("buil
             check(gpuDirectory.resolve("Makefile").isFile) {
                 "The upstream uProot GPU Makefile is missing: $gpuDirectory"
             }
+            val zigPythonPath = sequenceOf(
+                System.getenv("ZEROSTUDIO_ZIG_PYTHONPATH"),
+                System.getenv("PYTHONPATH"),
+                System.getenv("RUNNER_TEMP")?.let { File(it, "ziglang-python").absolutePath },
+            ).filterNotNull().firstOrNull { candidate ->
+                candidate.split(File.pathSeparator).any { path -> path.isNotBlank() && File(path).isDirectory }
+            }
+            val zigPythonEnvironment = zigPythonPath?.let { mapOf("PYTHONPATH" to it) } ?: emptyMap()
             val pythonCommand = if (hostTag.startsWith("windows")) "python" else "python3"
             val zigVersion = runUprootBuildCommand(
                 listOf(pythonCommand, "-m", "ziglang", "version"),
                 sourceRoot,
+                zigPythonEnvironment,
             ).trim()
             check(zigVersion == "0.13.0") {
                 "uProot GPU cross-compilation requires Zig 0.13.0; found $zigVersion"
@@ -435,7 +444,7 @@ val buildUprootAndroidBinaries = tasks.register<UprootAndroidBinariesTask>("buil
                 "BIONIC_CC" to clangWrapper.canonicalPath,
                 "GUEST_CC" to guestCompiler.path,
                 "MUSL_CC" to muslCompiler.path,
-            )
+            ) + zigPythonEnvironment
             runUprootBuildCommand(
                 listOf(makeCommand, "-C", gpuDirectory.absolutePath, "clean"),
                 sourceRoot,
