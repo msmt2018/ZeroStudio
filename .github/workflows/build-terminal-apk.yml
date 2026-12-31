@@ -69,7 +69,10 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends make python3-pip libvulkan-dev
-          python3 -m pip install --user --break-system-packages ziglang==0.13.0
+          ZIG_PYTHON_DIR="$RUNNER_TEMP/ziglang-python"
+          python3 -m pip install --no-warn-script-location --target "$ZIG_PYTHON_DIR" ziglang==0.13.0
+          echo "PYTHONPATH=$ZIG_PYTHON_DIR${PYTHONPATH:+:$PYTHONPATH}" >> "$GITHUB_ENV"
+          export PYTHONPATH="$ZIG_PYTHON_DIR${PYTHONPATH:+:$PYTHONPATH}"
           python3 -m ziglang version | grep -Fx "0.13.0"
 
       - name: Configure JDK 21
