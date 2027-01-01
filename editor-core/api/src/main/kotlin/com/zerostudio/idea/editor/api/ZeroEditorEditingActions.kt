@@ -79,19 +79,7 @@ class ZeroEditorEditingActions(
         if (start < 0 || end <= start || end > editor.text.length) return false
 
         val selected = editor.text.substring(start, end)
-        val replacement =
-            when (transform) {
-                ZeroEditorTextTransform.UPPERCASE -> selected.uppercase()
-                ZeroEditorTextTransform.LOWERCASE -> selected.lowercase()
-                ZeroEditorTextTransform.TOGGLE_CASE -> selected.map { character ->
-                    when {
-                        character.isLowerCase() -> character.uppercaseChar()
-                        character.isUpperCase() -> character.lowercaseChar()
-                        else -> character
-                    }
-                }.joinToString(separator = "")
-                ZeroEditorTextTransform.REVERSE -> selected.reversed()
-            }
+        val replacement = ZeroEditorTextTransforms.apply(selected, transform)
 
         editor.text.replace(start, end, replacement)
         val newEnd = start + replacement.length
@@ -112,4 +100,22 @@ enum class ZeroEditorTextTransform {
     LOWERCASE,
     TOGGLE_CASE,
     REVERSE,
+}
+
+/** Pure text transformations, kept separate so they can be tested without an Android View. */
+internal object ZeroEditorTextTransforms {
+
+    fun apply(value: String, transform: ZeroEditorTextTransform): String =
+        when (transform) {
+            ZeroEditorTextTransform.UPPERCASE -> value.uppercase()
+            ZeroEditorTextTransform.LOWERCASE -> value.lowercase()
+            ZeroEditorTextTransform.TOGGLE_CASE -> value.map { character ->
+                when {
+                    character.isLowerCase() -> character.uppercaseChar()
+                    character.isUpperCase() -> character.lowercaseChar()
+                    else -> character
+                }
+            }.joinToString(separator = "")
+            ZeroEditorTextTransform.REVERSE -> value.reversed()
+        }
 }
