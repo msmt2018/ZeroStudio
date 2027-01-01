@@ -80,3 +80,9 @@ These APIs do not introduce a TextMate or LSP dependency. Language-specific beha
 - Android event translation uses `:core:shortcuts:android` and `AndroidShortcutKeyMapper`; the editor does not duplicate key-code, modifier, physical-layout or virtual-input mapping.
 - The IDE host owns global scope, application/project scope creation, keymap profiles, persistence and event routing. It should offer an event to the editor only after Sora's native editing handler has had the opportunity to consume it.
 - The adapter does not install a key listener or override `CodeEditor.onKeyDown`. `ZeroEditor.release()` closes its command and shortcut registrations.
+
+## Flow Event integration
+
+- `observeDocumentChanges(documentId, subscriber, options, onChange)` attaches to the shared `:flow-event:flow-event-editor` committed document-change topic through `EditorChangeSubscriber`.
+- The host supplies the stable `DocumentId` and runtime `EventSubscriber`; ZeroEditor does not instantiate a parallel event bus or claim local uncommitted Sora edits are committed document events.
+- The subscription is a managed Flow subscription owned by the editor lifecycle. Its returned `SubscriptionHandle` can also be closed early; `release()` cancels it with the editor scope.
