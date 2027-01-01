@@ -104,6 +104,8 @@ dependencies {
 
     testImplementation(libs.tests.junit)
     androidTestImplementation(libs.tests.junit)
+    androidTestImplementation(libs.tests.androidx.junit)
+    androidTestImplementation(libs.tests.androidx.test.core)
     testImplementation(libs.tests.kotlinx.coroutines.test)
     testImplementation(libs.tests.robolectric)
     testImplementation(libs.tests.mockito.kotlin)
