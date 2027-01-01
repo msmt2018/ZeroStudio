@@ -27,6 +27,7 @@ import io.github.rosemoe.sora.text.LineSeparator
 import io.github.rosemoe.sora.text.TextRange
 import io.github.rosemoe.sora.util.IntPair
 import io.github.rosemoe.sora.widget.CodeEditor
+import io.github.rosemoe.sora.widget.EditorRenderer
 import io.github.rosemoe.sora.widget.component.EditorAutoCompletion
 import io.github.rosemoe.sora.widget.component.EditorTextActionWindow
 import io.github.rosemoe.sora.widget.schemes.EditorColorScheme
@@ -54,6 +55,8 @@ class ZeroEditor : CodeEditor {
 
     protected override fun createContent(source: CharSequence): Content =
         ZeroEditorContent(source)
+
+    override fun onCreateRenderer(): EditorRenderer = ZeroEditorRenderer(this)
 
     constructor(context: Context) : super(context)
 
