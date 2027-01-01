@@ -7,8 +7,8 @@ import com.zerostudio.idea.editor.api.ZeroEditorLineEnding
 /**
  * Persists the Activity's editor-wide preferences.
  *
- * Document-specific EditorConfig values are intentionally not written here; they are applied
- * separately when a document is opened and must not overwrite global user preferences.
+ * Document-specific EditorConfig values are intentionally not written here. A project config
+ * resolver can later provide per-document overrides without mutating these global preferences.
  */
 internal class EditorSettingsStore(context: Context) {
     private val preferences = context.applicationContext.getSharedPreferences(
