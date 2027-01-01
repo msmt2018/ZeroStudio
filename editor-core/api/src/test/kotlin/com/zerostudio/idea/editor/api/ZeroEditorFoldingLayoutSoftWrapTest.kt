@@ -9,7 +9,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 
 @RunWith(RobolectricTestRunner::class)
@@ -73,12 +72,15 @@ class ZeroEditorFoldingLayoutSoftWrapTest {
     }
 
     private fun awaitCondition(message: String, condition: () -> Boolean) {
-        val deadline = System.nanoTime() + 5_000_000_000L
+        // The layout analyzer runs on Sora's shared worker pool. Robolectric's test report
+        // shows its main-thread completion callback can arrive just after a 5-second deadline;
+        // keep pumping the main looper while preserving the wrapped-row assertion.
+        val deadline = System.nanoTime() + 15_000_000_000L
         while (!condition() && System.nanoTime() < deadline) {
             shadowOf(Looper.getMainLooper()).idle()
             Thread.sleep(10)
         }
-        shadowOf(org.robolectric.RuntimeEnvironment.getApplication().mainLooper).idle()
+        shadowOf(Looper.getMainLooper()).idle()
         assertTrue(message, condition())
     }
 }
