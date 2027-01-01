@@ -23,6 +23,8 @@
  */
 package io.github.rosemoe.sora.widget.layout;
 
+import android.util.Log;
+
 import androidx.annotation.NonNull;
 import androidx.collection.ObjectFloatMap;
 
@@ -45,6 +47,8 @@ import io.github.rosemoe.sora.widget.CodeEditor;
  * @author Rosemoe
  */
 public abstract class AbstractLayout implements Layout {
+
+    private static final String LOG_TAG = "SoraAbstractLayout";
 
     protected static final int SUBTASK_COUNT = 8;
     protected static final int MIN_LINE_COUNT_FOR_SUBTASK = 3000;
@@ -143,10 +147,15 @@ public abstract class AbstractLayout implements Layout {
 
         @Override
         public void run() {
-            if (shouldRun()) {
+            if (!shouldRun()) {
+                monitor.reportCancelled();
+                return;
+            }
+            try {
                 var result = compute();
                 monitor.reportCompleted(result);
-            } else {
+            } catch (RuntimeException failure) {
+                Log.e(LOG_TAG, "Background layout analysis failed", failure);
                 monitor.reportCancelled();
             }
         }
