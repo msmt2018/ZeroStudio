@@ -931,10 +931,52 @@ private fun EditorPanel(state: IdeState) {
         Text("Bookmarks: ${editor?.bookmarks?.size ?: 0} · Diagnostics: ${editor?.diagnosticController?.diagnostics()?.size ?: 0}", style = MaterialTheme.typography.bodySmall)
         Text("Git markers: ${editor?.gitLineMarkers?.size ?: 0} · Folded: ${editor?.foldingGutter?.collapsedLines?.size ?: 0}", style = MaterialTheme.typography.bodySmall)
         Text(
-            "Multi-cursor: ${if (editor?.isMultiCursorAvailable == true) "available" else "not available in ZeroEditor runtime"}",
+            "Multi-cursor: ${if (state.editorSettings.multiCursor.enabled) "enabled · ${(editor?.secondaryCursors?.size ?: 0) + 1} carets" else "disabled"}",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            val multiCursorEnabled = state.editorSettings.multiCursor.enabled
+            ToolButton(
+                if (multiCursorEnabled) "多光标✓" else "多光标",
+                "启用或关闭多光标编辑",
+            ) {
+                val updated = state.editorSettings.copy(
+                    multiCursor = state.editorSettings.multiCursor.copy(enabled = !multiCursorEnabled),
+                )
+                state.editorSettings = updated
+                editor?.applySettings(updated)
+                if (!updated.multiCursor.enabled) editor?.clearSecondaryCursors()
+            }
+            ToolButton("上方+", "在上一行相同列添加光标") {
+                state.statusMessage = if (editor?.addSecondaryCursorAbove() == true) {
+                    "已添加上方光标"
+                } else {
+                    "无法在上一行添加光标"
+                }
+            }
+            ToolButton("下方+", "在下一行相同列添加光标") {
+                state.statusMessage = if (editor?.addSecondaryCursorBelow() == true) {
+                    "已添加下方光标"
+                } else {
+                    "无法在下一行添加光标"
+                }
+            }
+            ToolButton("下个匹配", "为下一个相同文本添加选区") {
+                state.statusMessage = if (editor?.addNextOccurrenceCursor() == true) {
+                    "已添加下一个匹配项；输入和退格将同步应用到所有光标"
+                } else {
+                    "请先选择文本，且下一个匹配项不能与现有光标重叠"
+                }
+            }
+            ToolButton("清空光标", "清除所有次级光标") {
+                editor?.clearSecondaryCursors()
+                state.statusMessage = "已清除次级光标"
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             ToolButton("⧉", "复制当前行或选中行") { editor?.editingActions?.copyCurrentOrSelectedLines() }
             ToolButton("＋", "复制当前行") { editor?.editingActions?.duplicateCurrentLine() }
