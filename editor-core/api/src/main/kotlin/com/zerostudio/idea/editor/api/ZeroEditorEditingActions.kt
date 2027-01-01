@@ -150,10 +150,10 @@ internal object ZeroEditorLineRangeOperations {
     fun duplicate(content: Content, range: IntRange, separator: String): Boolean {
         if (!isValid(content, range) || separator.isEmpty()) return false
         val copied = extract(content, range, separator) ?: return false
-        val insertion = content.getCharIndex(range.last, content.getColumnCount(range.last))
+        val insertionColumn = content.getColumnCount(range.last)
         content.beginBatchEdit()
         try {
-            content.insert(insertion, separator + copied)
+            content.insert(range.last, insertionColumn, separator + copied)
         } finally {
             content.endBatchEdit()
         }
