@@ -9,6 +9,18 @@ import org.junit.Test
 class ZeroEditorFoldingModelTest {
 
     @Test
+    fun nestedFoldHiddenLinesResolveToAnOutermostVisibleHeader() {
+        val model = ZeroEditorFoldingModel()
+        model.fold(ZeroEditorFoldingRange(1, 8))
+        model.fold(ZeroEditorFoldingRange(3, 10))
+
+        assertEquals(1, model.visibleAnchorLine(7))
+        assertEquals(1, model.visibleAnchorLine(9))
+        assertEquals(0, model.visibleAnchorLine(0))
+        assertEquals(11, model.visibleAnchorLine(11))
+    }
+
+    @Test
     fun foldsHideOnlyLinesAfterTheirHeaders() {
         val model = ZeroEditorFoldingModel()
         assertTrue(model.fold(ZeroEditorFoldingRange(2, 5)))
