@@ -1717,27 +1717,51 @@ public class CodeEditor extends View implements ContentListener, Formatter.Forma
     }
 
     /**
+     * Wraps a newly created base layout with an optional editor-specific decorator.
+     *
+     * The returned layout is the one used by rendering, cursor geometry, hit testing and scrolling.
+     * Implementations must preserve the complete {@link Layout} contract.
+     */
+    @NonNull
+    protected Layout wrapLayout(@NonNull Layout baseLayout) {
+        return baseLayout;
+    }
+
+    /**
+     * Returns the base layout previously passed to {@link #wrapLayout(Layout)}.
+     *
+     * Subclasses that decorate layouts must override this method and return the exact delegate.
+     * CodeEditor uses the base instance for efficient layout reuse when word-wrap settings change.
+     */
+    @NonNull
+    protected Layout unwrapLayout(@NonNull Layout decoratedLayout) {
+        return decoratedLayout;
+    }
+
+    /**
      * Create layout for text
      */
     protected void createLayout(boolean clearWordwrapCache) {
-        if (layout != null) {
-            if (layout instanceof LineBreakLayout && !wordwrap) {
-                ((LineBreakLayout) layout).reuse(text);
+        var baseLayout = layout == null ? null : unwrapLayout(layout);
+        if (baseLayout != null) {
+            if (baseLayout instanceof LineBreakLayout && !wordwrap) {
+                ((LineBreakLayout) baseLayout).reuse(text);
+                layout = wrapLayout(baseLayout);
                 return;
             }
-            if (layout instanceof WordwrapLayout && wordwrap) {
-                var newLayout = new WordwrapLayout(this, text, antiWordBreaking, wordwrapRtlDisplaySupport, (WordwrapLayout) layout, clearWordwrapCache);
-                layout.destroyLayout();
-                layout = newLayout;
+            if (baseLayout instanceof WordwrapLayout && wordwrap) {
+                var newLayout = new WordwrapLayout(this, text, antiWordBreaking, wordwrapRtlDisplaySupport, (WordwrapLayout) baseLayout, clearWordwrapCache);
+                baseLayout.destroyLayout();
+                layout = wrapLayout(newLayout);
                 return;
             }
-            layout.destroyLayout();
+            baseLayout.destroyLayout();
         }
         if (wordwrap) {
             renderer.setCachedLineNumberWidth((int) measureLineNumber());
-            layout = new WordwrapLayout(this, text, antiWordBreaking, wordwrapRtlDisplaySupport, null, false);
+            layout = wrapLayout(new WordwrapLayout(this, text, antiWordBreaking, wordwrapRtlDisplaySupport, null, false));
         } else {
-            layout = new LineBreakLayout(this, text);
+            layout = wrapLayout(new LineBreakLayout(this, text));
         }
         if (touchHandler != null) {
             touchHandler.scrollBy(0, 0);
