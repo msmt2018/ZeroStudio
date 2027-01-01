@@ -58,7 +58,7 @@ search worker is stopped during release.
 ## Markdown, snippets and line editing
 
 - `ZeroEditor.markdownEditing` enables Markdown continuation for nested unordered/ordered lists, task lists and nested blockquotes (including lists inside blockquotes). It posts edits after Sora's content-change dispatch, and its subscription is closed by `ZeroEditor.release()`.
-- `ZeroEditor.snippets` delegates placeholder tracking and tab-stop navigation to Sora's native `SnippetController`. It can replace the current selection before inserting a `CodeSnippet`.
+- `ZeroEditor.snippets` delegates placeholder tracking and tab-stop navigation to Sora's native `SnippetController`. It validates the snippet before changing the document and groups selection replacement plus insertion into one Sora Content batch edit.
 - `ZeroEditor.lineActions` provides line splitting and joining through Sora `Content` mutations.
 - `ZeroEditor.editingActions` supports copying the current or selected lines to the Android clipboard, duplicating/deleting current or selected line ranges, indent/unindent, selected-line sorting, one-based line navigation and selected-text transformations.
 
@@ -100,7 +100,7 @@ These APIs do not introduce a TextMate or LSP dependency. Language-specific beha
 - `ZeroEditor.diagnosticController` adapts host-produced immutable diagnostics to Sora's native `DiagnosticProvider` and `DiagnosticsContainer` rendering pipeline.
 - Diagnostic ranges use current-document UTF-16 indices, matching Sora `Content` indices; severity and detail are mapped to Sora `DiagnosticRegion`.
 - Snapshots can be submitted from background analysis. Provider invalidation is marshalled to the editor thread.
-- Existing diagnostics are cleared on every text mutation to prevent stale ranges from being displayed. The analysis owner must publish a fresh snapshot after the edit.
+- Every text mutation increments `currentDocumentVersion` and clears the current snapshot. Analysis owners capture that version before analysis and must pass it to `setDiagnostics(expectedDocumentVersion, diagnostics)`; late results from older versions are rejected. Incremental add/remove operations also require the captured version.
 - The controller unregisters its provider and event subscription during `ZeroEditor.release()`.
 
 ## Folding model groundwork
