@@ -240,7 +240,6 @@ include(
     
     ":editor-core:document-engine",
     ":editor-core:document-io",
-    ":editor-core:document-paging",
     ":editor-core:api",
     ":editor-core:sora-editor",
 
