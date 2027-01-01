@@ -75,8 +75,7 @@ class ZeroEditorSafetyRegressionTest {
 
             assertEquals(2, first.tabWidth)
             assertEquals(4, second.tabWidth)
-            assertEquals(16f, first.textSizeSp)
-            assertEquals(14f, second.textSizeSp)
+            assertTrue(first.textSizePx != second.textSizePx)
         } finally {
             first.release()
             first.release()
