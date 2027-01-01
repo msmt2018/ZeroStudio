@@ -314,6 +314,55 @@ class ZeroEditor : CodeEditor {
         )
     }
 
+    /**
+     * Creates a secondary cursor from a host-recognized pointer/tap gesture.
+     *
+     * The host retains ownership of gesture recognition; this method only resolves the event
+     * through Sora's current layout and applies the resulting document offset through the
+     * multi-cursor controller.
+     */
+    fun addSecondaryCursorAtScreenPoint(x: Float, y: Float): ZeroEditorCursorSnapshot? {
+        val position = resolveSecondaryCursorPositionAtScreenPoint(x, y) ?: return null
+        return multiCursorController.addCursorAt(text.getCharIndex(position.line, position.column))
+    }
+
+    /**
+     * Creates a secondary selection from a host-recognized drag gesture.
+     *
+     * Coordinates are resolved by Sora, normalized to a half-open UTF-16 range, then validated
+     * against every existing cursor and selection by the controller.
+     */
+    fun addSecondarySelectionAtScreenPoints(
+        startX: Float,
+        startY: Float,
+        endX: Float,
+        endY: Float,
+    ): ZeroEditorCursorSnapshot? {
+        val range = resolveSecondarySelectionRangeAtScreenPoints(startX, startY, endX, endY)
+            ?: return null
+        return multiCursorController.addSelectionAt(range.startIndex, range.endIndexExclusive)
+    }
+
+    /** Moves an existing secondary cursor to a pointer-resolved document position. */
+    fun moveSecondaryCursorToScreenPoint(id: Long, x: Float, y: Float): Boolean {
+        val position = resolveSecondaryCursorPositionAtScreenPoint(x, y) ?: return false
+        val index = text.getCharIndex(position.line, position.column)
+        return multiCursorController.setCursorPosition(id, index)
+    }
+
+    /** Replaces an existing secondary cursor's selection using a pointer-resolved drag range. */
+    fun setSecondarySelectionAtScreenPoints(
+        id: Long,
+        startX: Float,
+        startY: Float,
+        endX: Float,
+        endY: Float,
+    ): Boolean {
+        val range = resolveSecondarySelectionRangeAtScreenPoints(startX, startY, endX, endY)
+            ?: return false
+        return multiCursorController.setSelection(id, range.startIndex, range.endIndexExclusive)
+    }
+
     /** Updates the host-persisted multi-cursor preference without claiming runtime support. */
     fun setMultiCursorSettings(settings: ZeroEditorMultiCursorSettings) {
         val current = appliedSettings ?: ZeroEditorSettings()
