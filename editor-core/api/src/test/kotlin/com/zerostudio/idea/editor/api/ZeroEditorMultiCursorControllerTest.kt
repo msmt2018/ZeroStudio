@@ -145,6 +145,62 @@ class ZeroEditorMultiCursorControllerTest {
         }
     }
 
+    @Test
+    fun selectedPrimaryAndSecondaryRangesAreReplacedAndUndoAsOneBatch() {
+        val content = Content("0123456789")
+        content.cursor.setLeft(0, 1)
+        content.cursor.setRight(0, 3)
+        val controller = controller(content)
+        try {
+            val secondary = controller.addSelectionAt(6, 8)!!
+            assertTrue(ZeroEditorMultiCursorEditing.replaceSelectionsAtAllCursors(content, controller, "X"))
+
+            assertEquals("0X345X89", content.toString())
+            assertEquals(6, controller.snapshot().single().index)
+            assertEquals(6, controller.cursor(secondary.id)!!.right)
+            assertTrue(content.canUndo())
+            content.undo()
+            assertEquals("0123456789", content.toString())
+            assertTrue(content.canRedo())
+            content.redo()
+            assertEquals("0X345X89", content.toString())
+        } finally {
+            controller.close()
+        }
+    }
+
+    @Test
+    fun overlappingAdjacentSelectionsAreNormalizedBeforeBatchDeletion() {
+        val content = Content("0123456789")
+        content.cursor.setLeft(0, 1)
+        content.cursor.setRight(0, 3)
+        val controller = controller(content)
+        try {
+            assertNotNull(controller.addSelectionAt(3, 5))
+            assertTrue(ZeroEditorMultiCursorEditing.deleteSelectionsAtAllCursors(content, controller))
+            assertEquals("056789", content.toString())
+        } finally {
+            controller.close()
+        }
+    }
+
+    @Test
+    fun selectedRangeReplacementRejectsDisabledSettingsWithoutMutation() {
+        val content = Content("abcdef")
+        content.cursor.setLeft(0, 1)
+        content.cursor.setRight(0, 3)
+        val controller = ZeroEditorMultiCursorController(
+            contentProvider = { content },
+            settingsProvider = { ZeroEditorMultiCursorSettings(enabled = false) },
+        )
+        try {
+            assertFalse(ZeroEditorMultiCursorEditing.replaceSelectionsAtAllCursors(content, controller, "X"))
+            assertEquals("abcdef", content.toString())
+        } finally {
+            controller.close()
+        }
+    }
+
     private fun controller(content: Content) = ZeroEditorMultiCursorController(
         contentProvider = { content },
         settingsProvider = { ZeroEditorMultiCursorSettings(enabled = true, maximumCursorCount = 8) },
