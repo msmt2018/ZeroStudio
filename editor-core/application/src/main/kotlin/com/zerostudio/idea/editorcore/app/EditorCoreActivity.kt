@@ -99,6 +99,8 @@ internal class IdeState : Closeable {
     private val savedTexts = mutableStateMapOf<String, String>().apply {
         files.forEach { put(it.key, it.initialText) }
     }
+    private val dirtyKeys = mutableStateSetOf<String>()
+    private val editorUnsubscribers = HashMap<ZeroEditor, () -> Unit>()
 
     var selectedKey by mutableStateOf(files.first().key)
     var leftTool by mutableStateOf(LeftTool.PROJECT)
@@ -122,17 +124,35 @@ internal class IdeState : Closeable {
     var currentEditor by mutableStateOf<ZeroEditor?>(null)
         private set
     private var activeEditorKey by mutableStateOf<String?>(null)
-    private val editorUnsubscribers = HashMap<ZeroEditor, () -> Unit>()
+    var activeLineCount by mutableStateOf(1)
+        private set
+    var activeCharacterCount by mutableStateOf(0)
+        private set
 
     val staged = mutableStateMapOf("EditorCoreActivity.kt" to false, "build.gradle.kts" to false)
     val current: IdeFile get() = files.firstOrNull { it.key == selectedKey } ?: files.first()
 
-    fun textFor(file: IdeFile): String = texts[file.key] ?: file.initialText
-    fun isDirty(file: IdeFile): Boolean = textFor(file) != (savedTexts[file.key] ?: file.initialText)
+    fun textFor(file: IdeFile): String =
+        currentEditor?.takeIf { activeEditorKey == file.key }?.text?.toString()
+            ?: texts[file.key]
+            ?: file.initialText
+
+    fun editorFor(file: IdeFile): ZeroEditor? =
+        currentEditor?.takeIf { activeEditorKey == file.key }
+
+    fun lineCountFor(file: IdeFile): Int =
+        if (activeEditorKey == file.key) activeLineCount else (texts[file.key] ?: file.initialText).lineSequence().count()
+
+    fun characterCountFor(file: IdeFile): Int =
+        if (activeEditorKey == file.key) activeCharacterCount else (texts[file.key] ?: file.initialText).length
+
+    fun isDirty(file: IdeFile): Boolean = file.key in dirtyKeys
 
     fun attachEditor(file: IdeFile, editor: ZeroEditor) {
         currentEditor = editor
         activeEditorKey = file.key
+        activeLineCount = editor.text.lineCount
+        activeCharacterCount = editor.text.length
         if (editor !in editorUnsubscribers) {
             val subscription = editor.subscribeEvent<ContentChangeEvent> { _, _ ->
                 captureEditorText(file, editor)
@@ -143,15 +163,21 @@ internal class IdeState : Closeable {
 
     fun captureEditorText(file: IdeFile, editor: ZeroEditor) {
         if (currentEditor !== editor || activeEditorKey != file.key) return
-        texts[file.key] = editor.text.toString()
+        dirtyKeys.add(file.key)
+        activeLineCount = editor.text.lineCount
+        activeCharacterCount = editor.text.length
     }
 
     fun detachEditor(editor: ZeroEditor) {
-        if (currentEditor === editor) {
-            texts[activeEditorKey ?: selectedKey] = editor.text.toString()
-            currentEditor = null
-            activeEditorKey = null
+        if (currentEditor !== editor) return
+        val key = activeEditorKey
+        if (key != null && files.any { it.key == key }) {
+            texts[key] = editor.text.toString()
         }
+        currentEditor = null
+        activeEditorKey = null
+        activeLineCount = 1
+        activeCharacterCount = 0
     }
 
     fun releaseEditor(editor: ZeroEditor) {
@@ -162,7 +188,13 @@ internal class IdeState : Closeable {
 
     fun addOpenedFile(uri: Uri, name: String, text: String) {
         val existing = files.firstOrNull { it.sourceUri == uri }
-        val key = existing?.key ?: "uri:$uri:${UUID.randomUUID()}"
+        val key = "uri:$uri:${UUID.randomUUID()}"
+        if (existing != null) {
+            files.remove(existing)
+            texts.remove(existing.key)
+            savedTexts.remove(existing.key)
+            dirtyKeys.remove(existing.key)
+        }
         val file = IdeFile(
             key = key,
             name = name,
@@ -171,7 +203,6 @@ internal class IdeState : Closeable {
             initialText = text,
             sourceUri = uri,
         )
-        if (existing != null) files.remove(existing)
         files.add(file)
         texts[key] = text
         savedTexts[key] = text
@@ -181,6 +212,7 @@ internal class IdeState : Closeable {
     fun markSaved(file: IdeFile, text: String) {
         texts[file.key] = text
         savedTexts[file.key] = text
+        dirtyKeys.remove(file.key)
         statusMessage = "已保存 ${file.name}（${text.toByteArray(Charsets.UTF_8).size} B）"
     }
 
