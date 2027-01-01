@@ -859,6 +859,11 @@ private fun EditorPanel(state: IdeState) {
         )
         Text("Bookmarks: ${editor?.bookmarks?.size ?: 0} · Diagnostics: ${editor?.diagnosticController?.diagnostics()?.size ?: 0}", style = MaterialTheme.typography.bodySmall)
         Text("Git markers: ${editor?.gitLineMarkers?.size ?: 0} · Folded: ${editor?.foldingGutter?.collapsedLines?.size ?: 0}", style = MaterialTheme.typography.bodySmall)
+        Text(
+            "Multi-cursor: ${if (editor?.isMultiCursorAvailable == true) "available" else "not available in ZeroEditor runtime"}",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             ToolButton("⧉", "复制当前行或选中行") { editor?.editingActions?.copyCurrentOrSelectedLines() }
             ToolButton("＋", "复制当前行") { editor?.editingActions?.duplicateCurrentLine() }
