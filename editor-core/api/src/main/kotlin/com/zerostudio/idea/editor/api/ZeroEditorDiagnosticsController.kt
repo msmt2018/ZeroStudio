@@ -55,6 +55,10 @@ class ZeroEditorDiagnosticsController(
     private val closed = AtomicBoolean(false)
     private val documentVersion = AtomicLong(0L)
 
+    private companion object {
+        const val MAX_DIAGNOSTICS = 5_000
+    }
+
     @Volatile
     private var snapshot: List<ZeroEditorDiagnostic> = emptyList()
 
@@ -106,17 +110,21 @@ class ZeroEditorDiagnosticsController(
         diagnostics: Collection<ZeroEditorDiagnostic>,
     ): Boolean {
         checkOpen()
+        require(diagnostics.size <= MAX_DIAGNOSTICS) {
+            "Diagnostic snapshot exceeds the limit of $MAX_DIAGNOSTICS entries"
+        }
+        val ids = HashSet<Long>(diagnostics.size)
         val validated = diagnostics.map { diagnostic ->
             validateRangeShape(diagnostic)
+            require(ids.add(diagnostic.id)) {
+                "Diagnostic IDs must be unique within a snapshot"
+            }
             diagnostic.immutableCopy()
         }.sortedWith(
             compareBy<ZeroEditorDiagnostic> { it.startIndex }
                 .thenBy { it.endIndex }
                 .thenBy { it.id },
         )
-        require(validated.map { it.id }.toSet().size == validated.size) {
-            "Diagnostic IDs must be unique within a snapshot"
-        }
         synchronized(lock) {
             checkOpen()
             if (documentVersion.get() != expectedDocumentVersion) return false
@@ -136,6 +144,10 @@ class ZeroEditorDiagnosticsController(
         synchronized(lock) {
             checkOpen()
             if (documentVersion.get() != expectedDocumentVersion) return false
+            val existing = snapshot.any { it.id == immutable.id }
+            require(existing || snapshot.size < MAX_DIAGNOSTICS) {
+                "Diagnostic snapshot exceeds the limit of $MAX_DIAGNOSTICS entries"
+            }
             snapshot = (snapshot.filterNot { it.id == immutable.id } + immutable)
                 .sortedWith(
                     compareBy<ZeroEditorDiagnostic> { it.startIndex }
