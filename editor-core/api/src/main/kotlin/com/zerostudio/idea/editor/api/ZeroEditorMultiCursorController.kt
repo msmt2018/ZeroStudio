@@ -106,9 +106,11 @@ class ZeroEditorMultiCursorController(
      * Returns the primary and secondary collapsed cursor offsets in ascending document order.
      * A null result means the primary cursor is selected or two cursors overlap.
      */
-    fun allCursorIndices(): List<Int>? = synchronized(lock) {
+    fun allCursorIndices(expectedContent: Content? = null): List<Int>? = synchronized(lock) {
         checkOpen()
         val content = ensureBound()
+        if (expectedContent != null && expectedContent !== content) return null
+        if (!settingsProvider().enabled) return null
         val primary = content.cursor
         if (primary.isSelected()) return null
 
