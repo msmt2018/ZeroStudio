@@ -160,7 +160,7 @@ internal class ZeroEditorFoldingLayout(
         val position = delegate.getUpPosition(line, column)
         val targetLine = IntPair.getFirst(position)
         if (!isHidden(targetLine)) return position
-        val visibleLine = foldingModel.previousVisibleLine(targetLine).coerceIn(0, content.lineCount - 1)
+        val visibleLine = foldingModel.visibleAnchorLine(targetLine).coerceIn(0, content.lineCount - 1)
         return IntPair.pack(visibleLine, column.coerceIn(0, content.getColumnCount(visibleLine)))
     }
 
