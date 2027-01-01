@@ -412,13 +412,12 @@ private fun EditorTabs(state: IdeState) {
 @Composable
 private fun EditorCanvas(state: IdeState, modifier: Modifier = Modifier) {
     val file = state.current
-    val editorRevision = state.editorRevision
     val selectionColors = LocalTextSelectionColors.current
     val colorScheme = MaterialTheme.colorScheme
     Column(modifier.background(MaterialTheme.colorScheme.surface)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(file.path, Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("${state.editorFor(file)?.text?.lineCount ?: state.textFor(file).lineSequence().count()}L · ${state.editorFor(file)?.text?.length ?: state.textFor(file).length} chars" + if (state.isDirty(file)) " · 未保存" else "",
+            Text("${state.lineCountFor(file)}L · ${state.characterCountFor(file)} chars" + if (state.isDirty(file)) " · 未保存" else "",
                 style = MaterialTheme.typography.labelSmall)
         }
         androidx.compose.runtime.key(file.key) {
