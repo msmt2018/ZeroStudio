@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
+import android.view.MotionEvent
 import android.text.InputType
 import android.util.AttributeSet
 import androidx.compose.foundation.text.selection.TextSelectionColors
@@ -72,6 +73,7 @@ class ZeroEditor : CodeEditor {
     }
     private val released = AtomicBoolean(false)
     private var zeroTextActionWindow: ZeroEditorTextActionWindow? = null
+    private var pointerInputListener: ZeroEditorPointerInputListener? = null
     private var colorPreviewProvider: ZeroEditorColorPreviewProvider? = null
     private var appliedSettings: ZeroEditorSettings? = null
     private var editorConfig: ZeroEditorConfig = ZeroEditorConfig()
@@ -721,6 +723,19 @@ class ZeroEditor : CodeEditor {
         return formatter !== EmptyLanguage.EmptyFormatter.INSTANCE
     }
 
+    /** Installs an observation-only pointer listener. Sora always receives the event first. */
+    fun setPointerInputListener(listener: ZeroEditorPointerInputListener?) {
+        check(!released.get()) { "ZeroEditor has already been released" }
+        pointerInputListener = listener
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (released.get()) return false
+        val handled = super.onTouchEvent(event)
+        pointerInputListener?.onPointerEvent(this, event)
+        return handled
+    }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         if (released.get() || !isMultiCursorAvailable || !multiCursorSettings.enabled || !multiCursorControllerDelegate.isInitialized()) {
@@ -751,6 +766,7 @@ class ZeroEditor : CodeEditor {
     override fun release() {
         if (!released.compareAndSet(false, true)) return
         lifecycleScope.cancel()
+        pointerInputListener = null
         zeroTextActionWindow?.clearActions()
         zeroTextActionWindow = null
         colorPreviewProvider?.dispose()
