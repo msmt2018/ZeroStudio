@@ -47,33 +47,23 @@ class ZeroEditorBookmarkController(
         when (event.action) {
             ContentChangeEvent.ACTION_SET_NEW_TEXT -> bookmarkLines.clear()
             ContentChangeEvent.ACTION_INSERT -> {
-                val startLine = event.changeStart.line
-                val lineDelta = event.changeEnd.line - startLine
-                if (lineDelta > 0) {
-                    val shouldShiftStart = event.changeStart.column == 0
-                    val moved = bookmarkLines.toList().filter {
-                        it > startLine || (shouldShiftStart && it == startLine)
-                    }
-                    moved.forEach { oldLine ->
-                        bookmarkLines.remove(oldLine)
-                        bookmarkLines.add(oldLine + lineDelta)
-                    }
-                }
+                val updated = ZeroEditorBookmarkLineMapper.afterInsert(
+                    bookmarkLines,
+                    event.changeStart.line,
+                    event.changeStart.column,
+                    event.changeEnd.line,
+                )
+                bookmarkLines.clear()
+                bookmarkLines.addAll(updated)
             }
             ContentChangeEvent.ACTION_DELETE -> {
-                val startLine = event.changeStart.line
-                val endLine = event.changeEnd.line
-                val lineDelta = endLine - startLine
-                if (lineDelta > 0) {
-                    val affected = bookmarkLines.toList().filter { it in startLine..endLine }
-                    val shifted = bookmarkLines.toList().filter { it > endLine }
-                    affected.forEach(bookmarkLines::remove)
-                    shifted.forEach {
-                        bookmarkLines.remove(it)
-                        bookmarkLines.add(it - lineDelta)
-                    }
-                    if (affected.isNotEmpty()) bookmarkLines.add(startLine)
-                }
+                val updated = ZeroEditorBookmarkLineMapper.afterDelete(
+                    bookmarkLines,
+                    event.changeStart.line,
+                    event.changeEnd.line,
+                )
+                bookmarkLines.clear()
+                bookmarkLines.addAll(updated)
             }
         }
         editor.invalidate()
@@ -208,4 +198,41 @@ class ZeroEditorBookmarkController(
         override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
     }
 
+}
+
+
+internal object ZeroEditorBookmarkLineMapper {
+
+    fun afterInsert(
+        lines: Set<Int>,
+        startLine: Int,
+        startColumn: Int,
+        endLine: Int,
+    ): Set<Int> {
+        val delta = endLine - startLine
+        if (delta <= 0) return lines.toSortedSet()
+        return lines.mapTo(sortedSetOf()) { line ->
+            if (line > startLine || (startColumn == 0 && line == startLine)) {
+                line + delta
+            } else {
+                line
+            }
+        }
+    }
+
+    fun afterDelete(
+        lines: Set<Int>,
+        startLine: Int,
+        endLine: Int,
+    ): Set<Int> {
+        val delta = endLine - startLine
+        if (delta <= 0) return lines.toSortedSet()
+        return lines.mapTo(sortedSetOf()) { line ->
+            when {
+                line in startLine..endLine -> startLine
+                line > endLine -> line - delta
+                else -> line
+            }
+        }
+    }
 }
