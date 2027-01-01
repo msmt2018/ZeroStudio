@@ -32,14 +32,22 @@ data class ZeroEditorDiagnostic(
         id,
         DiagnosticDetail(briefMessage, detailedMessage),
     )
+
+    internal fun immutableCopy(): ZeroEditorDiagnostic = copy(
+        briefMessage = briefMessage.toString(),
+        detailedMessage = detailedMessage?.toString(),
+    )
 }
 
 /**
  * Lifecycle-owned adapter for Sora's native diagnostic provider and renderer.
  *
- * Analysis engines may compute diagnostics off-thread and submit immutable snapshots here.
- * Diagnostics are cleared on every text mutation so stale offsets are never rendered against a
- * changed document. The analysis owner is responsible for publishing a fresh snapshot.
+ * Diagnostic snapshots may be submitted from analysis worker threads. These APIs never read
+ * CodeEditor or Content from the caller thread. The provider is invoked by Sora on its editor
+ * thread and filters offsets against the then-current document length.
+ *
+ * Text mutations clear the snapshot because the controller cannot infer the source document
+ * version of an analysis result. The analysis owner must publish a fresh snapshot.
  */
 class ZeroEditorDiagnosticsController(
     private val editor: CodeEditor,
@@ -52,38 +60,53 @@ class ZeroEditorDiagnosticsController(
     private var snapshot: List<ZeroEditorDiagnostic> = emptyList()
 
     private val provider = DiagnosticProvider { container ->
+        val documentLength = editor.text.length
         val current = snapshot
-        if (current.isNotEmpty()) {
-            container.addDiagnostics(current.map(ZeroEditorDiagnostic::toSoraRegion))
+        val valid = current.asSequence()
+            .filter { it.startIndex >= 0 && it.endIndex >= it.startIndex && it.endIndex <= documentLength }
+            .map(ZeroEditorDiagnostic::toSoraRegion)
+            .toList()
+        if (valid.isNotEmpty()) {
+            container.addDiagnostics(valid)
         }
     }
 
     private val subscription = editor.subscribeEvent<ContentChangeEvent> { _, _ ->
-        if (!closed.get() && snapshot.isNotEmpty()) {
-            snapshot = emptyList()
-            invalidateOnEditorThread()
+        val changed = synchronized(lock) {
+            if (closed.get() || snapshot.isEmpty()) {
+                false
+            } else {
+                snapshot = emptyList()
+                true
+            }
         }
+        if (changed) invalidateOnEditorThread()
     }
 
     init {
         editor.registerDiagnosticProvider(provider)
     }
 
-    fun diagnostics(): List<ZeroEditorDiagnostic> = snapshot
+    fun diagnostics(): List<ZeroEditorDiagnostic> = snapshot.toList()
 
+    /**
+     * Replace the complete diagnostic snapshot. Safe to call from a background analysis thread.
+     * Ranges are checked for internal consistency here; the editor-thread provider additionally
+     * checks their upper bound against the current document length before publishing to Sora.
+     */
     fun setDiagnostics(diagnostics: Collection<ZeroEditorDiagnostic>) {
         checkOpen()
-        val documentLength = editor.text.length
         val validated = diagnostics.map { diagnostic ->
-            require(diagnostic.startIndex >= 0) { "Diagnostic start index must not be negative" }
-            require(diagnostic.endIndex >= diagnostic.startIndex) {
-                "Diagnostic end index must not precede its start index"
-            }
-            require(diagnostic.endIndex <= documentLength) {
-                "Diagnostic range exceeds the current document length"
-            }
-            diagnostic
-        }.sortedWith(compareBy<ZeroEditorDiagnostic> { it.startIndex }.thenBy { it.endIndex })
+            validateRangeShape(diagnostic)
+            diagnostic.immutableCopy()
+        }.sortedWith(
+            compareBy<ZeroEditorDiagnostic> { it.startIndex }
+                .thenBy { it.endIndex }
+                .thenBy { it.id },
+        )
+        require(validated.map { it.id }.toSet().size == validated.size) {
+            "Diagnostic IDs must be unique within a snapshot"
+        }
         synchronized(lock) {
             checkOpen()
             snapshot = validated
@@ -93,12 +116,16 @@ class ZeroEditorDiagnosticsController(
 
     fun addDiagnostic(diagnostic: ZeroEditorDiagnostic) {
         checkOpen()
+        validateRangeShape(diagnostic)
+        val immutable = diagnostic.immutableCopy()
         synchronized(lock) {
-            validateRange(diagnostic, editor.text.length)
-            val updated = snapshot.filterNot { it.id == diagnostic.id } + diagnostic
-            snapshot = updated.sortedWith(
-                compareBy<ZeroEditorDiagnostic> { it.startIndex }.thenBy { it.endIndex },
-            )
+            checkOpen()
+            snapshot = (snapshot.filterNot { it.id == immutable.id } + immutable)
+                .sortedWith(
+                    compareBy<ZeroEditorDiagnostic> { it.startIndex }
+                        .thenBy { it.endIndex }
+                        .thenBy { it.id },
+                )
         }
         invalidateOnEditorThread()
     }
@@ -131,20 +158,17 @@ class ZeroEditorDiagnosticsController(
         if (changed) invalidateOnEditorThread()
     }
 
-    private fun validateRange(diagnostic: ZeroEditorDiagnostic, documentLength: Int) {
+    private fun validateRangeShape(diagnostic: ZeroEditorDiagnostic) {
         require(diagnostic.startIndex >= 0) { "Diagnostic start index must not be negative" }
         require(diagnostic.endIndex >= diagnostic.startIndex) {
             "Diagnostic end index must not precede its start index"
-        }
-        require(diagnostic.endIndex <= documentLength) {
-            "Diagnostic range exceeds the current document length"
         }
     }
 
     private fun invalidateOnEditorThread() {
         if (closed.get()) return
         if (Looper.myLooper() == Looper.getMainLooper()) {
-            editor.invalidateDiagnostics()
+            if (!closed.get()) editor.invalidateDiagnostics()
         } else {
             editor.post {
                 if (!closed.get()) editor.invalidateDiagnostics()
@@ -159,7 +183,9 @@ class ZeroEditorDiagnosticsController(
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
         subscription.unsubscribe()
-        snapshot = emptyList()
+        synchronized(lock) {
+            snapshot = emptyList()
+        }
         editor.unregisterDiagnosticProvider(provider)
     }
 }
