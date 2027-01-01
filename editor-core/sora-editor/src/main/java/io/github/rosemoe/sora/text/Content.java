@@ -27,6 +27,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Objects;
@@ -105,7 +106,7 @@ public class Content implements CharSequence {
         nestedBatchEdit = 0;
         lines = new ArrayList<>(getInitialLineCapacity());
         lines.add(new ContentLine());
-        contentListeners = new ArrayList<>();
+        contentListeners = new CopyOnWriteArrayList<>();
         bidi = new ContentBidi(this);
         undoManager = new UndoManager();
         setMaxUndoStackSize(Content.DEFAULT_MAX_UNDO_STACK_SIZE);
