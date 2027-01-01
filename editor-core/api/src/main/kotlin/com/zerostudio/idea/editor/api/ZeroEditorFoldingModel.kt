@@ -155,6 +155,21 @@ class ZeroEditorFoldingModel {
      *
      * Call once per committed document transaction, not once per low-level character event.
      */
+    /**
+     * Returns the nearest visible fold header that owns [line].
+     *
+     * Nested folds can have a header hidden by an outer fold. The method walks outward until
+     * the returned line is visible, so layout hit-testing never maps to another hidden row.
+     */
+    fun visibleAnchorLine(line: Int): Int = synchronized(this) {
+        require(line >= 0) { "Line must not be negative" }
+        var candidate = line
+        while (true) {
+            val owner = folds.firstOrNull { it.containsLine(candidate) } ?: return@synchronized candidate
+            candidate = owner.startLine
+        }
+    }
+
     fun onLinesChanged(
         startLine: Int,
         endLine: Int,
