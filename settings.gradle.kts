@@ -241,6 +241,7 @@ include(
     ":editor-core:document-engine",
     ":editor-core:document-io",
     ":editor-core:document-paging",
+    ":editor-core:api",
     ":editor-core:editor-api",
     ":editor-core:editor-app",
     ":editor-core:editor-core",
