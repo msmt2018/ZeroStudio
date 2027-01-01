@@ -162,6 +162,18 @@ class ZeroEditor : CodeEditor {
         require(settings.minimumScalableTextSizeSp.isFinite() && settings.minimumScalableTextSizeSp > 0f)
         require(settings.maximumScalableTextSizeSp.isFinite() &&
             settings.maximumScalableTextSizeSp >= settings.minimumScalableTextSizeSp)
+        settings.cursorBlinkPeriodMillis?.let {
+            require(it in 0..10_000) { "cursorBlinkPeriodMillis must be between 0 and 10000" }
+        }
+        settings.verticalExtraSpaceFactor?.let {
+            require(it.isFinite() && it in 0f..1f) { "verticalExtraSpaceFactor must be between 0 and 1" }
+        }
+        settings.dividerMarginLeftPx?.let {
+            require(it.isFinite() && it >= 0f) { "dividerMarginLeftPx must be finite and non-negative" }
+        }
+        settings.dividerMarginRightPx?.let {
+            require(it.isFinite() && it >= 0f) { "dividerMarginRightPx must be finite and non-negative" }
+        }
 
         props.deleteMultiSpaces = settings.tabSize
         props.deleteEmptyLineFast = settings.fastDeletion
@@ -210,6 +222,24 @@ class ZeroEditor : CodeEditor {
 
         lineNumberMarginLeft = settings.lineNumberMarginLeftPx
         searcher.isEnsureOccurrenceVisible = settings.ensureSearchOccurrenceVisible
+
+        settings.ligaturesEnabled?.let(::setLigatureEnabled)
+        settings.fontFeatureSettings?.let(::setFontFeatureSettings)
+        settings.highlightCurrentLine?.let(::setHighlightCurrentLine)
+        settings.highlightCurrentBlock?.let(::setHighlightCurrentBlock)
+        settings.stickyTextSelection?.let(::setStickyTextSelection)
+        settings.highlightBracketPairs?.let(::setHighlightBracketPair)
+        settings.lineNumberPanelEnabled?.let(::setDisplayLnPanel)
+        settings.horizontalScrollbarEnabled?.let(::setHorizontalScrollBarEnabled)
+        settings.verticalScrollbarEnabled?.let(::setVerticalScrollBarEnabled)
+        settings.cursorBlinkPeriodMillis?.let(::setCursorBlinkPeriod)
+        settings.verticalExtraSpaceFactor?.let(::setVerticalExtraSpaceFactor)
+        if (settings.dividerMarginLeftPx != null || settings.dividerMarginRightPx != null) {
+            setDividerMargin(
+                settings.dividerMarginLeftPx ?: dividerMarginLeft,
+                settings.dividerMarginRightPx ?: dividerMarginRight,
+            )
+        }
         invalidate()
     }
 
@@ -559,6 +589,19 @@ data class ZeroEditorSettings(
     val maximumScalableTextSizeSp: Float = 100f,
     val lineNumberMarginLeftPx: Float = 9f,
     val ensureSearchOccurrenceVisible: Boolean = true,
+    val ligaturesEnabled: Boolean? = null,
+    val fontFeatureSettings: String? = null,
+    val highlightCurrentLine: Boolean? = null,
+    val highlightCurrentBlock: Boolean? = null,
+    val stickyTextSelection: Boolean? = null,
+    val highlightBracketPairs: Boolean? = null,
+    val lineNumberPanelEnabled: Boolean? = null,
+    val horizontalScrollbarEnabled: Boolean? = null,
+    val verticalScrollbarEnabled: Boolean? = null,
+    val cursorBlinkPeriodMillis: Int? = null,
+    val verticalExtraSpaceFactor: Float? = null,
+    val dividerMarginLeftPx: Float? = null,
+    val dividerMarginRightPx: Float? = null,
     val inputBehavior: ZeroEditorInputBehavior = ZeroEditorInputBehavior.SUGGESTIONS,
 )
 
