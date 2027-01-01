@@ -93,16 +93,13 @@ class ZeroEditorMultiCursorController(
         require(startIndex < endIndex) { "Selection must not be empty or reversed" }
 
         val primary = content.cursor
-        if (primary != null && rangesOverlap(
-                startIndex, endIndex, minOf(primary.left, primary.right), maxOf(primary.left, primary.right)
+        if (primary != null && cursorOrRangeOverlaps(
+                startIndex, endIndex, primary.left, primary.right
             )
         ) return null
-        if (cursors.any {
-                rangesOverlap(
-                    startIndex, endIndex,
-                    minOf(it.cursor.left, it.cursor.right), maxOf(it.cursor.left, it.cursor.right)
-                )
-            }) return null
+        if (cursors.any { cursorOrRangeOverlaps(startIndex, endIndex, it.cursor.left, it.cursor.right) }) {
+            return null
+        }
 
         val start = content.indexer.getCharPosition(startIndex)
         val end = content.indexer.getCharPosition(endIndex)
@@ -234,7 +231,7 @@ class ZeroEditorMultiCursorController(
             val pending = pendingMutation ?: return
             val start = offsetAt(pending.lineStarts, startLine, startColumn)
             val insertedLength = insertedContent.length
-            applyMappedPositions(content, pending, start) { index ->
+            applyMappedPositions(content, pending) { index ->
                 if (index >= start) index + insertedLength else index
             }
             pendingMutation = null
@@ -255,7 +252,7 @@ class ZeroEditorMultiCursorController(
             val start = offsetAt(pending.lineStarts, startLine, startColumn)
             val end = offsetAt(pending.lineStarts, endLine, endColumn)
             val removedLength = (end - start).coerceAtLeast(0)
-            applyMappedPositions(content, pending, start) { index ->
+            applyMappedPositions(content, pending) { index ->
                 when {
                     index <= start -> index
                     index >= end -> index - removedLength
@@ -295,7 +292,6 @@ class ZeroEditorMultiCursorController(
     private fun applyMappedPositions(
         content: Content,
         pending: PendingMutation,
-        mutationStart: Int,
         mapper: (Int) -> Int,
     ) {
         pending.cursorOffsets.forEach { offsets ->
@@ -327,8 +323,20 @@ class ZeroEditorMultiCursorController(
         )
     }
 
-    private fun rangesOverlap(aStart: Int, aEnd: Int, bStart: Int, bEnd: Int): Boolean =
-        aStart < bEnd && bStart < aEnd
+    private fun cursorOrRangeOverlaps(
+        rangeStart: Int,
+        rangeEnd: Int,
+        cursorLeft: Int,
+        cursorRight: Int,
+    ): Boolean {
+        val cursorStart = minOf(cursorLeft, cursorRight)
+        val cursorEnd = maxOf(cursorLeft, cursorRight)
+        return if (cursorStart == cursorEnd) {
+            cursorStart in rangeStart..rangeEnd
+        } else {
+            rangeStart < cursorEnd && cursorStart < rangeEnd
+        }
+    }
 
     private fun checkOpen() {
         check(!closed) { "ZeroEditorMultiCursorController is closed" }
