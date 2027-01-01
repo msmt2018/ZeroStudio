@@ -9,12 +9,13 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import io.github.rosemoe.sora.util.IntPair
 
 @RunWith(RobolectricTestRunner::class)
 class ZeroEditorFoldingLayoutTest {
 
     @Test
-    fun foldingFiltersVisibleRowsAndPreservesWrappedLayoutRows() {
+    fun foldingFiltersVisibleRowsAndPreservesLineRows() {
         val editor = ZeroEditor(RuntimeEnvironment.getApplication())
         try {
             editor.setWordwrap(false)
@@ -28,6 +29,12 @@ class ZeroEditorFoldingLayoutTest {
             assertEquals(0, layout.getRowCountForLine(2))
             assertEquals(0, layout.getRowCountForLine(3))
             assertEquals(4, layout.getLineNumberForRow(2))
+
+            val rowHeight = editor.getRowHeight()
+            val hit = layout.getVisualPositionForLayoutOffset(0f, rowHeight * 2f + 1f)
+            assertEquals(4, hit.line)
+            assertEquals(4, IntPair.getFirst(layout.getDownPosition(1, 3)))
+            assertEquals(1, IntPair.getFirst(layout.getUpPosition(4, 0)))
 
             val iterator = layout.obtainRowIterator(0)
             val visibleLines = buildList {
