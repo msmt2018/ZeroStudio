@@ -877,16 +877,16 @@ private fun EditorPanel(state: IdeState) {
         Text("Language: ${editor?.editorLanguage?.javaClass?.simpleName ?: "未初始化"} · Formatter: ${editor?.hasFormatter() == true}", style = MaterialTheme.typography.labelSmall)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             ToolButton("fun", "插入 Kotlin 函数模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("fun ${')
+                editor?.snippets?.insert(CodeSnippetParser.parse("fun ${'$'}{1:name}() {\n    ${'$'}{0}\n}"))
             }
             ToolButton("if", "插入条件语句模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("if (${')
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${'$'}{1:condition}) {\n    ${'$'}{0}\n}"))
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${')
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\n    ${'$'}{0}\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${')
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\n    ${'$'}{0}\n} catch (e: Exception) {\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
