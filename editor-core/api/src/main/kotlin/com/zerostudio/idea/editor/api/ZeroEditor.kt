@@ -322,6 +322,22 @@ class ZeroEditor : CodeEditor {
         return changed
     }
 
+    private fun countLineSeparators(value: CharSequence): Int {
+        var count = 0
+        var index = 0
+        while (index < value.length) {
+            when (value[index]) {
+                '\\r' -> {
+                    count++
+                    if (index + 1 < value.length && value[index + 1] == '\\n') index++
+                }
+                '\\n', '\\u2028', '\\u2029' -> count++
+            }
+            index++
+        }
+        return count
+    }
+
     private fun refreshFoldingLayout() {
         if (released.get()) return
         createLayout(true)
