@@ -333,6 +333,13 @@ class ZeroEditorMultiCursorController(
         }
     }
 
+    override fun afterModification(content: Content) {
+        synchronized(lock) {
+            if (closed || content !== boundContent) return
+        }
+        flushPendingNotification()
+    }
+
     override fun close() {
         withControllerLock {
             if (closed) return@withControllerLock
