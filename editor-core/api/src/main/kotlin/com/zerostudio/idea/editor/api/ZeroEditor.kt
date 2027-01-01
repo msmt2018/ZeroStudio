@@ -9,6 +9,7 @@ import android.graphics.Typeface
 import android.view.MotionEvent
 import android.view.KeyEvent
 import android.text.InputType
+import android.text.TextUtils
 import android.util.AttributeSet
 import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.material3.ColorScheme
@@ -377,7 +378,81 @@ class ZeroEditor : CodeEditor {
      * editor can already render, edit or expose secondary cursors.
      */
     val isMultiCursorAvailable: Boolean
-        get() = false
+        get() = !released.get()
+
+    private fun activeMultiCursorEditRanges(): List<ZeroEditorSelectionRange>? {
+        if (released.get() || !multiCursorSettings.enabled) return null
+        val ranges = multiCursorController.editRanges(text) ?: return null
+        return ranges.takeIf { it.size > 1 }
+    }
+
+    /**
+     * Applies an IME commit to every active cursor/selection in one Sora Content batch.
+     * Descending offsets keep the not-yet-processed ranges stable while Content's native
+     * cursor/listener pipeline remaps the other positions.
+     */
+    override fun commitText(
+        text: CharSequence,
+        applyAutoIndent: Boolean,
+        applySymbolCompletion: Boolean,
+    ) {
+        val ranges = activeMultiCursorEditRanges()
+        if (ranges == null || text.isEmpty()) {
+            super.commitText(text, applyAutoIndent, applySymbolCompletion)
+            return
+        }
+        val content = this.text
+        content.beginBatchEdit()
+        try {
+            ranges.asReversed().forEach { range ->
+                content.replace(range.startIndex, range.endIndex, text)
+            }
+        } finally {
+            content.endBatchEdit()
+        }
+        invalidate()
+    }
+
+    /**
+     * Applies backspace to every active cursor/selection. Grapheme-safe boundaries are delegated
+     * to Android's text-layout helper for the current line; a cursor at column zero removes the
+     * preceding line separator as one logical unit.
+     */
+    override fun deleteText() {
+        val ranges = activeMultiCursorEditRanges()
+        if (ranges == null) {
+            super.deleteText()
+            return
+        }
+        val content = text
+        val deletions = ranges.mapNotNull { range ->
+            if (range.startIndex != range.endIndex) {
+                range.startIndex to range.endIndex
+            } else if (range.startIndex > 0) {
+                val position = content.indexer.getCharPosition(range.startIndex)
+                val start = if (position.column == 0) {
+                    range.startIndex - 1
+                } else {
+                    val line = content.getLine(position.line)
+                    val previousColumn = TextUtils.getOffsetForBackspaceKey(line, position.column)
+                    content.getCharIndex(position.line, previousColumn.coerceIn(0, position.column))
+                }
+                if (start < range.startIndex) start to range.startIndex else null
+            } else {
+                null
+            }
+        }
+        if (deletions.isEmpty()) return
+        content.beginBatchEdit()
+        try {
+            deletions.sortedByDescending { it.first }.forEach { (start, end) ->
+                content.delete(start, end)
+            }
+        } finally {
+            content.endBatchEdit()
+        }
+        invalidate()
+    }
 
     /** Logical ID of the cursor currently represented by Sora's primary cursor. */
     val activeCursorId: Long?
