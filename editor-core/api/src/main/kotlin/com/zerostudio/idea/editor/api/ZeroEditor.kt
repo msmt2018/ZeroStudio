@@ -217,7 +217,8 @@ class ZeroEditor : CodeEditor {
     /**
      * Applies app-level preferences. Values are validated before they reach Sora so invalid
      * settings cannot poison layout calculations or input behavior.
-     */    fun applySettings(settings: ZeroEditorSettings) {
+     */
+    fun applySettings(settings: ZeroEditorSettings) {
         check(!released.get()) { "ZeroEditor has already been released" }
         require(settings.tabSize in 1..32) { "tabSize must be between 1 and 32" }
         require(settings.textSizeSp.isFinite() && settings.textSizeSp in 6f..100f) {
@@ -437,7 +438,8 @@ class ZeroEditor : CodeEditor {
     }
 
     /**
-     * Loads a typeface from this application's assets without blocking the UI thread.     * Returns false when the asset cannot be loaded; the current font remains unchanged.
+     * Loads a typeface from this application's assets without blocking the UI thread.
+     * Returns false when the asset cannot be loaded; the current font remains unchanged.
      */
     suspend fun loadFontFromAsset(assetPath: String): Boolean {
         check(!released.get()) { "ZeroEditor has already been released" }
