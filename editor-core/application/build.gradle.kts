@@ -18,6 +18,10 @@ android {
   buildFeatures {
     compose = true
   }
+
+  testOptions {
+    unitTests.isIncludeAndroidResources = true
+  }
 }
 
 dependencies {
@@ -34,4 +38,5 @@ dependencies {
   implementation(libs.androidx.lifecycle.runtime.ktx)
 
   testImplementation(libs.tests.junit)
+  testImplementation(libs.tests.robolectric)
 }
