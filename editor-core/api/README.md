@@ -137,3 +137,28 @@ See [EDITOR_FEATURE_COVERAGE.md](docs/EDITOR_FEATURE_COVERAGE.md) for the implem
 - Sora `Cursor` is no longer final, and `Content.createCursor()` / `CodeEditor.createContent()` are protected extension points. Ordinary Sora `Content` and `CodeEditor` continue to use their original cursor/content implementations.
 - `ZeroEditorMultiCursorSettings` is a host-persisted contract only. Read it through `multiCursorSettings`, update it with `setMultiCursorSettings(...)`, and check `isMultiCursorAvailable` before presenting enabled controls. Multi-cursor editing remains unavailable until secondary cursor tracking, edit transactions, rendering, IME, clipboard and accessibility are implemented.
 - `ZeroEditorMultiCursorActionProvider` contributes stable Add Above, Add Below, Add Next Occurrence, Clear Secondary Cursors and Manage Cursors action IDs through `:core:actions:core`. These actions are deliberately visible-but-disabled until the engine implementation is complete. The IDE host registers the provider in its shared `ActionRegistry`; no parallel registry or editor View reference is retained.
+
+
+### Multi-cursor settings and Actions Core registration example
+
+```kotlin
+// Persist the preference through the host settings repository; this does not enable editing yet.
+editor.setMultiCursorSettings(
+    editor.multiCursorSettings.copy(
+        enabled = true,
+        maximumCursorCount = 48,
+        showManagementActions = true,
+    ),
+)
+
+// Do not enable editor controls until the complete engine capability is available.
+val canUseMultiCursor = editor.multiCursorSettings.enabled && editor.isMultiCursorAvailable
+
+// The host owns the shared registry and lifecycle of the action provider.
+val multiCursorActions = ZeroEditorMultiCursorActionProvider()
+actionRegistry.registerAll(multiCursorActions.actions())
+```
+
+The current provider publishes the action identities and contextual disabled reasons. It does not
+mutate the document or create extra cursors. The host should close the returned registrations when
+its editor-action scope ends.
