@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feat/actions-desktop-menubar
+      - feat/zero-editor-codeeditor-subclass
     paths:
       - "editor-core/api/**"
       - "editor-core/application/**"
