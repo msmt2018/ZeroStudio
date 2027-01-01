@@ -33,6 +33,17 @@ class ZeroEditorFoldingModelTest {
     }
 
     @Test
+    fun hiddenLineNavigationPreservesVisibleLinesOutsideFoldBodies() {
+        val model = ZeroEditorFoldingModel()
+        model.fold(ZeroEditorFoldingRange(3, 7))
+
+        assertEquals(3, model.previousVisibleLine(5))
+        assertEquals(8, model.nextVisibleLine(5))
+        assertEquals(2, model.previousVisibleLine(2))
+        assertEquals(9, model.nextVisibleLine(9))
+    }
+
+    @Test
     fun revealOpensAllRangesHidingRequestedLine() {
         val model = ZeroEditorFoldingModel()
         model.fold(ZeroEditorFoldingRange(1, 8))
@@ -42,6 +53,15 @@ class ZeroEditorFoldingModelTest {
         assertTrue(model.ranges().isEmpty())
         assertFalse(model.isHidden(4))
         assertFalse(model.isHidden(7))
+    }
+
+    @Test
+    fun revealDoesNotOpenFoldWhenRequestedLineIsItsVisibleHeader() {
+        val model = ZeroEditorFoldingModel()
+        model.fold(ZeroEditorFoldingRange(1, 8))
+
+        assertFalse(model.reveal(1))
+        assertEquals(listOf(ZeroEditorFoldingRange(1, 8)), model.ranges())
     }
 
     @Test
@@ -97,6 +117,26 @@ class ZeroEditorFoldingModelTest {
         )
 
         assertTrue(model.isEmpty)
+    }
+
+    @Test
+    fun editBelowFoldDoesNotChangeFoldVersion() {
+        val model = ZeroEditorFoldingModel()
+        model.fold(ZeroEditorFoldingRange(2, 7))
+        val version = model.version
+
+        assertFalse(
+            model.onLinesChanged(
+                startLine = 9,
+                endLine = 10,
+                startColumn = 0,
+                insertedLineCount = 2,
+                deletedLineCount = 1,
+            ),
+        )
+
+        assertEquals(version, model.version)
+        assertEquals(listOf(ZeroEditorFoldingRange(2, 7)), model.ranges())
     }
 
     @Test
