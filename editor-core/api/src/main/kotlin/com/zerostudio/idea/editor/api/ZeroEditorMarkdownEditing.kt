@@ -12,9 +12,9 @@ import io.github.rosemoe.sora.widget.subscribeEvent
  */
 class ZeroEditorMarkdownEditing(
     private val editor: CodeEditor,
-) : AutoCloseable {
+ ) : ZeroEditorIntelligentFeature {
 
-    var isEnabled: Boolean = true
+    override var isEnabled: Boolean = true
 
     private var disposed = false
 
