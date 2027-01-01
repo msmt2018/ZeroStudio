@@ -1,0 +1,121 @@
+package com.zerostudio.idea.editor.api
+
+import android.os.Looper
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+
+@RunWith(RobolectricTestRunner::class)
+class ZeroEditorFoldingLayoutTest {
+
+    @Test
+    fun foldingFiltersVisibleRowsAndPreservesWrappedLayoutRows() {
+        val editor = ZeroEditor(RuntimeEnvironment.getApplication())
+        try {
+            editor.setWordwrap(false)
+            editor.setText("zero\none\ntwo\nthree\nfour")
+            val initialRows = editor.layout.rowCount
+
+            assertTrue(editor.foldLines(1, 3))
+
+            val layout = editor.layout
+            assertEquals(initialRows - 2, layout.rowCount)
+            assertEquals(0, layout.getRowCountForLine(2))
+            assertEquals(0, layout.getRowCountForLine(3))
+            assertEquals(4, layout.getLineNumberForRow(2))
+
+            val iterator = layout.obtainRowIterator(0)
+            val visibleLines = buildList {
+                while (iterator.hasNext()) add(iterator.next().lineIndex)
+            }
+            assertEquals(listOf(0, 1, 4), visibleLines)
+        } finally {
+            editor.release()
+        }
+    }
+
+    @Test
+    fun hiddenLineGeometryMapsToVisibleFoldHeader() {
+        val editor = ZeroEditor(RuntimeEnvironment.getApplication())
+        try {
+            editor.setWordwrap(false)
+            editor.setText("zero\none\ntwo\nthree\nfour")
+            assertTrue(editor.foldLines(1, 3))
+
+            val layout = editor.layout
+            val hiddenLineOffset = layout.getCharLayoutOffset(2, 0)
+            val foldHeaderEndOffset = layout.getCharLayoutOffset(1, 3)
+            assertEquals(foldHeaderEndOffset[0], hiddenLineOffset[0], 0.01f)
+            assertEquals(foldHeaderEndOffset[1], hiddenLineOffset[1], 0.01f)
+
+            val hiddenIndex = editor.text.getCharIndex(2, 0)
+            val headerEndIndex = editor.text.getCharIndex(1, 3)
+            assertEquals(
+                layout.getRowIndexForPosition(headerEndIndex),
+                layout.getRowIndexForPosition(hiddenIndex),
+            )
+        } finally {
+            editor.release()
+        }
+    }
+
+    @Test
+    fun insertingLinesBeforeFoldMovesFoldAndRebuildsLayout() {
+        val editor = ZeroEditor(RuntimeEnvironment.getApplication())
+        try {
+            editor.setWordwrap(false)
+            editor.setText("zero\none\ntwo\nthree\nfour")
+            assertTrue(editor.foldLines(2, 3))
+
+            editor.text.insert(0, 0, "new\n")
+            shadowOf(Looper.getMainLooper()).idle()
+
+            assertEquals(listOf(ZeroEditorFoldingRange(3, 4)), editor.foldingModel.ranges())
+            assertEquals(0, editor.layout.getRowCountForLine(4))
+            assertEquals(4, editor.layout.getLineNumberForRow(3))
+        } finally {
+            editor.release()
+        }
+    }
+
+    @Test
+    fun editsInsideFoldExpandItToAvoidStaleHiddenRows() {
+        val editor = ZeroEditor(RuntimeEnvironment.getApplication())
+        try {
+            editor.setWordwrap(false)
+            editor.setText("zero\none\ntwo\nthree\nfour")
+            assertTrue(editor.foldLines(1, 3))
+
+            editor.text.insert(2, 0, "changed")
+            shadowOf(Looper.getMainLooper()).idle()
+
+            assertTrue(editor.foldingModel.isEmpty)
+            assertTrue((0 until editor.layout.rowCount).any { editor.layout.getLineNumberForRow(it) == 2 })
+        } finally {
+            editor.release()
+        }
+    }
+
+    @Test
+    fun replacingDocumentClearsFoldState() {
+        val editor = ZeroEditor(RuntimeEnvironment.getApplication())
+        try {
+            editor.setText("zero\none\ntwo\nthree")
+            assertTrue(editor.foldLines(1, 3))
+
+            editor.setText("replacement\ndocument")
+            shadowOf(Looper.getMainLooper()).idle()
+
+            assertTrue(editor.foldingModel.isEmpty)
+            assertEquals(2, editor.layout.rowCount)
+            assertFalse(editor.layout.getRowCountForLine(1) == 0)
+        } finally {
+            editor.release()
+        }
+    }
+}
