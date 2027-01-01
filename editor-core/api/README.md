@@ -18,7 +18,8 @@ Sora's `CodeEditor`. It does not wrap or delegate to another editor instance.
 - Optional Sora `Language` installation supplied by the host.
 - Selection-toolbar extension using Sora's native popup component.
 - Local CSS-style hexadecimal color-literal inlay previews, with bounded
-  document scanning and correct RGBA-to-ARGB conversion.
+  viewport-plus-prefetch scanning, scroll/layout refresh, stale-hint invalidation
+  and correct RGBA-to-ARGB conversion.
 - Asynchronous, bounded-cache font loading from application assets or local
   files, plus URI-aware word selection and explicit lifecycle cleanup.
 - Editor-local line copy to the Android clipboard, single/multi-line duplication and deletion,
