@@ -564,7 +564,7 @@ class ZeroEditor : CodeEditor {
      */
     fun addNextOccurrenceCursor(): Boolean {
         check(!released.get()) { "ZeroEditor has already been released" }
-        if (!multiCursorSettings.enabled || !cursor.isSelected) return false
+        if (!multiCursorSettings.enabled || !cursor.isSelected()) return false
         val selected = getSelectedText()?.takeIf(String::isNotEmpty) ?: return false
         val content = text.toString()
         val lastSecondarySelectionEnd = multiCursorController.selectionRanges(text)
