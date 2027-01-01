@@ -57,7 +57,6 @@ import kotlinx.coroutines.withContext
  */
 class MainActivity : ComposeBaseActivity() {
 
-  override val subscribeToEvents: Boolean = false
 
   private val viewModel by viewModels<MainViewModel>()
   private val startupViewModel by viewModels<StartupViewModel>()
@@ -190,7 +189,7 @@ class MainActivity : ComposeBaseActivity() {
           didLaunchTerminalAfterOnboarding = true
           startActivity(
             Intent(this@MainActivity, TerminalRuntimeActivity::class.java)
-              .putExtra(TerminalRuntimeActivity.EXTRA_START_SESSION_AFTER_ONBOARDING, true)
+              .putExtra(TerminalRuntimeActivity.EXTRA_AUTO_START_SESSION, true)
               .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
           )
         } catch (cancelled: CancellationException) {
