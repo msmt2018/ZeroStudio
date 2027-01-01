@@ -169,7 +169,9 @@ class ZeroEditorSafetyRegressionTest {
         val editor = ZeroEditor(RuntimeEnvironment.getApplication())
         try {
             editor.setText("before\nfirst\nsecond\nafter")
+            editor.setLayoutBusy(false)
             editor.setEditable(true)
+            assertTrue(editor.isEditable)
             editor.setSelectionRegion(1, 0, 3, 0)
 
             assertTrue(editor.lineActions.moveCurrentLineDown())
