@@ -85,6 +85,7 @@ import com.zerostudio.idea.editorcore.app.actions.ActionRuntimePanel
 import com.zerostudio.idea.editorcore.app.actions.EditorAppMenuBar
 import com.zerostudio.idea.editorcore.app.actions.EditorAppMenuRuntime
 import io.github.rosemoe.sora.event.ContentChangeEvent
+import io.github.rosemoe.sora.event.PublishSearchResultEvent
 import io.github.rosemoe.sora.widget.subscribeEvent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collect
@@ -201,10 +202,18 @@ internal class IdeState : Closeable {
             }
         }
         if (editor !in editorUnsubscribers) {
-            val subscription = editor.subscribeEvent<ContentChangeEvent> { _, _ ->
+            val contentSubscription = editor.subscribeEvent<ContentChangeEvent> { _, _ ->
                 captureEditorText(file, editor)
             }
-            editorUnsubscribers[editor] = { subscription.unsubscribe() }
+            val searchSubscription = editor.subscribeEvent<PublishSearchResultEvent> { _, _ ->
+                if (currentEditor === editor && activeEditorKey == file.key) {
+                    searchStatus = "${editor.searchController.matchedPositionCount} matches"
+                }
+            }
+            editorUnsubscribers[editor] = {
+                contentSubscription.unsubscribe()
+                searchSubscription.unsubscribe()
+            }
             registerEditorCommands(file, editor)
         }
     }
