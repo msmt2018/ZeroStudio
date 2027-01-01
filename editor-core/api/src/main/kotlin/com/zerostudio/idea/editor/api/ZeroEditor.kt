@@ -18,6 +18,7 @@ import io.github.rosemoe.sora.text.LineSeparator
 import io.github.rosemoe.sora.text.TextRange
 import io.github.rosemoe.sora.widget.CodeEditor
 import io.github.rosemoe.sora.widget.component.EditorAutoCompletion
+import io.github.rosemoe.sora.widget.component.EditorTextActionWindow
 import io.github.rosemoe.sora.widget.schemes.EditorColorScheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -49,6 +50,7 @@ class ZeroEditor : CodeEditor {
 
     private val lifecycleScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val released = AtomicBoolean(false)
+    private var zeroTextActionWindow: ZeroEditorTextActionWindow? = null
 
     var lineEnding: ZeroEditorLineEnding = ZeroEditorLineEnding.LF
         private set
@@ -64,6 +66,10 @@ class ZeroEditor : CodeEditor {
 
     init {
         getComponent(EditorAutoCompletion::class.java).setEnabledAnimation(true)
+        ZeroEditorTextActionWindow(this).also { window ->
+            replaceComponent(EditorTextActionWindow::class.java, window)
+            zeroTextActionWindow = window
+        }
         registerInlayHintRenderers(
             TextInlayHintRenderer.DefaultInstance,
             ColorInlayHintRenderer.DefaultInstance,
@@ -272,6 +278,26 @@ class ZeroEditor : CodeEditor {
             }
     }
 
+    /**
+     * Adds a product action to Sora's native text-selection popup.
+     * The popup and action buttons are owned by this editor instance.
+     */
+    fun registerTextAction(item: ZeroEditorTextActionItem) {
+        check(!released.get()) { "ZeroEditor has already been released" }
+        val window = checkNotNull(zeroTextActionWindow) {
+            "ZeroEditor text-action window is not initialized"
+        }
+        window.registerAction(item)
+    }
+
+    fun unregisterTextAction(item: ZeroEditorTextActionItem) {
+        zeroTextActionWindow?.unregisterAction(item)
+    }
+
+    fun clearTextActions() {
+        zeroTextActionWindow?.clearActions()
+    }
+
     fun applyFont(typeface: Typeface?) {
         check(!released.get()) { "ZeroEditor has already been released" }
         val resolved = typeface ?: Typeface.DEFAULT
@@ -323,6 +349,8 @@ class ZeroEditor : CodeEditor {
     override fun release() {
         if (!released.compareAndSet(false, true)) return
         lifecycleScope.cancel()
+        zeroTextActionWindow?.clearActions()
+        zeroTextActionWindow = null
         super.release()
     }
 
