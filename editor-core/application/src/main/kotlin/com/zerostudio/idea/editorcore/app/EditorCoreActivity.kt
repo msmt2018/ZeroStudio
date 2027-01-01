@@ -31,6 +31,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.FilterChip
+import com.zerostudio.idea.editor.api.ZeroEditorDiagnosticSeverity
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -111,6 +115,12 @@ internal class IdeState : Closeable {
     var searchVisible by mutableStateOf(false)
     var search by mutableStateOf("")
     var searchStatus by mutableStateOf("")
+    var replaceText by mutableStateOf("")
+    var searchWholeWord by mutableStateOf(false)
+    var searchRegex by mutableStateOf(false)
+    var showSettings by mutableStateOf(false)
+    var colorPreviewEnabled by mutableStateOf(false)
+    var editorSettings by mutableStateOf(ZeroEditorSettings())
     var statusMessage by mutableStateOf("ZeroEditor 已就绪")
     var commitMessage by mutableStateOf("")
     var openFileRequest by mutableStateOf(0)
@@ -253,16 +263,19 @@ internal class IdeState : Closeable {
 class EditorCoreActivity : ComponentActivity() {
     private lateinit var menuRuntime: EditorAppMenuRuntime
     private lateinit var ideState: IdeState
+    private lateinit var settingsStore: EditorSettingsStore
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         menuRuntime = EditorAppMenuRuntime("editor-app-${System.identityHashCode(this)}")
         ideState = IdeState()
+        settingsStore = EditorSettingsStore(this)
+        ideState.editorSettings = settingsStore.load()
         WindowCompat.setDecorFitsSystemWindows(window, false)
         setContent {
             MaterialTheme {
                 Surface(Modifier.fillMaxSize().statusBarsPadding(), color = MaterialTheme.colorScheme.surface) {
-                    IdeEditorAdaptiveScreen(ideState, menuRuntime)
+                    IdeEditorAdaptiveScreen(ideState, menuRuntime, settingsStore)
                 }
             }
         }
@@ -279,9 +292,10 @@ class EditorCoreActivity : ComponentActivity() {
 }
 
 @Composable
-private fun IdeEditorAdaptiveScreen(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+private fun IdeEditorAdaptiveScreen(state: IdeState, menuRuntime: EditorAppMenuRuntime, settingsStore: EditorSettingsStore) {
     val context = LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
+    LaunchedEffect(state.editorSettings) { settingsStore.save(state.editorSettings) }
     val createDocumentLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("text/plain"),
     ) { uri ->
@@ -405,7 +419,7 @@ private suspend fun saveActiveDocument(context: android.content.Context, state: 
 @Composable
 private fun TopChrome(state: IdeState, expanded: Boolean, menuRuntime: EditorAppMenuRuntime) {
     val editor = state.editorFor(state.current)
-    val settings = remember { ZeroEditorSettings() }
+    val settings = state.editorSettings
     Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 1.dp) {
         Column {
             Row(
@@ -423,45 +437,105 @@ private fun TopChrome(state: IdeState, expanded: Boolean, menuRuntime: EditorApp
                 ToolButton("↷", "重做") { editor?.redo() }
                 ToolButton("▣", "保存") { state.saveFileRequest++ }
                 ToolButton("≡", "自动换行") {
-                    editor?.applySettings(settings.copy(wordWrap = !editor.isWordwrap))
+                    if (editor != null) {
+                        val updated = settings.copy(wordWrap = !editor.isWordwrap)
+                        state.editorSettings = updated
+                        editor.applySettings(updated)
+                    }
                 }
-                ToolButton("⌕", "搜索") {
+                ToolButton("⌕", "搜索与替换") {
                     state.searchVisible = !state.searchVisible
                     if (!state.searchVisible) {
                         editor?.searchController?.stop()
                         state.searchStatus = ""
                     }
                 }
-            }
-            AnimatedVisibility(state.searchVisible) {
-                Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    BasicTextField(
-                        value = state.search,
-                        onValueChange = { query ->
-                            state.search = query
-                            if (query.isBlank()) {
-                                editor?.searchController?.stop()
-                                state.searchStatus = ""
-                            } else {
-                                editor?.searchController?.search(query, caseInsensitive = true)
-                                state.searchStatus = "${editor?.searchController?.matchedPositionCount ?: 0} matches"
-                            }
-                        },
-                        modifier = Modifier.weight(1f).padding(8.dp),
-                        singleLine = true,
-                        textStyle = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurface),
-                    )
-                    ToolButton("↓", "下一个匹配") {
-                        val found = editor?.searchController?.next() == true
-                        state.searchStatus = if (found) "${editor?.searchController?.matchedPositionCount ?: 0} matches" else "无匹配"
-                    }
-                    ToolButton("×", "关闭搜索") {
-                        state.searchVisible = false
-                        editor?.searchController?.stop()
-                        state.searchStatus = ""
-                    }
+                ToolButton("⚙", "编辑器设置") { state.showSettings = true }
+                ToolButton("★", "切换当前行书签") {
+                    editor?.bookmarks?.toggle(editor.cursor.leftLine)
+                    state.statusMessage = "书签：${editor?.bookmarks?.size ?: 0}"
+                }
+                ToolButton("⌄", "下一个书签") {
+                    state.statusMessage = if (editor?.bookmarks?.goToNext() == true) "已跳转到下一个书签" else "没有下一个书签"
                 }
             }
+            AnimatedVisibility(state.searchVisible) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        BasicTextField(
+                            value = state.search,
+                            onValueChange = { query ->
+                                state.search = query
+                                if (query.isBlank()) {
+                                    editor?.searchController?.stop()
+                                    state.searchStatus = ""
+                                } else {
+                                    runCatching {
+                                        editor?.searchController?.search(
+                                            query,
+                                            caseInsensitive = true,
+                                            wholeWord = state.searchWholeWord,
+                                            regularExpression = state.searchRegex,
+                                        )
+                                    }.onFailure { state.searchStatus = "搜索表达式错误：${it.message}" }
+                                }
+                            },
+                            modifier = Modifier.weight(1f).padding(8.dp),
+                            singleLine = true,
+                            textStyle = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurface),
+                        )
+                        ToolButton("↑", "上一个匹配") {
+                            state.searchStatus = if (editor?.searchController?.previous() == true) "上一个匹配" else "无匹配"
+                        }
+                        ToolButton("↓", "下一个匹配") {
+                            state.searchStatus = if (editor?.searchController?.next() == true) "下一个匹配" else "无匹配"
+                        }
+                        ToolButton("×", "关闭搜索") {
+                            state.searchVisible = false
+                            editor?.searchController?.stop()
+                            state.searchStatus = ""
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        BasicTextField(
+                            value = state.replaceText,
+                            onValueChange = { state.replaceText = it },
+                            modifier = Modifier.weight(1f).padding(8.dp),
+                            singleLine = true,
+                            textStyle = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurface),
+                            decorationBox = { inner ->
+                                if (state.replaceText.isEmpty()) Text("替换为", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                inner()
+                            },
+                        )
+                        FilterChip(state.searchWholeWord, {
+                            state.searchWholeWord = it
+                            if (state.search.isNotBlank()) editor?.searchController?.search(state.search, true, it, state.searchRegex)
+                        }, label = { Text("整词") })
+                        FilterChip(state.searchRegex, {
+                            state.searchRegex = it
+                            if (state.search.isNotBlank()) {
+                                runCatching { editor?.searchController?.search(state.search, true, state.searchWholeWord, it) }
+                                    .onFailure { state.searchStatus = "正则表达式错误" }
+                            }
+                        }, label = { Text("正则") })
+                        ToolButton("替换", "替换当前匹配") {
+                            state.searchStatus = if (editor?.searchController?.replaceCurrent(state.replaceText) == true) "已替换当前匹配" else "没有可替换的匹配"
+                        }
+                        ToolButton("全部", "替换全部匹配") {
+                            state.searchStatus = if (editor?.searchController?.replaceAll(state.replaceText) == true) "已提交全部替换" else "没有可替换的匹配"
+                        }
+                    }
+                    Text(state.searchStatus, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        if (state.showSettings) {
+            EditorSettingsDialog(
+                settings = state.editorSettings,
+                onDismiss = { state.showSettings = false },
+                onApply = { state.editorSettings = it },
+            )
         }
     }
 }
@@ -500,7 +574,7 @@ private fun EditorCanvas(state: IdeState, expanded: Boolean, modifier: Modifier 
             AndroidView(
                 factory = { viewContext ->
                     ZeroEditor(viewContext).apply {
-                        applySettings(ZeroEditorSettings())
+                        applySettings(state.editorSettings)
                         setThemeColors(
                             isDarkMode = colorScheme.surface.luminance() < 0.5f,
                             selectionColors = selectionColors,
@@ -513,6 +587,7 @@ private fun EditorCanvas(state: IdeState, expanded: Boolean, modifier: Modifier 
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 update = { editor ->
                     state.attachEditor(file, editor)
+                    editor.applySettings(state.editorSettings)
                 },
                 onRelease = state::releaseEditor,
             )
@@ -620,8 +695,125 @@ private fun EditorPanel(state: IdeState) {
             "Undo: ${editor?.canUndo() == true} · Redo: ${editor?.canRedo() == true}",
             style = MaterialTheme.typography.bodySmall,
         )
+        Text("Bookmarks: ${editor?.bookmarks?.size ?: 0} · Diagnostics: ${editor?.diagnosticController?.diagnostics()?.size ?: 0}", style = MaterialTheme.typography.bodySmall)
+        Text("Git markers: ${editor?.gitLineMarkers?.size ?: 0} · Folded: ${editor?.foldingGutter?.collapsedLines?.size ?: 0}", style = MaterialTheme.typography.bodySmall)
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("⧉", "复制当前行或选中行") { editor?.editingActions?.copyCurrentOrSelectedLines() }
+            ToolButton("＋", "复制当前行") { editor?.editingActions?.duplicateCurrentLine() }
+            ToolButton("−", "删除当前行") { editor?.editingActions?.deleteCurrentLine() }
+            ToolButton("⇥", "缩进") { editor?.editingActions?.indentCurrentOrSelectedLines() }
+            ToolButton("⇤", "减少缩进") { editor?.editingActions?.unindentCurrentOrSelectedLines() }
+            ToolButton("↑", "上移当前行") { editor?.lineActions?.moveCurrentLineUp() }
+            ToolButton("↓", "下移当前行") { editor?.lineActions?.moveCurrentLineDown() }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("★", "上一个书签") { editor?.bookmarks?.goToPrevious() }
+            ToolButton("☆", "下一个书签") { editor?.bookmarks?.goToNext() }
+            ToolButton("折", "折叠选中行范围") {
+                if (editor != null) {
+                    val selection = editor.cursorRange
+                    val start = editor.text.indexer.getCharPosition(selection.startIndex)
+                    val end = editor.text.indexer.getCharPosition(selection.endIndex)
+                    val endLine = if (end.line > start.line && end.column == 0) end.line - 1 else end.line
+                    state.statusMessage = if (endLine > start.line && editor.foldLines(start.line, endLine)) "已折叠第 ${start.line + 1}–${endLine + 1} 行" else "请先选择至少两行"
+                }
+            }
+            ToolButton("展开", "展开所有代码块") { editor?.clearFolds() }
+            ToolButton("彩色", "切换颜色预览") {
+                if (editor != null) {
+                    state.colorPreviewEnabled = !state.colorPreviewEnabled
+                    editor.setColorPreviewsEnabled(state.colorPreviewEnabled)
+                }
+            }
+        }
         Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
         Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
 
@@ -638,6 +830,7 @@ private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
                     when (state.bottomTool) {
                         BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
                         BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
                         else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
                     }
                 }
