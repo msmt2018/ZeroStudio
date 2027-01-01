@@ -17,15 +17,15 @@ class ZeroEditorFoldingLayoutSoftWrapTest {
     fun foldingRemovesWrappedRowsAndKeepsBidiHitTestingOnVisibleLines() {
         val editor = ZeroEditor(RuntimeEnvironment.getApplication())
         try {
-            editor.setWordwrap(true)
             editor.setText(
                 listOf(
                     "fold header",
-                    "0123456789".repeat(18) + " אבגדהוזחטיכלמנסע",
-                    "left אבגדהוזח right 123",
+                    "0123456789 ".repeat(18) + "אבגדהוזחטיכלמנסע",
+                    "left אבגדהוזח right 123 ".repeat(12),
                     "tail",
                 ).joinToString("\n"),
             )
+            editor.setWordwrap(true, false, true)
 
             val width = 220
             val height = 900
