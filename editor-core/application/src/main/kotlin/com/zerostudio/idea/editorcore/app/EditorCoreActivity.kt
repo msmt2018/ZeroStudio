@@ -965,7 +965,11 @@ private fun EditorPanel(state: IdeState) {
                 state.statusMessage = if (editor?.editingActions?.sortCurrentOrSelectedLines() == true) "已排序选中行" else "请先选择多行"
             }
         }
-        Text("Language: ${editor?.editorLanguage?.javaClass?.simpleName ?: "未初始化"} · Formatter: ${editor?.hasFormatter() == true}", style = MaterialTheme.typography.labelSmall)
+        val languageName = editor?.editorLanguage?.javaClass?.simpleName
+        Text(
+            "Language: ${if (languageName == "EmptyLanguage") "Plain text (provider pending)" else languageName ?: "未初始化"} · Formatter: ${editor?.hasFormatter() == true}",
+            style = MaterialTheme.typography.labelSmall,
+        )
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             ToolButton("fun", "插入 Kotlin 函数模板") {
                 editor?.snippets?.insert(CodeSnippetParser.parse("fun ${'$'}{1:name}() {\n    ${'$'}{0}\n}"))
