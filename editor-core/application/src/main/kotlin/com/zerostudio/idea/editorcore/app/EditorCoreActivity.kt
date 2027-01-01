@@ -149,10 +149,12 @@ internal class IdeState : Closeable {
     fun revisionFor(file: IdeFile): Long = documentRevisions[file.key] ?: 0L
 
     fun attachEditor(file: IdeFile, editor: ZeroEditor) {
-        currentEditor = editor
-        activeEditorKey = file.key
-        activeLineCount = editor.text.lineCount
-        activeCharacterCount = editor.text.length
+        if (currentEditor !== editor || activeEditorKey != file.key) {
+            currentEditor = editor
+            activeEditorKey = file.key
+            activeLineCount = editor.text.lineCount
+            activeCharacterCount = editor.text.length
+        }
         if (editor !in editorUnsubscribers) {
             val subscription = editor.subscribeEvent<ContentChangeEvent> { _, _ ->
                 captureEditorText(file, editor)
@@ -511,11 +513,6 @@ private fun EditorCanvas(state: IdeState, expanded: Boolean, modifier: Modifier 
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 update = { editor ->
                     state.attachEditor(file, editor)
-                    editor.setThemeColors(
-                        isDarkMode = colorScheme.surface.luminance() < 0.5f,
-                        selectionColors = selectionColors,
-                        colorScheme = colorScheme,
-                    )
                 },
                 onRelease = state::releaseEditor,
             )
