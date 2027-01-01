@@ -971,18 +971,41 @@ private fun EditorPanel(state: IdeState) {
             "Language: ${if (languageName == "EmptyLanguage") "Plain text (provider pending)" else languageName ?: "未初始化"} · Formatter: ${editor?.hasFormatter() == true}",
             style = MaterialTheme.typography.labelSmall,
         )
+        val extension = file.name.substringAfterLast('.', "").lowercase()
+        val snippets = when (extension) {
+            "kt", "kts" -> listOf(
+                "fun" to "fun ${'$'}{1:name}() {\n    ${'$'}{0}\n}",
+                "if" to "if (${'$'}{1:condition}) {\n    ${'$'}{0}\n}",
+                "for" to "for (${'$'}{1:item} in ${'$'}{2:items}) {\n    ${'$'}{0}\n}",
+                "try" to "try {\n    ${'$'}{0}\n} catch (e: Exception) {\n}",
+            )
+            "java" -> listOf(
+                "method" to "private void ${'$'}{1:name}() {\n    ${'$'}{0}\n}",
+                "if" to "if (${'$'}{1:condition}) {\n    ${'$'}{0}\n}",
+                "for" to "for (int ${'$'}{1:index} = 0; ${'$'}{1:index} < ${'$'}{2:count}; ${'$'}{1:index}++) {\n    ${'$'}{0}\n}",
+                "try" to "try {\n    ${'$'}{0}\n} catch (Exception e) {\n}",
+            )
+            "js", "jsx", "ts", "tsx" -> listOf(
+                "function" to "function ${'$'}{1:name}() {\n    ${'$'}{0}\n}",
+                "if" to "if (${'$'}{1:condition}) {\n    ${'$'}{0}\n}",
+                "for" to "for (const ${'$'}{1:item} of ${'$'}{2:items}) {\n    ${'$'}{0}\n}",
+                "try" to "try {\n    ${'$'}{0}\n} catch (error) {\n}",
+            )
+            "py" -> listOf(
+                "def" to "def ${'$'}{1:name}():\n    ${'$'}{0}",
+                "if" to "if ${'$'}{1:condition}:\n    ${'$'}{0}",
+                "for" to "for ${'$'}{1:item} in ${'$'}{2:items}:\n    ${'$'}{0}",
+                "try" to "try:\n    ${'$'}{0}\nexcept Exception as ${'$'}{1:error}:\n    pass",
+            )
+            "md", "markdown" -> listOf("heading" to "## ${'$'}{1:Heading}\n\n${'$'}{0}")
+            else -> listOf("block" to "if (${'$'}{1:condition}) {\n    ${'$'}{0}\n}")
+        }
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            ToolButton("fun", "插入 Kotlin 函数模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("fun ${'$'}{1:name}() {\n    ${'$'}{0}\n}"))
-            }
-            ToolButton("if", "插入条件语句模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("if (${'$'}{1:condition}) {\n    ${'$'}{0}\n}"))
-            }
-            ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\n    ${'$'}{0}\n}"))
-            }
-            ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\n    ${'$'}{0}\n} catch (e: Exception) {\n}"))
+            snippets.forEach { (label, template) ->
+                ToolButton(label, "插入 $label 代码片段") {
+                    runCatching { editor?.snippets?.insert(CodeSnippetParser.parse(template)) }
+                        .onFailure { state.statusMessage = "代码片段插入失败：${it.message}" }
+                }
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
