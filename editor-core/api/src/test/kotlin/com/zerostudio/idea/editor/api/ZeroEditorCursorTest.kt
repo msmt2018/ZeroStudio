@@ -3,8 +3,24 @@ package com.zerostudio.idea.editor.api
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [28])
 class ZeroEditorCursorTest {
+
+    @Test
+    fun zeroEditorInstallsTheCursorSubtypeForItsOwnedContent() {
+        val editor = ZeroEditor(RuntimeEnvironment.getApplication())
+        try {
+            assertTrue(editor.cursor is ZeroEditorCursor)
+        } finally {
+            editor.release()
+        }
+    }
 
     @Test
     fun ownedContentCreatesZeroEditorCursor() {
