@@ -11,7 +11,6 @@ import com.zerostudio.idea.shortcuts.core.Shortcut
 import io.github.rosemoe.sora.lang.completion.snippet.parser.CodeSnippetParser
 import com.zerostudio.idea.editor.api.ZeroEditorTextTransform
 import com.zerostudio.idea.editor.api.ZeroEditorCommand
-import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -223,6 +222,11 @@ internal class IdeState : Closeable {
                 editorScope,
             ),
         )
+        editor.setHostKeyEventHandler { event ->
+            event.action == android.view.KeyEvent.ACTION_DOWN &&
+                event.repeatCount == 0 &&
+                editor.commandRegistry.dispatch(event, editorScope)
+        }
     }
 
     fun detachEditor(editor: ZeroEditor) {
@@ -350,20 +354,6 @@ class EditorCoreActivity : ComponentActivity() {
                 }
             }
         }
-    }
-
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (super.dispatchKeyEvent(event)) return true
-        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
-            val activeEditor = if (::ideState.isInitialized) ideState.currentEditor else null
-            if (activeEditor != null) {
-                val applicationScope = ShortcutScope.application("com.zerostudio.editorcore")
-                val projectScope = ShortcutScope.project(applicationScope, "activity")
-                val editorScope = ShortcutScope.editor(projectScope, ideState.current.key)
-                if (activeEditor.commandRegistry.dispatch(event, editorScope)) return true
-            }
-        }
-        return false
     }
 
     override fun onDestroy() {
