@@ -3,6 +3,14 @@ package com.zerostudio.idea.editorcore.app
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.foundation.isSystemInDarkTheme
+import android.os.Build
 import com.zerostudio.idea.shortcuts.core.ShortcutStroke
 import com.zerostudio.idea.shortcuts.core.ShortcutScope
 import com.zerostudio.idea.shortcuts.core.ShortcutModifier
@@ -376,7 +384,14 @@ class EditorCoreActivity : ComponentActivity() {
         ideState.editorSettings = settingsStore.load()
         WindowCompat.setDecorFitsSystemWindows(window, false)
         setContent {
-            MaterialTheme {
+            val darkTheme = isSystemInDarkTheme()
+            val colors = when {
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && darkTheme -> dynamicDarkColorScheme(this)
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> dynamicLightColorScheme(this)
+                darkTheme -> darkColorScheme()
+                else -> lightColorScheme()
+            }
+            MaterialTheme(colorScheme = colors) {
                 Surface(Modifier.fillMaxSize().statusBarsPadding(), color = MaterialTheme.colorScheme.surface) {
                     IdeEditorAdaptiveScreen(ideState, menuRuntime, settingsStore)
                 }
@@ -1040,7 +1055,7 @@ private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
 
 @Composable
 private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
-    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp).semantics { contentDescription = description }) {
         Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
     }
 }
