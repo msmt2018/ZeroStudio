@@ -57,13 +57,13 @@ class ZeroEditorColorPreviewProvider(
     private var cachedHints: InlayHintsContainer? = null
 
     private val contentSubscription =
-        editor.subscribeEvent<ContentChangeEvent> { _, _ -> requestUpdate() }
+        editor.subscribeEvent<ContentChangeEvent> { _, _ -> requestUpdate(clearExisting = true) }
 
     private val scrollSubscription =
-        editor.subscribeEvent<ScrollEvent> { _, _ -> requestUpdate() }
+        editor.subscribeEvent<ScrollEvent> { _, _ -> requestUpdate(clearExisting = false) }
 
     private val layoutChangeListener = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-        requestUpdate()
+        requestUpdate(clearExisting = false)
     }
 
     init {
@@ -76,11 +76,11 @@ class ZeroEditorColorPreviewProvider(
         requestUpdate()
     }
 
-    fun requestUpdate() {
+    fun requestUpdate(clearExisting: Boolean = true) {
         if (disposed.get()) return
         val requestGeneration = generation.incrementAndGet()
         updateJob?.cancel()
-        cachedHints = null
+        if (clearExisting) cachedHints = null
         invalidateOnEditorThread()
 
         updateJob = scope.launch {
