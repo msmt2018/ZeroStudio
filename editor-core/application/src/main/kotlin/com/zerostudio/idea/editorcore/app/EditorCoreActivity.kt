@@ -115,6 +115,7 @@ internal class IdeState : Closeable {
     var openFileConsumedRequest by mutableStateOf(0)
     var saveFileRequest by mutableStateOf(0)
     var saveFileConsumedRequest by mutableStateOf(0)
+    var pendingSaveFileKey by mutableStateOf<String?>(null)
     var editorReport by mutableStateOf("当前文档由 Sora Content 管理，编辑、撤销和布局均由 ZeroEditor 提供。")
     var currentEditor by mutableStateOf<ZeroEditor?>(null)
         private set
@@ -202,6 +203,15 @@ internal class IdeState : Closeable {
         selectedKey = key
     }
 
+    fun attachSourceUri(fileKey: String, uri: Uri): IdeFile? {
+        val index = files.indexOfFirst { it.key == fileKey }
+        if (index < 0) return null
+        val updated = files[index].copy(path = uri.toString(), sourceUri = uri)
+        files[index] = updated
+        selectedKey = fileKey
+        return updated
+    }
+
     fun markSaved(file: IdeFile, text: String) {
         val activeEditor = editorFor(file)
         if (activeEditor == null) {
@@ -259,6 +269,18 @@ class EditorCoreActivity : ComponentActivity() {
 private fun IdeEditorAdaptiveScreen(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
     val context = LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val createDocumentLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/plain"),
+    ) { uri ->
+        val fileKey = state.pendingSaveFileKey
+        state.pendingSaveFileKey = null
+        if (uri != null && fileKey != null) {
+            val persistableFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            runCatching { context.contentResolver.takePersistableUriPermission(uri, persistableFlags) }
+            state.attachSourceUri(fileKey, uri)
+            scope.launch { saveActiveDocument(context, state) }
+        }
+    }
     val openLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         val persistableFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
@@ -296,7 +318,13 @@ private fun IdeEditorAdaptiveScreen(state: IdeState, menuRuntime: EditorAppMenuR
         snapshotFlow { state.saveFileRequest }.collect { requested ->
             while (state.saveFileConsumedRequest < requested) {
                 state.saveFileConsumedRequest += 1
-                saveActiveDocument(context, state)
+                val file = state.current
+                if (file.sourceUri == null) {
+                    state.pendingSaveFileKey = file.key
+                    createDocumentLauncher.launch(file.name)
+                } else {
+                    saveActiveDocument(context, state)
+                }
             }
         }
     }
