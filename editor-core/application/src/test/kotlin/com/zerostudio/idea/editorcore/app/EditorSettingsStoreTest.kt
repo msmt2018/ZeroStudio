@@ -2,6 +2,7 @@ package com.zerostudio.idea.editorcore.app
 
 import com.zerostudio.idea.editor.api.ZeroEditorInputBehavior
 import com.zerostudio.idea.editor.api.ZeroEditorLineEnding
+import com.zerostudio.idea.editor.api.ZeroEditorMultiCursorSettings
 import com.zerostudio.idea.editor.api.ZeroEditorSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -39,6 +40,7 @@ class EditorSettingsStoreTest {
             lineEnding = ZeroEditorLineEnding.CRLF,
             insertFinalNewline = true,
             trimTrailingWhitespace = true,
+            multiCursor = ZeroEditorMultiCursorSettings(enabled = true, maximumCursorCount = 64),
         )
 
         store.save(settings)
@@ -66,5 +68,6 @@ class EditorSettingsStoreTest {
         assertEquals(settings.lineEnding, restored.lineEnding)
         assertTrue(restored.insertFinalNewline)
         assertTrue(restored.trimTrailingWhitespace)
+        assertEquals(settings.multiCursor, restored.multiCursor)
     }
 }
