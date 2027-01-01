@@ -95,7 +95,7 @@ class ZeroEditorMultiCursorController(
     }
 
     /** Adds a secondary selection at a non-empty UTF-16 document range. */
-    fun addSelectionAt(startIndex: Int, endIndex: Int): ZeroEditorCursorSnapshot? = synchronized(lock) {
+    fun addSelectionAt(startIndex: Int, endIndex: Int): ZeroEditorCursorSnapshot? = withControllerLock {
         checkOpen()
         val content = ensureBound()
         val settings = settingsProvider()
@@ -126,7 +126,7 @@ class ZeroEditorMultiCursorController(
     }
 
     /** Adds a collapsed secondary cursor at a line and column. */
-    fun addCursorAt(line: Int, column: Int): ZeroEditorCursorSnapshot? = synchronized(lock) {
+    fun addCursorAt(line: Int, column: Int): ZeroEditorCursorSnapshot? = withControllerLock {
         checkOpen()
         val content = ensureBound()
         require(line in 0 until content.lineCount) { "Line is outside the document" }
@@ -135,7 +135,7 @@ class ZeroEditorMultiCursorController(
     }
 
     /** Removes a secondary cursor. The primary Sora cursor cannot be removed here. */
-    fun removeCursor(id: Long): Boolean = synchronized(lock) {
+    fun removeCursor(id: Long): Boolean = withControllerLock {
         checkOpen()
         ensureBound()
         val index = cursors.indexOfFirst { it.id == id }
@@ -146,7 +146,7 @@ class ZeroEditorMultiCursorController(
     }
 
     /** Removes all secondary cursors while preserving the editor's canonical Sora cursor. */
-    fun clearSecondaryCursors() = synchronized(lock) {
+    fun clearSecondaryCursors() = withControllerLock {
         checkOpen()
         ensureBound()
         val hadCursors = cursors.isNotEmpty()
@@ -156,14 +156,14 @@ class ZeroEditorMultiCursorController(
     }
 
     /** Returns an immutable, document-order snapshot of all secondary cursors. */
-    fun snapshot(): List<ZeroEditorCursorSnapshot> = synchronized(lock) {
+    fun snapshot(): List<ZeroEditorCursorSnapshot> = withControllerLock {
         checkOpen()
         ensureBound()
         cursors.map(::snapshotOf).sortedBy(ZeroEditorCursorSnapshot::index)
     }
 
     /** Returns collapsed primary and secondary cursor offsets, or null if any cursor is selected. */
-    fun allCursorIndices(expectedContent: Content? = null): List<Int>? = synchronized(lock) {
+    fun allCursorIndices(expectedContent: Content? = null): List<Int>? = withControllerLock {
         checkOpen()
         val content = ensureBound()
         if (expectedContent != null && expectedContent !== content) return@withControllerLock null
@@ -209,7 +209,7 @@ class ZeroEditorMultiCursorController(
      * selection is rejected when it intersects the primary cursor/selection or another secondary
      * cursor/selection. The target cursor is excluded from collision checks.
      */
-    fun setSelection(id: Long, startIndex: Int, endIndex: Int): Boolean = synchronized(lock) {
+    fun setSelection(id: Long, startIndex: Int, endIndex: Int): Boolean = withControllerLock {
         checkOpen()
         val content = ensureBound()
         if (!settingsProvider().enabled) return@withControllerLock false
@@ -240,7 +240,7 @@ class ZeroEditorMultiCursorController(
      * A collapsed cursor cannot be placed inside another cursor's selected range or inside the
      * primary selection. The cursor being moved is excluded from collision checks.
      */
-    fun setCursorPosition(id: Long, index: Int): Boolean = synchronized(lock) {
+    fun setCursorPosition(id: Long, index: Int): Boolean = withControllerLock {
         checkOpen()
         val content = ensureBound()
         if (!settingsProvider().enabled) return@withControllerLock false
