@@ -1012,9 +1012,13 @@ public class Content implements CharSequence {
      *
      * @return Cursor
      */
+    protected Cursor createCursor() {
+        return new Cursor(this);
+    }
+
     public Cursor getCursor() {
         if (cursor == null) {
-            cursor = new Cursor(this);
+            cursor = createCursor();
         }
         return cursor;
     }
