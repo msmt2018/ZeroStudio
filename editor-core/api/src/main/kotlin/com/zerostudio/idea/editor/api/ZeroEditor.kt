@@ -28,6 +28,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
+import java.io.File
 import java.util.regex.Matcher
 
 /**
@@ -332,6 +333,40 @@ class ZeroEditor : CodeEditor {
         typefaceText = resolved
         typefaceLineNumber = resolved
     }
+
+    /**
+     * Loads a typeface from this application's assets without blocking the UI thread.
+     * Returns false when the asset cannot be loaded; the current font remains unchanged.
+     */
+    suspend fun loadFontFromAsset(assetPath: String): Boolean {
+        check(!released.get()) { "ZeroEditor has already been released" }
+        val typeface = ZeroEditorFontLoader.loadFromAsset(context, assetPath) ?: return false
+        withContext(Dispatchers.Main.immediate) {
+            check(!released.get()) { "ZeroEditor has already been released" }
+            applyFont(typeface)
+        }
+        return true
+    }
+
+    /**
+     * Loads a typeface from a readable local file without blocking the UI thread.
+     * Cache identity includes canonical path, modification time, and file length.
+     */
+    suspend fun loadFontFromFile(file: File): Boolean {
+        check(!released.get()) { "ZeroEditor has already been released" }
+        val typeface = ZeroEditorFontLoader.loadFromFile(file) ?: return false
+        withContext(Dispatchers.Main.immediate) {
+            check(!released.get()) { "ZeroEditor has already been released" }
+            applyFont(typeface)
+        }
+        return true
+    }
+
+    fun loadFontFromAssetAsync(assetPath: String): Job =
+        launchInLifecycle { loadFontFromAsset(assetPath) }
+
+    fun loadFontFromFileAsync(file: File): Job =
+        launchInLifecycle { loadFontFromFile(file) }
 
     /**
      * Registers work owned by this view. All launched work is cancelled when release() is called.
