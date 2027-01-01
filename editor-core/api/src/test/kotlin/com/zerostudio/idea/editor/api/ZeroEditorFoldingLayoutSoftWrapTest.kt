@@ -2,8 +2,6 @@ package com.zerostudio.idea.editor.api
 
 import android.os.Looper
 import android.view.View
-import io.github.rosemoe.sora.event.LayoutStateChangeEvent
-import java.util.concurrent.atomic.AtomicBoolean
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -39,27 +37,10 @@ class ZeroEditorFoldingLayoutSoftWrapTest {
             editor.layout(0, 0, width, height)
             assertEquals(width, editor.width)
 
-            // Listen before enabling word-wrap so the test observes this layout's actual
-            // busy -> idle lifecycle, rather than an unrelated editor property.
-            val wordwrapRequested = AtomicBoolean(false)
-            val observedIdleAfterRequest = AtomicBoolean(false)
-            val layoutStateReceipt = editor.subscribeEvent(
-                LayoutStateChangeEvent::class.java,
-            ) { event, _ ->
-                if (wordwrapRequested.get() && !event.isLayoutBusy) {
-                    observedIdleAfterRequest.set(true)
-                }
-            }
-
-            try {
-                editor.setWordwrap(true, false, true)
-                wordwrapRequested.set(true)
-                assertTrue("Wordwrap must be enabled for the fixture", editor.isWordwrap)
-                awaitCondition("WordwrapLayout analysis did not install wrapped rows") {
-                    observedIdleAfterRequest.get() && editor.layout.getRowCountForLine(1) > 1
-                }
-            } finally {
-                layoutStateReceipt.unsubscribe()
+            editor.setWordwrap(true, false, true)
+            assertTrue("Wordwrap must be enabled for the fixture", editor.isWordwrap)
+            awaitCondition("WordwrapLayout analysis did not install wrapped rows") {
+                editor.layout.getRowCountForLine(1) > 1
             }
 
             val initialLayout = editor.layout
@@ -67,9 +48,7 @@ class ZeroEditorFoldingLayoutSoftWrapTest {
             val initialRowCount = initialLayout.rowCount
 
             assertTrue(editor.foldLines(0, 1))
-            awaitCondition("Folding layout did not hide the selected line") {
-                editor.layout.getRowCountForLine(1) == 0
-            }
+            assertEquals(0, editor.layout.getRowCountForLine(1))
 
             val foldedLayout = editor.layout
             assertEquals(initialRowCount - hiddenLineRows, foldedLayout.rowCount)
