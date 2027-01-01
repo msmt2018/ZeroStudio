@@ -85,6 +85,7 @@ class ZeroEditorLineContentOperationsTest {
         val target = ZeroEditorLineContentOperations.move(content, 0, 1, "\n", 100)
         assertEquals(14, target?.column)
     }
+
     @Test
     fun movesSelectedLineBlockUpAndPreservesSelectionColumns() {
         val content = Content("before\nfirst\nsecond\nafter")
@@ -104,6 +105,8 @@ class ZeroEditorLineContentOperationsTest {
             ZeroEditorLineContentOperations.SelectionTarget(0, 1, 1, 3),
             target,
         )
+        content.undo()
+        assertEquals("before\nfirst\nsecond\nafter", content.toString())
     }
 
     @Test
@@ -125,6 +128,8 @@ class ZeroEditorLineContentOperationsTest {
             ZeroEditorLineContentOperations.SelectionTarget(2, 0, 3, 6),
             target,
         )
+        content.undo()
+        assertEquals("before\nfirst\nsecond\nafter", content.toString())
     }
 
     @Test
