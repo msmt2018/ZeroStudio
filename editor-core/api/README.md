@@ -20,6 +20,10 @@ Sora's `CodeEditor`. It does not wrap or delegate to another editor instance.
   document scanning and correct RGBA-to-ARGB conversion.
 - Asynchronous, bounded-cache font loading from application assets or local
   files, plus URI-aware word selection and explicit lifecycle cleanup.
+- Editor-local line duplication/deletion, indentation, and selected-text transforms
+  through Sora Content so undo history and document listeners remain integrated.
+- A search/replace facade over Sora's asynchronous EditorSearcher, including
+  case-insensitive, whole-word, regular-expression, next/previous and replacement APIs.
 
 ## Language integration boundary
 
@@ -45,4 +49,5 @@ Call `release()` when the View is permanently discarded. This cancels
 ZeroEditor-owned coroutine work, unregisters its local color-preview provider,
 clears custom selection actions, and then delegates resource release to Sora.
 Font cache entries are process-wide and bounded; they do not retain editor
-instances or Views.
+instances or Views. Search and editing facades are lazy per-editor helpers; the
+search worker is stopped during release.
