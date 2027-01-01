@@ -167,10 +167,11 @@ internal object ZeroEditorLineRangeOperations {
      */
     fun delete(content: Content, range: IntRange): Int? {
         if (!isValid(content, range)) return null
+        val removesDocumentTail = range.last == content.lineCount - 1
         val start = content.getCharIndex(range.first, 0)
         val end: Int
         val deleteStart: Int
-        if (range.last < content.lineCount - 1) {
+        if (!removesDocumentTail) {
             deleteStart = start
             end = content.getCharIndex(range.last + 1, 0)
         } else {
@@ -188,9 +189,8 @@ internal object ZeroEditorLineRangeOperations {
         } finally {
             content.endBatchEdit()
         }
-        return (if (range.last == content.lineCount) range.first - 1 else range.first)
-            .coerceAtLeast(0)
-            .coerceAtMost(content.lineCount - 1)
+        val preferredLine = if (removesDocumentTail && range.first > 0) range.first - 1 else range.first
+        return preferredLine.coerceIn(0, content.lineCount - 1)
     }
 
     private fun isValid(content: Content, range: IntRange): Boolean =
