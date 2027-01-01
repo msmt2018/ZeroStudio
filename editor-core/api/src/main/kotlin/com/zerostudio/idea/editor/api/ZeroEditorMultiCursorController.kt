@@ -271,7 +271,21 @@ class ZeroEditorMultiCursorController(
                     endIndex = maxOf(tracked.cursor.left, tracked.cursor.right),
                 )
             }
-            result.sortedWith(compareBy(ZeroEditorSelectionRange::startIndex, ZeroEditorSelectionRange::endIndex))
+            val ordered = result.sortedWith(
+                compareBy(ZeroEditorSelectionRange::startIndex, ZeroEditorSelectionRange::endIndex),
+            )
+            for (index in 1 until ordered.size) {
+                val previous = ordered[index - 1]
+                val current = ordered[index]
+                val previousIsCollapsed = previous.startIndex == previous.endIndex
+                val overlaps = if (previousIsCollapsed) {
+                    current.startIndex == previous.startIndex
+                } else {
+                    current.startIndex < previous.endIndex
+                }
+                if (overlaps) return@withControllerLock null
+            }
+            ordered
         }
 
     /**
