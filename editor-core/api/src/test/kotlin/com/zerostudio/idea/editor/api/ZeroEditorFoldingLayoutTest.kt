@@ -10,6 +10,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import io.github.rosemoe.sora.util.IntPair
+import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
 class ZeroEditorFoldingLayoutTest {
@@ -23,6 +24,7 @@ class ZeroEditorFoldingLayoutTest {
             val initialRows = editor.layout.rowCount
 
             assertTrue(editor.foldLines(1, 3))
+            awaitLayout(editor)
 
             val layout = editor.layout
             assertEquals(initialRows - 2, layout.rowCount)
@@ -53,6 +55,7 @@ class ZeroEditorFoldingLayoutTest {
             editor.setWordwrap(false)
             editor.setText("zero\none\ntwo\nthree\nfour")
             assertTrue(editor.foldLines(1, 3))
+            awaitLayout(editor)
 
             val layout = editor.layout
             val hiddenLineOffset = layout.getCharLayoutOffset(2, 0)
@@ -78,9 +81,11 @@ class ZeroEditorFoldingLayoutTest {
             editor.setWordwrap(false)
             editor.setText("zero\none\ntwo\nthree\nfour")
             assertTrue(editor.foldLines(2, 3))
+            awaitLayout(editor)
 
             editor.text.insert(0, 0, "new\n")
             shadowOf(Looper.getMainLooper()).idle()
+            awaitLayout(editor)
 
             assertEquals(listOf(ZeroEditorFoldingRange(3, 4)), editor.foldingModel.ranges())
             assertEquals(0, editor.layout.getRowCountForLine(4))
@@ -97,9 +102,11 @@ class ZeroEditorFoldingLayoutTest {
             editor.setWordwrap(false)
             editor.setText("zero\none\ntwo\nthree\nfour")
             assertTrue(editor.foldLines(1, 3))
+            awaitLayout(editor)
 
             editor.text.insert(2, 0, "changed")
             shadowOf(Looper.getMainLooper()).idle()
+            awaitLayout(editor)
 
             assertTrue(editor.foldingModel.isEmpty)
             assertTrue((0 until editor.layout.rowCount).any { editor.layout.getLineNumberForRow(it) == 2 })
@@ -114,9 +121,11 @@ class ZeroEditorFoldingLayoutTest {
         try {
             editor.setText("zero\none\ntwo\nthree")
             assertTrue(editor.foldLines(1, 3))
+            awaitLayout(editor)
 
             editor.setText("replacement\ndocument")
             shadowOf(Looper.getMainLooper()).idle()
+            awaitLayout(editor)
 
             assertTrue(editor.foldingModel.isEmpty)
             assertEquals(2, editor.layout.rowCount)
@@ -124,5 +133,15 @@ class ZeroEditorFoldingLayoutTest {
         } finally {
             editor.release()
         }
+    }
+
+    private fun awaitLayout(editor: ZeroEditor) {
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+        while (!editor.isEditable && System.nanoTime() < deadline) {
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(5)
+        }
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue("Sora layout measurement did not finish", editor.isEditable)
     }
 }
