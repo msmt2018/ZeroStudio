@@ -170,6 +170,12 @@ class ZeroEditorCommandRegistry : AutoCloseable {
         }
     }
 
+    /** Immutable shared-registry view for shortcut settings and diagnostic UI. */
+    fun shortcutSnapshot() = shortcutRegistry.snapshot()
+
+    /** Reports exact and prefix conflicts across all registered scopes. */
+    fun auditShortcutConflicts() = shortcutRegistry.auditConflicts()
+
     fun resolveSequence(
         strokes: List<ShortcutStroke>,
         activeScope: ShortcutScope,
