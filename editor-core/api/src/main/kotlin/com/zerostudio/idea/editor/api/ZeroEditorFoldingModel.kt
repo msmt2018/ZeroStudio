@@ -164,10 +164,12 @@ class ZeroEditorFoldingModel {
     fun visibleAnchorLine(line: Int): Int = synchronized(this) {
         require(line >= 0) { "Line must not be negative" }
         var candidate = line
-        while (true) {
-            val owner = folds.firstOrNull { it.containsLine(candidate) } ?: return@synchronized candidate
+        var owner = folds.firstOrNull { it.containsLine(candidate) }
+        while (owner != null) {
             candidate = owner.startLine
+            owner = folds.firstOrNull { it.containsLine(candidate) }
         }
+        candidate
     }
 
     fun onLinesChanged(
