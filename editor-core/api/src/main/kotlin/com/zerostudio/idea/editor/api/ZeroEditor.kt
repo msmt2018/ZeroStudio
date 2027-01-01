@@ -60,6 +60,7 @@ class ZeroEditor : CodeEditor {
     private var zeroTextActionWindow: ZeroEditorTextActionWindow? = null
     private var colorPreviewProvider: ZeroEditorColorPreviewProvider? = null
     private var appliedSettings: ZeroEditorSettings? = null
+    private var editorConfig: ZeroEditorConfig = ZeroEditorConfig()
 
     /** Editor-scoped commands; application-wide command ownership stays in the IDE host. */
     val commandRegistry: ZeroEditorCommandRegistry = ZeroEditorCommandRegistry()
@@ -135,6 +136,7 @@ class ZeroEditor : CodeEditor {
         private set
 
     init {
+        setEditorLanguage(createConfiguredLanguage(editorLanguage))
         getComponent(EditorAutoCompletion::class.java).setEnabledAnimation(true)
         ZeroEditorTextActionWindow(this).also { window ->
             replaceComponent(EditorTextActionWindow::class.java, window)
@@ -322,6 +324,8 @@ class ZeroEditor : CodeEditor {
      */
     fun applyEditorConfig(config: ZeroEditorConfig) {
         check(!released.get()) { "ZeroEditor has already been released" }
+        if (editorConfig == config) return
+        editorConfig = config
         if (config != ZeroEditorConfig()) appliedSettings = null
 
         val actualTabSize = config.indentSize ?: config.tabWidth
@@ -337,8 +341,10 @@ class ZeroEditor : CodeEditor {
             null -> null
         }
         val language = editorLanguage
-        if (useTabs != null && language is ZeroEditorConfigurableLanguage) {
-            language.applyIndentation(useTabs, actualTabSize ?: tabWidth)
+        if (language is ZeroEditorLanguageAdapter) {
+            language.configureIndentation(useTabs, actualTabSize ?: tabWidth)
+        } else {
+            setEditorLanguage(createConfiguredLanguage(language))
         }
 
         config.endOfLine?.let {
@@ -363,7 +369,18 @@ class ZeroEditor : CodeEditor {
         }
         withContext(Dispatchers.Main.immediate) {
             check(!released.get()) { "ZeroEditor has already been released" }
-            setEditorLanguage(language)
+            setEditorLanguage(createConfiguredLanguage(language))
+        }
+    }
+
+    private fun createConfiguredLanguage(language: Language): Language {
+        val useTabs = when (editorConfig.indentStyle) {
+            ZeroEditorIndentStyle.TABS -> true
+            ZeroEditorIndentStyle.SPACES -> false
+            null -> null
+        }
+        return ZeroEditorLanguageAdapter(language).apply {
+            configureIndentation(useTabs, editorConfig.indentSize ?: editorConfig.tabWidth ?: tabWidth)
         }
     }
 
