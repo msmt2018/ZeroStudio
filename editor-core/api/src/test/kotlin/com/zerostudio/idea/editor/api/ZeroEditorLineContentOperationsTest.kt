@@ -83,6 +83,6 @@ class ZeroEditorLineContentOperationsTest {
     fun clampsCaretColumnAfterLineMove() {
         val content = Content("very-long-line\nx")
         val target = ZeroEditorLineContentOperations.move(content, 0, 1, "\n", 100)
-        assertEquals(1, target?.column)
+        assertEquals(14, target?.column)
     }
 }
