@@ -75,7 +75,7 @@ internal object ZeroEditorHtmlTagParser {
                 escaped = false
                 continue
             }
-            if (character == '\\\\' && quote != null) {
+            if (character == '\\' && quote != null) {
                 escaped = true
                 continue
             }
