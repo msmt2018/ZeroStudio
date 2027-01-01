@@ -25,8 +25,9 @@ class ZeroEditorFoldingLayoutSoftWrapTest {
                     "tail",
                 ).joinToString("\n"),
             )
-            editor.setWordwrap(true, false, true)
 
+            // WordwrapLayout captures the measured viewport width when it is created. Measure
+            // the View first so the layout is not initialized with a zero-width viewport.
             val width = 220
             val height = 900
             editor.measure(
@@ -34,7 +35,9 @@ class ZeroEditorFoldingLayoutSoftWrapTest {
                 View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY),
             )
             editor.layout(0, 0, width, height)
-            shadowOf(Looper.getMainLooper()).idle()
+
+            editor.setWordwrap(true, false, true)
+            awaitLayout(editor)
 
             val initialLayout = editor.layout
             val hiddenLineRows = initialLayout.getRowCountForLine(1)
@@ -42,7 +45,7 @@ class ZeroEditorFoldingLayoutSoftWrapTest {
             val initialRowCount = initialLayout.rowCount
 
             assertTrue(editor.foldLines(0, 1))
-            shadowOf(Looper.getMainLooper()).idle()
+            awaitLayout(editor)
 
             val foldedLayout = editor.layout
             assertEquals(initialRowCount - hiddenLineRows, foldedLayout.rowCount)
@@ -59,5 +62,15 @@ class ZeroEditorFoldingLayoutSoftWrapTest {
         } finally {
             editor.release()
         }
+    }
+
+    private fun awaitLayout(editor: ZeroEditor) {
+        val deadline = System.nanoTime() + 5_000_000_000L
+        while (editor.isLayoutBusy && System.nanoTime() < deadline) {
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(10)
+        }
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue("Editor layout did not finish", !editor.isLayoutBusy)
     }
 }
