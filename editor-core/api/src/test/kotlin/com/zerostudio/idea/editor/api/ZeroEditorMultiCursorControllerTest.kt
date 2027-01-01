@@ -7,6 +7,8 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicReference
 
 class ZeroEditorMultiCursorControllerTest {
 
@@ -378,6 +380,51 @@ class ZeroEditorMultiCursorControllerTest {
             assertNotNull(controller.addCursorAt(2))
             assertEquals(3, changeCount)
             assertEquals(2, controller.snapshot().single().index)
+        } finally {
+            controller.close()
+        }
+    }
+
+    @Test
+    fun concurrentContentMutationAndControllerAccessUseDocumentFirstLockOrder() {
+        val content = Content("abcdef")
+        val controller = controller(content)
+        val start = CountDownLatch(1)
+        val failure = AtomicReference<Throwable?>(null)
+        val writer = Thread {
+            try {
+                start.await()
+                repeat(250) {
+                    content.insert(0, 0, "x")
+                    content.delete(0, 1)
+                }
+            } catch (throwable: Throwable) {
+                failure.compareAndSet(null, throwable)
+            }
+        }.apply { isDaemon = true }
+        val reader = Thread {
+            try {
+                start.await()
+                repeat(250) {
+                    controller.snapshot()
+                    controller.clearSecondaryCursors()
+                    controller.addCursorAt(1)
+                }
+            } catch (throwable: Throwable) {
+                failure.compareAndSet(null, throwable)
+            }
+        }.apply { isDaemon = true }
+
+        try {
+            writer.start()
+            reader.start()
+            start.countDown()
+            writer.join(5_000)
+            reader.join(5_000)
+
+            assertFalse("Content writer deadlocked", writer.isAlive)
+            assertFalse("Controller reader deadlocked", reader.isAlive)
+            failure.get()?.let { throw AssertionError("Concurrent access failed", it) }
         } finally {
             controller.close()
         }
