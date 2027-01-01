@@ -87,6 +87,7 @@ import com.zerostudio.idea.editorcore.app.actions.EditorAppMenuBar
 import com.zerostudio.idea.editorcore.app.actions.EditorAppMenuRuntime
 import io.github.rosemoe.sora.event.ContentChangeEvent
 import io.github.rosemoe.sora.event.PublishSearchResultEvent
+import io.github.rosemoe.sora.event.SelectionChangeEvent
 import io.github.rosemoe.sora.widget.subscribeEvent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collect
@@ -159,6 +160,10 @@ internal class IdeState : Closeable {
         private set
     var activeCharacterCount by mutableStateOf(0)
         private set
+    var activeCursorLine by mutableStateOf(0)
+        private set
+    var activeCursorColumn by mutableStateOf(0)
+        private set
 
     val staged = mutableStateMapOf("EditorCoreActivity.kt" to false, "build.gradle.kts" to false)
     val current: IdeFile get() = files.firstOrNull { it.key == selectedKey } ?: files.first()
@@ -193,6 +198,8 @@ internal class IdeState : Closeable {
             activeEditorKey = file.key
             activeLineCount = editor.text.lineCount
             activeCharacterCount = editor.text.length
+            activeCursorLine = editor.cursor.leftLine
+            activeCursorColumn = editor.cursor.left().column
             bookmarkLinesByFile[file.key].orEmpty().forEach { line ->
                 if (line in 0 until editor.text.lineCount) editor.bookmarks.add(line)
             }
@@ -211,9 +218,16 @@ internal class IdeState : Closeable {
                     searchStatus = "${editor.searchController.matchedPositionCount} matches"
                 }
             }
+            val selectionSubscription = editor.subscribeEvent<SelectionChangeEvent> { _, _ ->
+                if (currentEditor === editor && activeEditorKey == file.key) {
+                    activeCursorLine = editor.cursor.leftLine
+                    activeCursorColumn = editor.cursor.left().column
+                }
+            }
             editorUnsubscribers[editor] = {
                 contentSubscription.unsubscribe()
                 searchSubscription.unsubscribe()
+                selectionSubscription.unsubscribe()
             }
             registerEditorCommands(file, editor)
         }
@@ -280,6 +294,8 @@ internal class IdeState : Closeable {
         activeEditorKey = null
         activeLineCount = 1
         activeCharacterCount = 0
+        activeCursorLine = 0
+        activeCursorColumn = 0
     }
 
     fun releaseEditor(editor: ZeroEditor) {
@@ -890,7 +906,7 @@ private fun EditorPanel(state: IdeState) {
             style = MaterialTheme.typography.bodySmall,
         )
         Text(
-            "Cursor: ${(editor?.cursor?.leftLine ?: 0) + 1}:${(editor?.cursor?.left()?.column ?: 0) + 1}",
+            "Cursor: ${state.activeCursorLine + 1}:${state.activeCursorColumn + 1}",
             style = MaterialTheme.typography.bodySmall,
         )
         Text("Bookmarks: ${editor?.bookmarks?.size ?: 0} · Diagnostics: ${editor?.diagnosticController?.diagnostics()?.size ?: 0}", style = MaterialTheme.typography.bodySmall)
