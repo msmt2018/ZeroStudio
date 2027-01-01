@@ -325,12 +325,15 @@ class ZeroEditor : CodeEditor {
     fun applyEditorConfig(config: ZeroEditorConfig) {
         check(!released.get()) { "ZeroEditor has already been released" }
         if (editorConfig == config) return
-        editorConfig = config
-        if (config != ZeroEditorConfig()) appliedSettings = null
 
         val actualTabSize = config.indentSize ?: config.tabWidth
         if (actualTabSize != null) {
             require(actualTabSize in 1..32) { "EditorConfig tab size must be between 1 and 32" }
+        }
+
+        editorConfig = config
+        if (config != ZeroEditorConfig()) appliedSettings = null
+        if (actualTabSize != null) {
             props.deleteMultiSpaces = actualTabSize
             tabWidth = actualTabSize
         }
