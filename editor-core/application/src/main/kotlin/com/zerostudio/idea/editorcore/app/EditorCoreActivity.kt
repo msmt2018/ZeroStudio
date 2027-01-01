@@ -1055,13 +1055,13 @@ selection, undo/redo, search and rendering lifecycle.
 }{1:name}() {\\n    ${')
             }
             ToolButton("if", "插入条件语句模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${'$'}{1:condition}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -1230,13 +1230,13 @@ selection, undo/redo, search and rendering lifecycle.
 }{0}\\n}"))
             }
             ToolButton("if", "插入条件语句模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${'$'}{1:condition}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -1405,10 +1405,10 @@ selection, undo/redo, search and rendering lifecycle.
 }{1:condition}) {\\n    ${')
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -1577,13 +1577,13 @@ selection, undo/redo, search and rendering lifecycle.
 }{1:name}() {\\n    ${')
             }
             ToolButton("if", "插入条件语句模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${'$'}{1:condition}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -1752,13 +1752,13 @@ selection, undo/redo, search and rendering lifecycle.
 }{0}\\n}"))
             }
             ToolButton("if", "插入条件语句模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${'$'}{1:condition}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -1927,10 +1927,10 @@ selection, undo/redo, search and rendering lifecycle.
 }{0}\\n}"))
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -2099,13 +2099,13 @@ selection, undo/redo, search and rendering lifecycle.
 }{1:name}() {\\n    ${')
             }
             ToolButton("if", "插入条件语句模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${'$'}{1:condition}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -2274,13 +2274,13 @@ selection, undo/redo, search and rendering lifecycle.
 }{0}\\n}"))
             }
             ToolButton("if", "插入条件语句模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${'$'}{1:condition}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -2449,7 +2449,7 @@ selection, undo/redo, search and rendering lifecycle.
 }{1:item} in ${')
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -2618,13 +2618,13 @@ selection, undo/redo, search and rendering lifecycle.
 }{1:name}() {\\n    ${')
             }
             ToolButton("if", "插入条件语句模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${'$'}{1:condition}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -2793,13 +2793,13 @@ selection, undo/redo, search and rendering lifecycle.
 }{0}\\n}"))
             }
             ToolButton("if", "插入条件语句模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${'$'}{1:condition}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -2968,10 +2968,10 @@ selection, undo/redo, search and rendering lifecycle.
 }{1:condition}) {\\n    ${')
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -3140,13 +3140,13 @@ selection, undo/redo, search and rendering lifecycle.
 }{1:name}() {\\n    ${')
             }
             ToolButton("if", "插入条件语句模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${'$'}{1:condition}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -3315,13 +3315,13 @@ selection, undo/redo, search and rendering lifecycle.
 }{0}\\n}"))
             }
             ToolButton("if", "插入条件语句模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${'$'}{1:condition}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -3490,10 +3490,10 @@ selection, undo/redo, search and rendering lifecycle.
 }{0}\\n}"))
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -3662,13 +3662,13 @@ selection, undo/redo, search and rendering lifecycle.
 }{1:name}() {\\n    ${')
             }
             ToolButton("if", "插入条件语句模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${'$'}{1:condition}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -3837,13 +3837,13 @@ selection, undo/redo, search and rendering lifecycle.
 }{0}\\n}"))
             }
             ToolButton("if", "插入条件语句模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${'$'}{1:condition}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -4012,7 +4012,7 @@ selection, undo/redo, search and rendering lifecycle.
 }{2:items}) {\\n    ${')
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -4181,13 +4181,13 @@ selection, undo/redo, search and rendering lifecycle.
 }{1:name}() {\\n    ${')
             }
             ToolButton("if", "插入条件语句模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${'$'}{1:condition}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -4356,13 +4356,13 @@ selection, undo/redo, search and rendering lifecycle.
 }{0}\\n}"))
             }
             ToolButton("if", "插入条件语句模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${'$'}{1:condition}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -4531,10 +4531,10 @@ selection, undo/redo, search and rendering lifecycle.
 }{1:condition}) {\\n    ${')
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -4703,13 +4703,13 @@ selection, undo/redo, search and rendering lifecycle.
 }{1:name}() {\\n    ${')
             }
             ToolButton("if", "插入条件语句模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${'$'}{1:condition}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -4878,13 +4878,13 @@ selection, undo/redo, search and rendering lifecycle.
 }{0}\\n}"))
             }
             ToolButton("if", "插入条件语句模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${'$'}{1:condition}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -5053,10 +5053,10 @@ selection, undo/redo, search and rendering lifecycle.
 }{0}\\n}"))
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -5225,13 +5225,13 @@ selection, undo/redo, search and rendering lifecycle.
 }{1:name}() {\\n    ${')
             }
             ToolButton("if", "插入条件语句模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${'$'}{1:condition}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -5400,13 +5400,13 @@ selection, undo/redo, search and rendering lifecycle.
 }{0}\\n}"))
             }
             ToolButton("if", "插入条件语句模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${'$'}{1:condition}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -5575,7 +5575,7 @@ selection, undo/redo, search and rendering lifecycle.
 }{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -5744,13 +5744,13 @@ selection, undo/redo, search and rendering lifecycle.
 }{1:name}() {\\n    ${')
             }
             ToolButton("if", "插入条件语句模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${'$'}{1:condition}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -5919,13 +5919,13 @@ selection, undo/redo, search and rendering lifecycle.
 }{0}\\n}"))
             }
             ToolButton("if", "插入条件语句模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${'$'}{1:condition}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -6094,10 +6094,10 @@ selection, undo/redo, search and rendering lifecycle.
 }{1:condition}) {\\n    ${')
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -6266,13 +6266,13 @@ selection, undo/redo, search and rendering lifecycle.
 }{1:name}() {\\n    ${')
             }
             ToolButton("if", "插入条件语句模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${'$'}{1:condition}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -6441,13 +6441,13 @@ selection, undo/redo, search and rendering lifecycle.
 }{0}\\n}"))
             }
             ToolButton("if", "插入条件语句模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${'$'}{1:condition}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -6616,10 +6616,10 @@ selection, undo/redo, search and rendering lifecycle.
 }{0}\\n}"))
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -6788,13 +6788,13 @@ selection, undo/redo, search and rendering lifecycle.
 }{1:name}() {\\n    ${')
             }
             ToolButton("if", "插入条件语句模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${'$'}{1:condition}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -6963,13 +6963,13 @@ selection, undo/redo, search and rendering lifecycle.
 }{0}\\n}"))
             }
             ToolButton("if", "插入条件语句模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${'$'}{1:condition}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -7304,13 +7304,13 @@ selection, undo/redo, search and rendering lifecycle.
 }{1:name}() {\\n    ${')
             }
             ToolButton("if", "插入条件语句模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${'$'}{1:condition}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -7479,13 +7479,13 @@ selection, undo/redo, search and rendering lifecycle.
 }{0}\\n}"))
             }
             ToolButton("if", "插入条件语句模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${'$'}{1:condition}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -7654,10 +7654,10 @@ selection, undo/redo, search and rendering lifecycle.
 }{1:condition}) {\\n    ${')
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -7826,13 +7826,13 @@ selection, undo/redo, search and rendering lifecycle.
 }{1:name}() {\\n    ${')
             }
             ToolButton("if", "插入条件语句模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${'$'}{1:condition}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -8001,13 +8001,13 @@ selection, undo/redo, search and rendering lifecycle.
 }{0}\\n}"))
             }
             ToolButton("if", "插入条件语句模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${'$'}{1:condition}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -8176,10 +8176,10 @@ selection, undo/redo, search and rendering lifecycle.
 }{0}\\n}"))
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -8348,13 +8348,13 @@ selection, undo/redo, search and rendering lifecycle.
 }{1:name}() {\\n    ${')
             }
             ToolButton("if", "插入条件语句模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${'$'}{1:condition}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -8523,13 +8523,13 @@ selection, undo/redo, search and rendering lifecycle.
 }{0}\\n}"))
             }
             ToolButton("if", "插入条件语句模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${'$'}{1:condition}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -8698,7 +8698,7 @@ selection, undo/redo, search and rendering lifecycle.
 }{1:item} in ${')
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -8867,13 +8867,13 @@ selection, undo/redo, search and rendering lifecycle.
 }{1:name}() {\\n    ${')
             }
             ToolButton("if", "插入条件语句模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${'$'}{1:condition}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -9042,13 +9042,13 @@ selection, undo/redo, search and rendering lifecycle.
 }{0}\\n}"))
             }
             ToolButton("if", "插入条件语句模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${'$'}{1:condition}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -9217,10 +9217,10 @@ selection, undo/redo, search and rendering lifecycle.
 }{1:condition}) {\\n    ${')
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -9389,13 +9389,13 @@ selection, undo/redo, search and rendering lifecycle.
 }{1:name}() {\\n    ${')
             }
             ToolButton("if", "插入条件语句模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${'$'}{1:condition}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -9564,13 +9564,13 @@ selection, undo/redo, search and rendering lifecycle.
 }{0}\\n}"))
             }
             ToolButton("if", "插入条件语句模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${'$'}{1:condition}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -9739,10 +9739,10 @@ selection, undo/redo, search and rendering lifecycle.
 }{0}\\n}"))
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -9911,13 +9911,13 @@ selection, undo/redo, search and rendering lifecycle.
 }{1:name}() {\\n    ${')
             }
             ToolButton("if", "插入条件语句模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${'$'}{1:condition}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -10086,13 +10086,13 @@ selection, undo/redo, search and rendering lifecycle.
 }{0}\\n}"))
             }
             ToolButton("if", "插入条件语句模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${'$'}{1:condition}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -10261,7 +10261,7 @@ selection, undo/redo, search and rendering lifecycle.
 }{2:items}) {\\n    ${')
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -10430,13 +10430,13 @@ selection, undo/redo, search and rendering lifecycle.
 }{1:name}() {\\n    ${')
             }
             ToolButton("if", "插入条件语句模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${'$'}{1:condition}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -10605,13 +10605,13 @@ selection, undo/redo, search and rendering lifecycle.
 }{0}\\n}"))
             }
             ToolButton("if", "插入条件语句模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${'$'}{1:condition}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -10780,10 +10780,10 @@ selection, undo/redo, search and rendering lifecycle.
 }{1:condition}) {\\n    ${')
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -10952,13 +10952,13 @@ selection, undo/redo, search and rendering lifecycle.
 }{1:name}() {\\n    ${')
             }
             ToolButton("if", "插入条件语句模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${'$'}{1:condition}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -11127,13 +11127,13 @@ selection, undo/redo, search and rendering lifecycle.
 }{0}\\n}"))
             }
             ToolButton("if", "插入条件语句模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${'$'}{1:condition}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -11302,10 +11302,10 @@ selection, undo/redo, search and rendering lifecycle.
 }{0}\\n}"))
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -11474,13 +11474,13 @@ selection, undo/redo, search and rendering lifecycle.
 }{1:name}() {\\n    ${')
             }
             ToolButton("if", "插入条件语句模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${'$'}{1:condition}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -11649,13 +11649,13 @@ selection, undo/redo, search and rendering lifecycle.
 }{0}\\n}"))
             }
             ToolButton("if", "插入条件语句模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${'$'}{1:condition}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -11824,7 +11824,7 @@ selection, undo/redo, search and rendering lifecycle.
 }{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -11993,13 +11993,13 @@ selection, undo/redo, search and rendering lifecycle.
 }{1:name}() {\\n    ${')
             }
             ToolButton("if", "插入条件语句模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${'$'}{1:condition}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -12168,13 +12168,13 @@ selection, undo/redo, search and rendering lifecycle.
 }{0}\\n}"))
             }
             ToolButton("if", "插入条件语句模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${'$'}{1:condition}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -12343,10 +12343,10 @@ selection, undo/redo, search and rendering lifecycle.
 }{1:condition}) {\\n    ${')
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -12515,13 +12515,13 @@ selection, undo/redo, search and rendering lifecycle.
 }{1:name}() {\\n    ${')
             }
             ToolButton("if", "插入条件语句模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${'$'}{1:condition}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -12690,13 +12690,13 @@ selection, undo/redo, search and rendering lifecycle.
 }{0}\\n}"))
             }
             ToolButton("if", "插入条件语句模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${'$'}{1:condition}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -12865,10 +12865,10 @@ selection, undo/redo, search and rendering lifecycle.
 }{0}\\n}"))
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -13037,13 +13037,13 @@ selection, undo/redo, search and rendering lifecycle.
 }{1:name}() {\\n    ${')
             }
             ToolButton("if", "插入条件语句模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${'$'}{1:condition}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
@@ -13212,13 +13212,13 @@ selection, undo/redo, search and rendering lifecycle.
 }{0}\\n}"))
             }
             ToolButton("if", "插入条件语句模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${'$'}{1:condition}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("for", "插入循环模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${'$'}{1:item} in ${'$'}{2:items}) {\\n    ${'$'}{0}\\n}"))
             }
             ToolButton("try", "插入异常处理模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${'$'}{0}\\n} catch (e: Exception) {\\n}"))
             }
             ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
             ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
