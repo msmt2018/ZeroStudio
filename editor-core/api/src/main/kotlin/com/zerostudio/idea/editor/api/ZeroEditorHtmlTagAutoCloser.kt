@@ -66,35 +66,36 @@ internal object ZeroEditorHtmlTagParser {
         "meta", "param", "source", "track", "wbr",
     )
 
-    private fun hasUnclosedAttributeQuote(value: String): Boolean {
+    private fun findLastUnquotedOpeningBracket(value: String): Int {
         var quote: Char? = null
         var escaped = false
-        for (character in value) {
-            if (escaped) {
-                escaped = false
-                continue
-            }
-            if (character == '\\' && quote != null) {
-                escaped = true
-                continue
-            }
-            if (quote == null && (character == '"' || character == '\\'')) {
+        var openingBracket = -1
+        for (index in value.indices) {
+            val character = value[index]
+            if (quote != null) {
+                if (escaped) {
+                    escaped = false
+                } else if (character == '\\') {
+                    escaped = true
+                } else if (character == quote) {
+                    quote = null
+                }
+            } else if (character == '"' || character == '\'') {
                 quote = character
-            } else if (quote == character) {
-                quote = null
+            } else if (character == '<') {
+                openingBracket = index
             }
         }
-        return quote != null
+        return if (quote == null) openingBracket else -1
     }
 
     fun openingTagName(linePrefix: String): String? {
         if (linePrefix.isEmpty() || linePrefix.length > 8_192) return null
-        val open = linePrefix.lastIndexOf('<')
+        val open = findLastUnquotedOpeningBracket(linePrefix)
         if (open < 0 || open + 1 >= linePrefix.length) return null
         val candidate = linePrefix.substring(open + 1)
         if (candidate.startsWith("/") || candidate.startsWith("!") || candidate.startsWith("?")) return null
         if (candidate.trimEnd().endsWith("/")) return null
-        if (hasUnclosedAttributeQuote(candidate)) return null
         val match = openingTag.matchEntire(candidate) ?: return null
         val name = match.groupValues[1]
         if (name.lowercase() in voidElements) return null
