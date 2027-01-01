@@ -23,6 +23,7 @@ on:
     paths:
       - "editor-core/editor-language/**"
       - "editor-core/editor-api/**"
+      - "editor-core/api/**"
       - "editor-core/document-engine/**"
       - "build-logic/**"
       - "gradle/**"
@@ -71,7 +72,7 @@ jobs:
       - name: Grant wrapper permission
         run: chmod +x ./gradlew
 
-      - name: Compile PSI replacement Java and Kotlin sources
+      - name: Compile PSI replacement and ZeroEditor Java/Kotlin sources
         run: |
           ./gradlew \
             :editor-core:api:compileDebugJavaWithJavac \
