@@ -43,6 +43,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
@@ -417,7 +418,7 @@ private fun EditorCanvas(state: IdeState, modifier: Modifier = Modifier) {
     Column(modifier.background(MaterialTheme.colorScheme.surface)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(file.path, Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("${state.textFor(file).lineSequence().count()}L · ${state.textFor(file).length} chars" + if (state.isDirty(file)) " · 未保存" else "",
+            Text("${state.editorFor(file)?.text?.lineCount ?: state.textFor(file).lineSequence().count()}L · ${state.editorFor(file)?.text?.length ?: state.textFor(file).length} chars" + if (state.isDirty(file)) " · 未保存" else "",
                 style = MaterialTheme.typography.labelSmall)
         }
         androidx.compose.runtime.key(file.key) {
@@ -437,8 +438,7 @@ private fun EditorCanvas(state: IdeState, modifier: Modifier = Modifier) {
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 update = { editor ->
                     state.attachEditor(file, editor)
-                    if (editor.text.toString() != state.textFor(file)) editor.setText(state.textFor(file))
-                    editor.setThemeColors(
+                            editor.setThemeColors(
                         isDarkMode = colorScheme.surface.luminance() < 0.5f,
                         selectionColors = selectionColors,
                         colorScheme = colorScheme,
