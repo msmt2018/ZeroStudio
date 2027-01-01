@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -201,7 +203,7 @@ class EditorCoreActivity : ComponentActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         setContent {
             MaterialTheme {
-                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+                Surface(Modifier.fillMaxSize().statusBarsPadding(), color = MaterialTheme.colorScheme.surface) {
                     IdeEditorAdaptiveScreen(ideState, menuRuntime)
                 }
             }
@@ -264,18 +266,35 @@ private fun IdeEditorAdaptiveScreen(state: IdeState, menuRuntime: EditorAppMenuR
         }
     }
 
-    Scaffold(
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        topBar = { TopChrome(state, menuRuntime) },
-        bottomBar = { BottomTools(state, menuRuntime) },
-    ) { padding ->
-        Row(Modifier.fillMaxSize().padding(padding)) {
-            if (state.leftExpanded) LeftDrawer(state, Modifier.width(230.dp))
-            Column(Modifier.weight(1f).fillMaxSize()) {
-                EditorTabs(state)
-                EditorCanvas(state, Modifier.weight(1f).fillMaxWidth())
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val expanded = maxWidth >= 840.dp
+        Scaffold(
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            topBar = { TopChrome(state, menuRuntime) },
+            bottomBar = { BottomTools(state, menuRuntime) },
+        ) { padding ->
+            Row(Modifier.fillMaxSize().padding(padding)) {
+                if (expanded && state.leftExpanded) {
+                    LeftDrawer(state, Modifier.width(230.dp).fillMaxHeight())
+                }
+                Column(Modifier.weight(1f).fillMaxSize()) {
+                    EditorTabs(state)
+                    EditorCanvas(state, expanded, Modifier.weight(1f).fillMaxWidth())
+                }
+                if (expanded && state.rightExpanded) {
+                    RightDrawer(state, Modifier.width(230.dp).fillMaxHeight())
+                }
             }
-            if (state.rightExpanded) RightDrawer(state, Modifier.width(230.dp))
+        }
+        AnimatedVisibility(!expanded && state.leftOpen, Modifier.fillMaxSize()) {
+            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                LeftDrawer(state, Modifier.fillMaxSize())
+            }
+        }
+        AnimatedVisibility(!expanded && state.rightOpen, Modifier.fillMaxSize()) {
+            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                RightDrawer(state, Modifier.fillMaxSize())
+            }
         }
     }
 }
