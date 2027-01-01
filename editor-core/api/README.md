@@ -21,9 +21,9 @@ Sora's `CodeEditor`. It does not wrap or delegate to another editor instance.
   document scanning and correct RGBA-to-ARGB conversion.
 - Asynchronous, bounded-cache font loading from application assets or local
   files, plus URI-aware word selection and explicit lifecycle cleanup.
-- Editor-local line duplication/deletion, indentation, selected-line sorting,
-  one-based go-to-line navigation and selected-text transforms through Sora
-  Content so undo history and document listeners remain integrated.
+- Editor-local line copy to the Android clipboard, single/multi-line duplication and deletion,
+  indentation, selected-line sorting, one-based go-to-line navigation and selected-text
+  transforms through Sora Content so undo history and document listeners remain integrated.
 - A search/replace facade over Sora's asynchronous EditorSearcher, including
   case-insensitive, whole-word, regular-expression, next/previous and replacement APIs.
 
@@ -60,7 +60,7 @@ search worker is stopped during release.
 - `ZeroEditor.markdownEditing` enables Markdown continuation for nested unordered/ordered lists, task lists and nested blockquotes (including lists inside blockquotes). It posts edits after Sora's content-change dispatch, and its subscription is closed by `ZeroEditor.release()`.
 - `ZeroEditor.snippets` delegates placeholder tracking and tab-stop navigation to Sora's native `SnippetController`. It can replace the current selection before inserting a `CodeSnippet`.
 - `ZeroEditor.lineActions` provides line splitting and joining through Sora `Content` mutations.
-- `ZeroEditor.editingActions` retains duplicate/delete/indent/unindent and selected-text transformations.
+- `ZeroEditor.editingActions` supports copying the current or selected lines to the Android clipboard, duplicating/deleting current or selected line ranges, indent/unindent, selected-line sorting, one-based line navigation and selected-text transformations.
 
 These APIs do not introduce a TextMate or LSP dependency. Language-specific behavior remains injectable through Sora's generic `Language` contract.
 
@@ -106,5 +106,5 @@ These APIs do not introduce a TextMate or LSP dependency. Language-specific beha
 ## Folding model groundwork
 
 - `ZeroEditorFoldingModel` stores zero-based inclusive folding ranges, merges nested/overlapping hidden-line intervals, reveals enclosing folds, and maps ranges across committed line edits.
-- The model is deliberately independent from the View and does not claim to hide rendered rows. Visual folding remains unavailable until a Sora `Layout` decorator is integrated with row iteration, cursor/selection mapping, hit testing, scrolling and IME cursor-anchor geometry.
+- The model is deliberately independent from the View and does not claim to hide rendered rows. The Sora fork now provides protected `wrapLayout`/`unwrapLayout` extension hooks that preserve native layout reuse; visual folding remains unavailable until a complete decorator implements row iteration, cursor/selection mapping, hit testing, scrolling and IME cursor-anchor geometry.
 - Hosts must not present this model alone as an active visual folding feature. A future integration must preserve wrapped-row semantics and delegate layout work to Sora's existing layout implementations.
