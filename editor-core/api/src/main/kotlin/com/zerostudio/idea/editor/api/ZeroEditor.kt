@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.view.MotionEvent
@@ -85,6 +86,9 @@ class ZeroEditor : CodeEditor {
     private val secondaryCursorPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
+    }
+    private val secondarySelectionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
     }
     private val released = AtomicBoolean(false)
     private var foldingModelValue: ZeroEditorFoldingModel? = null
@@ -1009,18 +1013,43 @@ class ZeroEditor : CodeEditor {
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        if (released.get() || !isMultiCursorAvailable || !multiCursorSettings.enabled || !multiCursorControllerDelegate.isInitialized()) {
+        if (released.get() || !multiCursorSettings.enabled || !multiCursorControllerDelegate.isInitialized()) {
             return
         }
 
-        val cursors = multiCursorControllerDelegate.value.snapshot()
-        if (cursors.isEmpty()) return
+        val controller = multiCursorControllerDelegate.value
+        val selections = controller.selectionRanges(text).orEmpty().filter { it.cursorId != null }
+        val cursors = controller.snapshot()
+        if (selections.isEmpty() && cursors.isEmpty()) return
+
+        val rowHeight = getRowHeight().toFloat()
+        val selectionColor = getColorScheme().getColor(EditorColorScheme.SELECTED_TEXT_BACKGROUND)
+        secondarySelectionPaint.color = selectionColor
+        secondarySelectionPaint.alpha = (Color.alpha(selectionColor) * SECONDARY_SELECTION_ALPHA).toInt()
+        canvas.save()
+        canvas.clipRect(0f, 0f, width.toFloat(), height.toFloat())
+        selections.forEach { selection ->
+            val start = text.indexer.getCharPosition(selection.startIndex)
+            val end = text.indexer.getCharPosition(selection.endIndex)
+            for (line in start.line..end.line) {
+                val startColumn = if (line == start.line) start.column else 0
+                val endColumn = if (line == end.line) end.column else text.getColumnCount(line)
+                if (endColumn <= startColumn) continue
+                val firstX = getCharOffsetX(line, startColumn)
+                val lastX = getCharOffsetX(line, endColumn)
+                val top = getCharOffsetY(line, startColumn)
+                if (!firstX.isFinite() || !lastX.isFinite() || !top.isFinite()) continue
+                val left = minOf(firstX, lastX)
+                val right = maxOf(firstX, lastX).coerceAtLeast(left + getDpUnit())
+                val bottom = top + rowHeight
+                if (bottom < 0f || top > height.toFloat()) continue
+                canvas.drawRect(left, top, right, bottom, secondarySelectionPaint)
+            }
+        }
 
         secondaryCursorPaint.color = getColorScheme().getColor(EditorColorScheme.SELECTION_INSERT)
         secondaryCursorPaint.strokeWidth = (getDpUnit() * SECONDARY_CURSOR_STROKE_WIDTH_DP).coerceAtLeast(1f)
-        val rowHeight = getRowHeight().toFloat()
         val inset = getDpUnit() * SECONDARY_CURSOR_VERTICAL_INSET_DP
-
         cursors.forEach { cursor ->
             val x = getCharOffsetX(cursor.line, cursor.column)
             val top = getCharOffsetY(cursor.line, cursor.column)
@@ -1032,6 +1061,7 @@ class ZeroEditor : CodeEditor {
             val lineBottom = (bottom - inset).coerceAtLeast(lineTop)
             canvas.drawLine(x, lineTop, x, lineBottom, secondaryCursorPaint)
         }
+        canvas.restore()
     }
 
     override fun release() {
@@ -1141,6 +1171,7 @@ class ZeroEditor : CodeEditor {
 
     companion object {
         private const val SECONDARY_CURSOR_STROKE_WIDTH_DP = 1.6f
+        private const val SECONDARY_SELECTION_ALPHA = 0.55f
         private const val SECONDARY_CURSOR_VERTICAL_INSET_DP = 2f
         private const val MAX_URI_CANDIDATE_LENGTH = 1024
         private const val MAX_URL_LENGTH = 4096
