@@ -239,6 +239,7 @@ include(
     ":core:chatai:material3",
     
     ":editor-core:api",
+    ":editor-core:application",
     ":editor-core:sora-editor",
 
     ":editor:api",
