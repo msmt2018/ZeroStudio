@@ -11,6 +11,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -116,6 +117,7 @@ internal class IdeState : Closeable {
     var search by mutableStateOf("")
     var searchStatus by mutableStateOf("")
     var replaceText by mutableStateOf("")
+    var gotoLineInput by mutableStateOf("")
     var searchWholeWord by mutableStateOf(false)
     var searchRegex by mutableStateOf(false)
     var showSettings by mutableStateOf(false)
@@ -647,6 +649,7 @@ private fun EditorCanvas(state: IdeState, expanded: Boolean, modifier: Modifier 
                             colorScheme = colorScheme,
                         )
                         setText(state.textFor(file))
+                        setColorPreviewsEnabled(state.colorPreviewEnabled)
                         state.attachEditor(file, this)
                     }
                 },
@@ -796,6 +799,26 @@ private fun EditorPanel(state: IdeState) {
                 }
             }
         }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = state.gotoLineInput,
+                onValueChange = { state.gotoLineInput = it.filter(Char::isDigit).take(8) },
+                modifier = Modifier.width(100.dp),
+                singleLine = true,
+                label = { Text("行号") },
+            )
+            ToolButton("跳转", "跳转到指定行") {
+                val line = state.gotoLineInput.toIntOrNull()
+                state.statusMessage = if (line != null && editor?.editingActions?.goToLine(line) == true) "已跳转到第 $line 行" else "行号超出文档范围"
+            }
+            ToolButton("格式化", "格式化当前文档") {
+                state.statusMessage = if (editor?.formatCodeAsync() == true) "已启动格式化" else "当前语言未提供格式化器"
+            }
+            ToolButton("排序", "按字母升序排列选中行") {
+                state.statusMessage = if (editor?.editingActions?.sortCurrentOrSelectedLines() == true) "已排序选中行" else "请先选择多行"
+            }
+        }
+        Text("Language: ${editor?.editorLanguage?.javaClass?.simpleName ?: "未初始化"} · Formatter: ${editor?.hasFormatter() == true}", style = MaterialTheme.typography.labelSmall)
         Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
         Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -850,7 +873,10 @@ private fun EditorSettingsDialog(
         onDismissRequest = onDismiss,
         title = { Text("ZeroEditor 设置") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
                 EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
                 EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
                 EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
