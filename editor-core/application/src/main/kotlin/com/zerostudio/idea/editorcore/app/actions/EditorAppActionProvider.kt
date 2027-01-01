@@ -44,7 +44,7 @@ class EditorAppActionProvider(
             commandHandler(
                 id = EditorAppActionIds.SAVE_FILE,
                 title = "Save",
-                description = "Save the active document through DocumentSaveCoordinator",
+                description = "Save the active ZeroEditor document through the Android document provider",
                 icon = "system.save",
                 order = 20,
                 command = EditorAppMenuCommand.SAVE_FILE,
