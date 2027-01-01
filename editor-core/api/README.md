@@ -8,8 +8,9 @@ Sora's `CodeEditor`. It does not wrap or delegate to another editor instance.
 - Product settings and per-instance Material 3 color-scheme mapping.
 - Native Sora editing capabilities remain available through inheritance:
   text editing, cursor and selection, undo/redo, search, formatting,
-  completion, snippets, bracket matching, indentation, folding, diagnostics,
-  inlay hints, minimap, soft wrapping, scrolling and rendering controls.
+  completion, snippets, bracket matching, indentation, diagnostics,
+  inlay hints, minimap, soft wrapping, scrolling and rendering controls. Sora's current
+  `CodeEditor` does not expose native visual code folding or multi-cursor editing.
 - ZeroEditor settings expose common Sora rendering and interaction controls,
   including ligatures, font features, current-line/block highlighting,
   bracket-pair highlighting, sticky selection, scrollbar visibility,
@@ -101,3 +102,9 @@ These APIs do not introduce a TextMate or LSP dependency. Language-specific beha
 - Snapshots can be submitted from background analysis. Provider invalidation is marshalled to the editor thread.
 - Existing diagnostics are cleared on every text mutation to prevent stale ranges from being displayed. The analysis owner must publish a fresh snapshot after the edit.
 - The controller unregisters its provider and event subscription during `ZeroEditor.release()`.
+
+## Folding model groundwork
+
+- `ZeroEditorFoldingModel` stores zero-based inclusive folding ranges, merges nested/overlapping hidden-line intervals, reveals enclosing folds, and maps ranges across committed line edits.
+- The model is deliberately independent from the View and does not claim to hide rendered rows. Visual folding remains unavailable until a Sora `Layout` decorator is integrated with row iteration, cursor/selection mapping, hit testing, scrolling and IME cursor-anchor geometry.
+- Hosts must not present this model alone as an active visual folding feature. A future integration must preserve wrapped-row semantics and delegate layout work to Sora's existing layout implementations.
