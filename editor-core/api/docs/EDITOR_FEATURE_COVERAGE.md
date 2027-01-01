@@ -77,7 +77,7 @@ Status meanings:
 
 ## Multi-cursor editing
 
-**Foundation only / Pending.** `ZeroEditorCursor` directly subclasses Sora `Cursor` without replacing its existing methods, and `ZeroEditorContent` installs that subtype through Sora's protected cursor factory. `ZeroEditorMultiCursorSettings` is a host-persisted, disabled-by-default contract. This is not multi-cursor editing: secondary cursor tracking, primary-cursor semantics, overlap normalization, descending-offset batch edits, cursor remapping, IME, clipboard, accessibility and rendering remain pending. UI actions must use the shared `:core:actions` runtime; do not create a second action system or expose enabled multi-cursor operations before the complete editing pipeline exists.
+**Foundation only / Pending.** `ZeroEditorCursor` directly subclasses Sora `Cursor` without replacing its existing methods, and `ZeroEditorContent` installs that subtype through Sora's protected cursor factory. `ZeroEditorMultiCursorSettings` is a host-persisted, disabled-by-default contract with `multiCursorSettings`, `setMultiCursorSettings(...)` and `isMultiCursorAvailable`. `ZeroEditorMultiCursorActionProvider` exposes stable Actions Core IDs for add-above, add-below, add-next-occurrence, clear-secondary and manage-cursors; all remain visible-but-disabled until the editing pipeline exists. This is not multi-cursor editing: secondary cursor tracking, primary-cursor semantics, overlap normalization, descending-offset batch edits, cursor remapping, IME, clipboard, accessibility and rendering remain pending.
 
 ## P2 advanced editing and performance
 
