@@ -72,8 +72,11 @@ These APIs do not introduce a TextMate or LSP dependency. Language-specific beha
 - The registry supports explicit feature registration and unregistration. Each feature owns and releases its event subscriptions.
 - `ZeroEditor.lineActions` additionally supports moving the current line up or down. It declines to move a multi-line selection.
 
-## Editor-local commands and shortcuts
+## Editor-local commands and shared shortcuts
 
-- `ZeroEditor.commandRegistry` provides editor-instance command registration, invocation, availability checks, keybinding conflict rejection and deterministic cleanup.
-- `ZeroEditorKeyBinding` represents an exact key chord. The host controls Android key-event routing and may call `dispatchKey` only after reserving Sora-native editing shortcuts.
-- The registry does not install a key listener, override `CodeEditor.onKeyDown`, persist shortcuts or own application-wide commands. It is closed by `ZeroEditor.release()`.
+- `ZeroEditor.commandRegistry` adapts editor-local command availability and execution to the shared `:core:shortcuts:core` registry and sequence resolver.
+- Register command identities with `register(ZeroEditorCommand)`, then attach one or more shared `Shortcut` definitions with an explicit `ShortcutScope` through `registerShortcut`.
+- Shortcut resolution supports the shared one-to-four-stroke model, scope inheritance, exact-collision rejection and deferred prefix matches. Hosts must preserve pending `Prefix`/`Deferred` states in their sequence handling rather than executing a shorter binding prematurely.
+- Android event translation uses `:core:shortcuts:android` and `AndroidShortcutKeyMapper`; the editor does not duplicate key-code, modifier, physical-layout or virtual-input mapping.
+- The IDE host owns global scope, application/project scope creation, keymap profiles, persistence and event routing. It should offer an event to the editor only after Sora's native editing handler has had the opportunity to consume it.
+- The adapter does not install a key listener or override `CodeEditor.onKeyDown`. `ZeroEditor.release()` closes its command and shortcut registrations.
