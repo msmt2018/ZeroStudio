@@ -106,3 +106,12 @@ All edits use `Content.beginBatchEdit()/endBatchEdit()`, preserve Sora's Content
 3. Perform document mutations through Sora `Content` so undo and content listeners remain authoritative.
 4. A feature is not complete merely because its model exists. Rendering, cursor/selection mapping, accessibility, IME and lifecycle behavior are part of completion.
 5. Sora-native capabilities should be configured or adapted, not reimplemented unless a verified engine limitation requires an explicit extension.
+
+
+## Multi-cursor concurrency and pointer input bridge
+
+The controller now acquires the current Sora `Content` write lock before its own state lock. Sora dispatches `ContentListener` callbacks synchronously while holding the document write lock, so this establishes one lock order for controller entry points and mutation callbacks. `Content.runWithWriteLock(Supplier)` exposes the existing lock as a scoped integration primitive; it does not create a second document lock. Host change notifications are drained after the controller state lock is released.
+
+The controller no longer returns mutable secondary `Cursor` instances. Callers receive immutable `ZeroEditorCursorSnapshot` values and mutate positions through `setCursorPosition` / `setSelection`, which retain collision validation. The concurrency regression test runs document insert/delete operations alongside controller snapshot and cursor-management calls and fails if either worker remains blocked.
+
+`ZeroEditor` now provides pointer-coordinate adapters for adding a secondary cursor, adding a secondary selection, moving a secondary cursor and replacing a secondary selection. They resolve coordinates through Sora's active layout and pass normalized UTF-16 offsets to the controller. Gesture recognition and dispatch remain host-owned: these methods do not override or consume Sora's native `onTouchEvent` pipeline. The secondary renderer remains installed through `onCreateRenderer()`, but its selection overlay and cursor rendering remain gated by `isMultiCursorAvailable == false`. Runtime enablement remains blocked on actual gesture routing, active cursor switching, IME, clipboard, accessibility and full lifecycle validation.
