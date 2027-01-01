@@ -81,6 +81,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
 import com.zerostudio.idea.editor.api.ZeroEditor
 import com.zerostudio.idea.editor.api.ZeroEditorSettings
+import com.zerostudio.idea.editor.api.ZeroEditorLineEnding
 import com.zerostudio.idea.editorcore.app.actions.ActionRuntimePanel
 import com.zerostudio.idea.editorcore.app.actions.EditorAppMenuBar
 import com.zerostudio.idea.editorcore.app.actions.EditorAppMenuRuntime
@@ -1009,6 +1010,18 @@ private fun EditorSettingsDialog(
                 EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
                 EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
                 EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                EditorSettingToggle("保存时追加末尾换行", draft.insertFinalNewline) { draft = draft.copy(insertFinalNewline = it) }
+                EditorSettingToggle("保存时清理行尾空格", draft.trimTrailingWhitespace) { draft = draft.copy(trimTrailingWhitespace = it) }
+                Text("行结束符", style = MaterialTheme.typography.bodySmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    ZeroEditorLineEnding.entries.forEach { ending ->
+                        FilterChip(
+                            selected = draft.lineEnding == ending,
+                            onClick = { draft = draft.copy(lineEnding = ending) },
+                            label = { Text(ending.name) },
+                        )
+                    }
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
                     TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
