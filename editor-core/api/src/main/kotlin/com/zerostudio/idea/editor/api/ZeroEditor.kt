@@ -454,9 +454,7 @@ class ZeroEditor : CodeEditor {
         zeroTextActionWindow = null
         colorPreviewProvider?.dispose()
         colorPreviewProvider = null
-        if (this::searchController.isInitialized) {
-            searchController.stop()
-        }
+        searchController.stop()
         super.release()
     }
 
