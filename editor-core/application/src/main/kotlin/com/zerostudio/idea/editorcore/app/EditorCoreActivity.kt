@@ -615,7 +615,7 @@ private val EDITOR_SAMPLE = """
 // ZeroStudio editor is powered by ZeroEditor.
 class EditorCoreSample {
     fun greet(name: String): String {
-        return "Hello, $name!"
+        return "Hello, ${'name!"}name!"
     }
 }
 """.trimIndent()
