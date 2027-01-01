@@ -113,6 +113,7 @@ internal class IdeState : Closeable {
     private val bookmarkLinesByFile = mutableStateMapOf<String, List<Int>>()
     private val foldRangesByFile = mutableStateMapOf<String, List<Pair<Int, Int>>>()
     private val editorUnsubscribers = HashMap<ZeroEditor, () -> Unit>()
+    private val editorDocumentKeys = java.util.IdentityHashMap<ZeroEditor, String>()
 
     var selectedKey by mutableStateOf(files.first().key)
     var leftTool by mutableStateOf(LeftTool.PROJECT)
@@ -171,6 +172,12 @@ internal class IdeState : Closeable {
     fun revisionFor(file: IdeFile): Long = documentRevisions[file.key] ?: 0L
 
     fun attachEditor(file: IdeFile, editor: ZeroEditor) {
+        val previousEditor = currentEditor
+        val previousKey = activeEditorKey
+        if (previousEditor != null && previousEditor !== editor && previousKey != null) {
+            snapshotEditor(previousKey, previousEditor)
+        }
+        editorDocumentKeys[editor] = file.key
         if (currentEditor !== editor || activeEditorKey != file.key) {
             currentEditor = editor
             activeEditorKey = file.key
@@ -239,14 +246,18 @@ internal class IdeState : Closeable {
         }
     }
 
+    private fun snapshotEditor(key: String, editor: ZeroEditor) {
+        if (!files.any { it.key == key }) return
+        texts[key] = editor.text.toString()
+        bookmarkLinesByFile[key] = editor.bookmarks.lines
+        foldRangesByFile[key] = editor.foldingModel.ranges().map { it.startLine to it.endLine }
+    }
+
     fun detachEditor(editor: ZeroEditor) {
+        val key = editorDocumentKeys.remove(editor)
+            ?: activeEditorKey?.takeIf { currentEditor === editor }
+        if (key != null) snapshotEditor(key, editor)
         if (currentEditor !== editor) return
-        val key = activeEditorKey
-        if (key != null && files.any { it.key == key }) {
-            texts[key] = editor.text.toString()
-            bookmarkLinesByFile[key] = editor.bookmarks.lines
-            foldRangesByFile[key] = editor.foldingModel.ranges().map { it.startLine to it.endLine }
-        }
         currentEditor = null
         activeEditorKey = null
         activeLineCount = 1
@@ -346,6 +357,7 @@ internal class IdeState : Closeable {
         currentEditor?.let { editor -> runCatching { releaseEditor(editor) } }
         editorUnsubscribers.values.forEach { unsubscribe -> runCatching { unsubscribe() } }
         editorUnsubscribers.clear()
+        editorDocumentKeys.clear()
         currentEditor = null
         activeEditorKey = null
     }
