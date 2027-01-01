@@ -67,11 +67,7 @@ class ZeroEditorLineActions(
         val firstText = content.getLineString(firstLine)
         val secondText = content.getLineString(secondLine)
         val separator = editor.lineSeparator.content
-        val replacement = if (direction < 0) {
-            secondText + separator + firstText
-        } else {
-            secondText + separator + firstText
-        }
+        val replacement = secondText + separator + firstText
 
         content.replace(startIndex, endIndex, replacement)
         val targetLine = line + direction
