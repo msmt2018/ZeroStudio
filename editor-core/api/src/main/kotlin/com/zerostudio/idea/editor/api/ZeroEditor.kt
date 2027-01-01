@@ -288,6 +288,26 @@ class ZeroEditor : CodeEditor {
         return text.indexer.getCharPosition(line, column).fromThis()
     }
 
+    /**
+     * Resolves two screen points to a normalized UTF-16 selection range using Sora's active
+     * layout. This is deliberately a resolver only: it does not mutate a secondary cursor or
+     * install a touch listener. The host can combine the returned range with its own gesture
+     * lifecycle and a cursor ID when the complete multi-cursor runtime is enabled.
+     */
+    fun resolveSecondarySelectionRangeAtScreenPoints(
+        startX: Float,
+        startY: Float,
+        endX: Float,
+        endY: Float,
+    ): IntRange? {
+        val start = resolveSecondaryCursorPositionAtScreenPoint(startX, startY) ?: return null
+        val end = resolveSecondaryCursorPositionAtScreenPoint(endX, endY) ?: return null
+        val startIndex = text.getCharIndex(start.line, start.column)
+        val endIndex = text.getCharIndex(end.line, end.column)
+        if (startIndex == endIndex) return null
+        return minOf(startIndex, endIndex)..maxOf(startIndex, endIndex)
+    }
+
     /** Updates the host-persisted multi-cursor preference without claiming runtime support. */
     fun setMultiCursorSettings(settings: ZeroEditorMultiCursorSettings) {
         val current = appliedSettings ?: ZeroEditorSettings()
