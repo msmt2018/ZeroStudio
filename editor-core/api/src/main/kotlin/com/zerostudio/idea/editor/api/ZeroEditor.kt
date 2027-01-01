@@ -218,6 +218,7 @@ class ZeroEditor : CodeEditor {
         props.useICULibToSelectWords = settings.useIcuWordSelection
         props.selectCompletionItemOnEnterForSoftKbd = settings.selectCompletionOnEnter
         props.symbolPairAutoCompletion = settings.autoClosingBrackets
+        props.autoIndent = settings.autoIndent
         props.showMinimap = settings.showMinimap
 
         tabWidth = settings.tabSize
@@ -611,7 +612,10 @@ data class ZeroEditorSettings(
     val stickyScroll: Boolean = false,
     val useIcuWordSelection: Boolean = true,
     val selectCompletionOnEnter: Boolean = true,
+    /** Enables Sora native paired bracket and quote insertion/surround behavior. */
     val autoClosingBrackets: Boolean = true,
+    /** Enables Sora native indentation when committing a line break. */
+    val autoIndent: Boolean = true,
     val showMinimap: Boolean = false,
     val pinLineNumbers: Boolean = false,
     val showLineNumbers: Boolean = true,
