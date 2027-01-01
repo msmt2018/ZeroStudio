@@ -248,6 +248,33 @@ class ZeroEditorMultiCursorController(
         }
 
     /**
+     * Returns every editing range, including the primary Sora cursor and collapsed secondary
+     * cursors. Ranges are expressed as UTF-16 offsets and sorted in document order.
+     */
+    fun editRanges(expectedContent: Content? = null): List<ZeroEditorSelectionRange>? =
+        withControllerLock {
+            checkOpen()
+            val content = ensureBound()
+            if (expectedContent != null && expectedContent !== content) return@withControllerLock null
+            if (!settingsProvider().enabled) return@withControllerLock null
+            val primary = content.cursor ?: return@withControllerLock null
+            val result = ArrayList<ZeroEditorSelectionRange>(cursors.size + 1)
+            result += ZeroEditorSelectionRange(
+                cursorId = null,
+                startIndex = minOf(primary.left, primary.right),
+                endIndex = maxOf(primary.left, primary.right),
+            )
+            cursors.forEach { tracked ->
+                result += ZeroEditorSelectionRange(
+                    cursorId = tracked.id,
+                    startIndex = minOf(tracked.cursor.left, tracked.cursor.right),
+                    endIndex = maxOf(tracked.cursor.left, tracked.cursor.right),
+                )
+            }
+            result.sortedWith(compareBy(ZeroEditorSelectionRange::startIndex, ZeroEditorSelectionRange::endIndex))
+        }
+
+    /**
      * Replaces one secondary cursor's range with a non-empty selection.
      *
      * The range is expressed in UTF-16 document offsets, matching Sora Content indices. A
