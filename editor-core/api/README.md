@@ -56,7 +56,7 @@ search worker is stopped during release.
 ## Markdown, snippets and line editing
 
 - `ZeroEditor.markdownEditing` enables bounded Markdown list continuation for unordered lists, ordered lists and task lists. It posts edits after Sora's content-change dispatch, and its subscription is closed by `ZeroEditor.release()`.
-- `ZeroEditor.snippetController` delegates placeholder tracking and tab-stop navigation to Sora's native `SnippetController`. It can replace the current selection before inserting a `CodeSnippet`.
+- `ZeroEditor.snippets` delegates placeholder tracking and tab-stop navigation to Sora's native `SnippetController`. It can replace the current selection before inserting a `CodeSnippet`.
 - `ZeroEditor.lineActions` provides line splitting and joining through Sora `Content` mutations.
 - `ZeroEditor.editingActions` retains duplicate/delete/indent/unindent and selected-text transformations.
 
