@@ -146,6 +146,18 @@ class ZeroEditorMultiCursorControllerTest {
     }
 
     @Test
+    fun resolvedSelectionRangeUsesHalfOpenDocumentOffsets() {
+        val range = ZeroEditorResolvedSelectionRange(
+            startIndex = 3,
+            endIndexExclusive = 8,
+        )
+
+        assertEquals(3, range.startIndex)
+        assertEquals(8, range.endIndexExclusive)
+        assertEquals(5, range.endIndexExclusive - range.startIndex)
+    }
+
+    @Test
     fun secondaryCursorCanTransitionBetweenCollapsedAndSelectedStates() {
         val content = Content("abcdefghij")
         val controller = controller(content)
