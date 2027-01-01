@@ -108,3 +108,8 @@ These APIs do not introduce a TextMate or LSP dependency. Language-specific beha
 - `ZeroEditorFoldingModel` stores zero-based inclusive folding ranges, merges nested/overlapping hidden-line intervals, reveals enclosing folds, and maps ranges across committed line edits.
 - The model is deliberately independent from the View and does not claim to hide rendered rows. The Sora fork now provides protected `wrapLayout`/`unwrapLayout` extension hooks that preserve native layout reuse; visual folding remains unavailable until a complete decorator implements row iteration, cursor/selection mapping, hit testing, scrolling and IME cursor-anchor geometry.
 - Hosts must not present this model alone as an active visual folding feature. A future integration must preserve wrapped-row semantics and delegate layout work to Sora's existing layout implementations.
+
+
+## Feature coverage
+
+See [EDITOR_FEATURE_COVERAGE.md](docs/EDITOR_FEATURE_COVERAGE.md) for the implementation matrix, existing extension points and pending work. Check it before adding features to avoid duplicating Sora-native or already implemented behavior.
