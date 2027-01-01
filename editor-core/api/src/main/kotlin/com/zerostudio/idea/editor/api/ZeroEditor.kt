@@ -67,9 +67,12 @@ class ZeroEditor : CodeEditor {
         ZeroEditorEditingActions(this)
     }
 
-    val searchController: ZeroEditorSearchController by lazy(LazyThreadSafetyMode.NONE) {
+    private val searchControllerDelegate = lazy(LazyThreadSafetyMode.NONE) {
         ZeroEditorSearchController(this)
     }
+
+    val searchController: ZeroEditorSearchController
+        get() = searchControllerDelegate.value
 
     /** Editor-local bookmarks rendered through Sora's line-side-icon extension point. */
     private val bookmarksDelegate = lazy(LazyThreadSafetyMode.NONE) {
@@ -107,9 +110,12 @@ class ZeroEditor : CodeEditor {
     val htmlTagAutoCloser: ZeroEditorHtmlTagAutoCloser?
         get() = intelligentFeatures.snapshot().filterIsInstance<ZeroEditorHtmlTagAutoCloser>().firstOrNull()
 
-    val snippets: ZeroEditorSnippetController by lazy(LazyThreadSafetyMode.NONE) {
+    private val snippetsDelegate = lazy(LazyThreadSafetyMode.NONE) {
         ZeroEditorSnippetController(this)
     }
+
+    val snippets: ZeroEditorSnippetController
+        get() = snippetsDelegate.value
 
     val lineActions: ZeroEditorLineActions by lazy(LazyThreadSafetyMode.NONE) {
         ZeroEditorLineActions(this)
@@ -217,8 +223,7 @@ class ZeroEditor : CodeEditor {
         require(settings.tabSize in 1..32) { "tabSize must be between 1 and 32" }
         require(settings.textSizeSp.isFinite() && settings.textSizeSp in 6f..100f) {
             "textSizeSp must be finite and between 6sp and 100sp"
-        }
-        require(settings.lineSpacingMultiplier.isFinite() && settings.lineSpacingMultiplier > 0f) {
+        }        require(settings.lineSpacingMultiplier.isFinite() && settings.lineSpacingMultiplier > 0f) {
             "lineSpacingMultiplier must be finite and greater than zero"
         }
         require(settings.minimumScalableTextSizeSp.isFinite() && settings.minimumScalableTextSizeSp > 0f)
@@ -340,12 +345,16 @@ class ZeroEditor : CodeEditor {
     }
 
     /**
-     * Installs a fresh language instance on the main thread. Sora language instances are owned by
-     * one editor and must not be shared between ZeroEditor instances.
+     * Builds the language away from the UI thread, then installs it on the main thread.
+     * Sora language instances are owned by one editor and must not be shared between instances.
+     * CPU-bound parsing/building belongs on Default; factories doing blocking I/O should switch
+     * to Dispatchers.IO internally.
      */
     suspend fun configureLanguage(languageFactory: suspend () -> Language) {
         check(!released.get()) { "ZeroEditor has already been released" }
-        val language = languageFactory()
+        val language = withContext(Dispatchers.Default) {
+            languageFactory()
+        }
         withContext(Dispatchers.Main.immediate) {
             check(!released.get()) { "ZeroEditor has already been released" }
             setEditorLanguage(language)
@@ -437,8 +446,7 @@ class ZeroEditor : CodeEditor {
         withContext(Dispatchers.Main.immediate) {
             check(!released.get()) { "ZeroEditor has already been released" }
             applyFont(typeface)
-        }
-        return true
+        }        return true
     }
 
     /**
@@ -533,14 +541,14 @@ class ZeroEditor : CodeEditor {
         zeroTextActionWindow = null
         colorPreviewProvider?.dispose()
         colorPreviewProvider = null
-        searchController.stop()
+        if (searchControllerDelegate.isInitialized()) searchControllerDelegate.value.stop()
         if (bookmarksDelegate.isInitialized()) bookmarksDelegate.value.close()
         if (diagnosticsDelegate.isInitialized()) diagnosticsDelegate.value.close()
         commandRegistry.close()
         if (intelligentFeaturesDelegate.isInitialized()) {
             intelligentFeaturesDelegate.value.close()
         }
-        snippets.cancel()
+        if (snippetsDelegate.isInitialized()) snippetsDelegate.value.cancel()
         super.release()
     }
 
@@ -657,8 +665,7 @@ enum class ZeroEditorIndentStyle {
     SPACES,
 }
 
-/** Immutable settings snapshot. The host settings repository owns persistence and supplies snapshots. */
-data class ZeroEditorSettings(
+/** Immutable settings snapshot. The host settings repository owns persistence and supplies snapshots. */data class ZeroEditorSettings(
     val tabSize: Int = 4,
     val fastDeletion: Boolean = true,
     val stickyScroll: Boolean = false,
