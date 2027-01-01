@@ -77,7 +77,16 @@ Status meanings:
 
 ## Multi-cursor editing
 
-**Cursor tracking and visual overlay implemented / Editing pipeline pending.** `ZeroEditorCursor` directly subclasses Sora `Cursor` without replacing its existing methods. `ZeroEditorContent` installs that subtype through Sora's protected cursor factory. `ZeroEditorMultiCursorController` creates/removes/clears collapsed secondary cursors, rejects duplicates and overlap with the primary selection, enforces the configured total cursor limit, maps UTF-16 offsets across Content insertion/deletion callbacks, and clears secondary cursors when the document is wholly replaced. Secondary cursors refresh their inherited `CachedIndexer` before positions are remapped. `ZeroEditor` paints visible secondary caret lines after Sora's native rendering, uses the active Sora insertion-cursor color, invalidates on cursor movement, and keeps this overlay editor-instance scoped. `ZeroEditorMultiCursorSettings` is a host-persisted contract exposed by `multiCursorSettings`, `setMultiCursorSettings(...)` and `isMultiCursorAvailable`. `ZeroEditorMultiCursorActionProvider` exposes five stable Actions Core operations through a host-owned `ZeroEditorMultiCursorActionGateway`. `ZeroEditorMultiCursorEditing.insertAtAllCursors(...)` now inserts at the primary and secondary collapsed cursors in descending UTF-16 offset order inside one Sora batch-edit transaction; it rejects selections, overlapping cursors, disabled settings and mismatched Content. Runtime availability remains false: hit testing/activation, secondary selections, multi-cursor replacement/deletion semantics, IME, clipboard, accessibility and action-gateway host registration remain pending. Single-undo behavior depends on Sora batch-edit grouping and still requires CI/runtime verification.
+**Cursor tracking, selection range tracking and batch edit primitives implemented; interactive runtime remains disabled.** `ZeroEditorCursor` directly subclasses Sora `Cursor` without replacing its existing methods. `ZeroEditorContent` installs that subtype through Sora's protected cursor factory. `ZeroEditorMultiCursorController` creates/removes collapsed secondary cursors and secondary selections, rejects duplicate/overlapping positions and selections, prevents a selection from covering an existing cursor, enforces the configured total cursor limit, and maps both selection endpoints through UTF-16 Content insertion/deletion callbacks. Secondary cursors refresh their inherited `CachedIndexer` before positions are remapped. Whole-document replacement clears secondary cursor state. `ZeroEditor` paints visible secondary caret lines after Sora's native rendering; secondary selection rendering, touch hit-testing and activation are not yet implemented.
+
+`ZeroEditorMultiCursorEditing` currently provides:
+- `insertAtAllCursors(...)`: inserts at all collapsed cursors in descending offset order.
+- `deleteSelectionsAtAllCursors(...)`: deletes all non-empty primary/secondary selections, merging overlapping or adjacent ranges.
+- `replaceSelectionsAtAllCursors(...)`: replaces normalized selection ranges from document end to start.
+
+All edits use `Content.beginBatchEdit()/endBatchEdit()`, preserve Sora's Content listener pipeline, and have tests for selection endpoint synchronization, overlap rejection, replacement, deletion and one-step Undo/Redo of a multi-selection replacement. The test assertions require CI execution before treating Undo/Redo grouping as validated on the current branch.
+
+`ZeroEditorMultiCursorSettings` remains a host-persisted contract. `ZeroEditorMultiCursorActionProvider` exposes five stable Actions Core operations through a host-owned `ZeroEditorMultiCursorActionGateway`; host gateway registration is pending. Runtime availability remains false: touch hit-testing/activation, secondary-selection rendering, active cursor switching, IME, clipboard, accessibility and full end-to-end lifecycle integration remain pending. Do not enable the runtime until those paths are implemented and validated.
 
 ## P2 advanced editing and performance
 
@@ -86,7 +95,7 @@ Status meanings:
 | Diff display | Pending | Must be a read-only/change-decoration layer over document snapshots; do not mutate the live document to represent a diff |
 | Visual code folding | Pending | `ZeroEditorFoldingModel` stores ranges only. Sora now has protected `wrapLayout`/`unwrapLayout` hooks; the complete row/geometry decorator is still required |
 | Quick-fix actions | Pending | Diagnostics are rendered, but diagnostic code actions and edit application are not implemented |
-| Editing history/undo/redo | Sora-native | Sora `Content` undo manager; durable cross-session history/recovery belongs to the document/session layer |
+| Editing history/undo/redo | Partial / Sora-native | Sora `Content` undo manager; multi-selection replacement now has a one-step Undo/Redo regression test; durable cross-session history/recovery belongs to the document/session layer |
 | Large-file/long-line benchmarks | Pending | No benchmark suite currently validates memory, latency or rendering limits |
 | Frequent edits/complex selection/rendering benchmarks | Pending | Add reproducible macro/JVM benchmarks after multi-cursor and visual folding contracts stabilize |
 
