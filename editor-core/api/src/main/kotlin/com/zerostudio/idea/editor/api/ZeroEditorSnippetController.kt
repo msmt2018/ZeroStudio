@@ -19,22 +19,30 @@ class ZeroEditorSnippetController(
     val tabStopCount: Int
         get() = editor.snippetController.getTabStopCount()
 
+    /**
+     * Insert a validated snippet at the current cursor or replace the current selection.
+     *
+     * Validation deliberately precedes every document mutation. Sora's startSnippet() validates
+     * again internally, but it cannot restore a selection already deleted by the caller.
+     */
     fun insert(snippet: CodeSnippet, replaceSelection: Boolean = true): Boolean {
         if (!editor.isEditable) return false
+        if (!snippet.checkContent() || snippet.items.isEmpty()) return false
 
         val cursor = editor.cursor
-        val start = cursor.left
-        val end = cursor.right
+        val start = cursor.left.index
+        val end = cursor.right.index
+        if (start < 0 || end < start || end > editor.text.length) return false
+
         val selectedText = if (start < end) editor.text.substring(start, end) else ""
+        if (start < end && !replaceSelection) return false
 
         if (start < end) {
-            if (!replaceSelection) return false
             editor.text.delete(start, end)
         }
 
-        if (!snippet.checkContent() || snippet.items.isEmpty()) return false
         editor.snippetController.startSnippet(start, snippet, selectedText)
-        return true
+        return editor.snippetController.isInSnippet()
     }
 
     fun nextTabStop(): Boolean {
