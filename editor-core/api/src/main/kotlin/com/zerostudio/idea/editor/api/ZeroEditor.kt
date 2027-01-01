@@ -71,6 +71,14 @@ class ZeroEditor : CodeEditor {
         ZeroEditorSearchController(this)
     }
 
+    /** Editor-local bookmarks rendered through Sora's line-side-icon extension point. */
+    private val bookmarksDelegate = lazy(LazyThreadSafetyMode.NONE) {
+        ZeroEditorBookmarkController(this)
+    }
+
+    val bookmarks: ZeroEditorBookmarkController
+        get() = bookmarksDelegate.value
+
     private val markdownEditingDelegate = lazy(LazyThreadSafetyMode.NONE) {
         ZeroEditorMarkdownEditing(this)
     }
@@ -518,6 +526,7 @@ class ZeroEditor : CodeEditor {
         colorPreviewProvider?.dispose()
         colorPreviewProvider = null
         searchController.stop()
+        if (bookmarksDelegate.isInitialized()) bookmarksDelegate.value.close()
         commandRegistry.close()
         if (intelligentFeaturesDelegate.isInitialized()) {
             intelligentFeaturesDelegate.value.close()
