@@ -84,6 +84,14 @@ class ZeroEditor : CodeEditor {
     val bookmarks: ZeroEditorBookmarkController
         get() = bookmarksDelegate.value
 
+    private val gitLineMarkersDelegate = lazy(LazyThreadSafetyMode.NONE) {
+        ZeroEditorGitLineMarkerController(this)
+    }
+
+    /** Host-fed Git diff markers rendered in Sora's gutter. */
+    val gitLineMarkers: ZeroEditorGitLineMarkerController
+        get() = gitLineMarkersDelegate.value
+
     private val diagnosticsDelegate = lazy(LazyThreadSafetyMode.NONE) {
         ZeroEditorDiagnosticsController(this)
     }
@@ -570,6 +578,7 @@ class ZeroEditor : CodeEditor {
         colorPreviewProvider = null
         if (searchControllerDelegate.isInitialized()) searchControllerDelegate.value.stop()
         if (bookmarksDelegate.isInitialized()) bookmarksDelegate.value.close()
+        if (gitLineMarkersDelegate.isInitialized()) gitLineMarkersDelegate.value.close()
         if (diagnosticsDelegate.isInitialized()) diagnosticsDelegate.value.close()
         commandRegistry.close()
         if (intelligentFeaturesDelegate.isInitialized()) {
