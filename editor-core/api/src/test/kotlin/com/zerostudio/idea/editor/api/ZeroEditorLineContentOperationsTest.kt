@@ -122,7 +122,7 @@ class ZeroEditorLineContentOperationsTest {
 
         assertEquals("before\nafter\nfirst\nsecond", content.toString())
         assertEquals(
-            ZeroEditorLineContentOperations.SelectionTarget(2, 0, 4, 0),
+            ZeroEditorLineContentOperations.SelectionTarget(2, 0, 3, 6),
             target,
         )
     }
