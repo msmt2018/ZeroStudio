@@ -4053,6 +4053,10 @@ public class CodeEditor extends View implements ContentListener, Formatter.Forma
      * @param extraArguments     Extra arguments for the document. This {@link Bundle} object is passed
      *                           to all languages and plugins in editor.
      */
+    protected Content createContent(@NonNull CharSequence source) {
+        return new Content(source);
+    }
+
     public void setText(@Nullable CharSequence text, boolean reuseContentObject,
                         @Nullable Bundle extraArguments) {
         if (text == null) {
@@ -4070,7 +4074,7 @@ public class CodeEditor extends View implements ContentListener, Formatter.Forma
             this.text.resetBatchEdit();
             renderer.updateTimestamp();
         } else {
-            this.text = new Content(text);
+            this.text = createContent(text);
         }
         styleDelegate.reset();
         textStyles = null;
