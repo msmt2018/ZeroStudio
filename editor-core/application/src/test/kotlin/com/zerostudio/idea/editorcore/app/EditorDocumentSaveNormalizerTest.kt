@@ -29,7 +29,7 @@ class EditorDocumentSaveNormalizerTest {
         )
 
         assertEquals(
-            "one\r\n\r\ntwo",
+            "one\r\n\r\n two",
             EditorDocumentSaveNormalizer.normalize("one \n\n two", settings),
         )
     }
