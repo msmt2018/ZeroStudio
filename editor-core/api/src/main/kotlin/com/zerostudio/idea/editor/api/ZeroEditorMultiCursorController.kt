@@ -22,6 +22,7 @@ data class ZeroEditorCursorSnapshot(
 class ZeroEditorMultiCursorController(
     private val contentProvider: () -> Content,
     private val settingsProvider: () -> ZeroEditorMultiCursorSettings,
+    private val onCursorsChanged: () -> Unit = {},
 ) : ContentListener, AutoCloseable {
 
     private data class TrackedCursor(
@@ -61,6 +62,7 @@ class ZeroEditorMultiCursorController(
         val cursor = ZeroEditorCursor(content).apply { set(position.line, position.column) }
         val tracked = TrackedCursor(nextId.getAndIncrement(), cursor)
         cursors += tracked
+        onCursorsChanged()
         snapshotOf(tracked)
     }
 
@@ -79,6 +81,7 @@ class ZeroEditorMultiCursorController(
         val index = cursors.indexOfFirst { it.id == id }
         if (index < 0) return false
         cursors.removeAt(index)
+        onCursorsChanged()
         true
     }
 
@@ -86,8 +89,10 @@ class ZeroEditorMultiCursorController(
     fun clearSecondaryCursors() = synchronized(lock) {
         checkOpen()
         ensureBound()
+        val hadCursors = cursors.isNotEmpty()
         cursors.clear()
         pendingMutation = null
+        if (hadCursors) onCursorsChanged()
     }
 
     /** Returns an immutable, document-order snapshot of all secondary cursors. */
@@ -174,7 +179,9 @@ class ZeroEditorMultiCursorController(
             boundContent?.removeContentListener(this)
             boundContent = null
             pendingMutation = null
+            val hadCursors = cursors.isNotEmpty()
             cursors.clear()
+            if (hadCursors) onCursorsChanged()
         }
     }
 
@@ -203,6 +210,7 @@ class ZeroEditorMultiCursorController(
             val position = content.indexer.getCharPosition(mapped)
             tracked.cursor.set(position.line, position.column)
         }
+        if (pending.cursorIndices.isNotEmpty()) onCursorsChanged()
     }
 
     private fun offsetAt(lineStarts: IntArray, line: Int, column: Int): Int {
