@@ -421,6 +421,42 @@ class ZeroEditorMultiCursorControllerTest {
     }
 
     @Test
+    fun externalContentMutationNotifiesHostAfterWriteLockRelease() {
+        val content = Content("abcdef")
+        val callbackCount = AtomicReference(0)
+        val lockAcquired = AtomicReference(false)
+        val controller = ZeroEditorMultiCursorController(
+            contentProvider = { content },
+            settingsProvider = {
+                ZeroEditorMultiCursorSettings(enabled = true, maximumCursorCount = 8)
+            },
+            onCursorsChanged = {
+                callbackCount.updateAndGet { it + 1 }
+                val worker = Thread {
+                    content.runWithWriteLock(java.util.function.Supplier {
+                        lockAcquired.set(true)
+                        true
+                    })
+                }.apply { isDaemon = true }
+                worker.start()
+                worker.join(TimeUnit.SECONDS.toMillis(2))
+                assertFalse("External mutation notification retained Content write lock", worker.isAlive)
+            },
+        )
+
+        try {
+            assertNotNull(controller.addCursorAt(3))
+            lockAcquired.set(false)
+            content.insert(0, 0, "x")
+            assertTrue(lockAcquired.get())
+            assertEquals(2, callbackCount.get())
+            assertEquals(4, controller.snapshot().single().index)
+        } finally {
+            controller.close()
+        }
+    }
+
+    @Test
     fun concurrentContentMutationAndControllerAccessUseDocumentFirstLockOrder() {
         val content = Content("abcdef")
         val controller = controller(content)
