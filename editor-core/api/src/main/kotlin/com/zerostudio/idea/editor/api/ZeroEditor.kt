@@ -62,6 +62,7 @@ class ZeroEditor : CodeEditor {
 
     override fun wrapLayout(baseLayout: Layout): Layout {
         val model = foldingModelValue ?: return baseLayout
+        if (model.isEmpty) return baseLayout
         return ZeroEditorFoldingLayout(baseLayout, text, model, getRowHeight())
     }
 
