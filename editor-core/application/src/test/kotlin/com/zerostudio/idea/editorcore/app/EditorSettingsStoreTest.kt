@@ -56,7 +56,7 @@ class EditorSettingsStoreTest {
         assertEquals(settings.autoIndent, restored.autoIndent)
         assertEquals(settings.autoClosingBrackets, restored.autoClosingBrackets)
         assertEquals(settings.renderWhitespace, restored.renderWhitespace)
-        assertEquals(settings.textSizeSp, restored.textSizeSp)
+        assertEquals(settings.textSizeSp, restored.textSizeSp, 0.001f)
         assertEquals(settings.highlightCurrentLine, restored.highlightCurrentLine)
         assertEquals(settings.highlightBracketPairs, restored.highlightBracketPairs)
         assertEquals(settings.highlightCurrentBlock, restored.highlightCurrentBlock)
