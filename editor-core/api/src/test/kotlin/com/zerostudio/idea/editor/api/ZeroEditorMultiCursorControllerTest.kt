@@ -229,6 +229,39 @@ class ZeroEditorMultiCursorControllerTest {
     }
 
     @Test
+    fun activatingSecondaryCursorSwapsPrimaryPositionAndPreservesLogicalIds() {
+        val content = Content("abcdefghijkl")
+        content.cursor.setLeft(0, 1)
+        content.cursor.setRight(0, 3)
+        val controller = controller(content)
+        try {
+            assertNull(controller.activeCursorId)
+            val secondary = controller.addSelectionAt(6, 9)!!
+
+            assertTrue(controller.activateCursor(secondary.id))
+            assertEquals(secondary.id, controller.activeCursorId)
+            assertEquals(6, content.cursor.left)
+            assertEquals(9, content.cursor.right)
+
+            val previousPrimary = controller.snapshot().single()
+            assertEquals(3, previousPrimary.index)
+            assertTrue(previousPrimary.id != secondary.id)
+            assertEquals(
+                listOf(ZeroEditorSelectionRange(previousPrimary.id, 1, 3)),
+                controller.selectionRanges(content),
+            )
+
+            assertTrue(controller.activateCursor(previousPrimary.id))
+            assertEquals(previousPrimary.id, controller.activeCursorId)
+            assertEquals(1, content.cursor.left)
+            assertEquals(3, content.cursor.right)
+            assertEquals(listOf(9), controller.snapshot().map { it.index })
+        } finally {
+            controller.close()
+        }
+    }
+
+    @Test
     fun secondaryCursorMutationReturnsFalseForUnknownId() {
         val content = Content("abcdef")
         val controller = controller(content)
