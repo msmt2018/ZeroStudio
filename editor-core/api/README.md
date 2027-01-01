@@ -51,3 +51,13 @@ clears custom selection actions, and then delegates resource release to Sora.
 Font cache entries are process-wide and bounded; they do not retain editor
 instances or Views. Search and editing facades are lazy per-editor helpers; the
 search worker is stopped during release.
+
+
+## Markdown, snippets and line editing
+
+- `ZeroEditor.markdownEditing` enables bounded Markdown list continuation for unordered lists, ordered lists and task lists. It posts edits after Sora's content-change dispatch, and its subscription is closed by `ZeroEditor.release()`.
+- `ZeroEditor.snippetController` delegates placeholder tracking and tab-stop navigation to Sora's native `SnippetController`. It can replace the current selection before inserting a `CodeSnippet`.
+- `ZeroEditor.lineActions` provides line splitting and joining through Sora `Content` mutations.
+- `ZeroEditor.editingActions` retains duplicate/delete/indent/unindent and selected-text transformations.
+
+These APIs do not introduce a TextMate or LSP dependency. Language-specific behavior remains injectable through Sora's generic `Language` contract.
