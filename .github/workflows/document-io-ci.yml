@@ -1,13 +1,12 @@
-name: Document I/O module verification
+name: Editor Core API module verification
 
 on:
   pull_request:
     branches:
       - main
     paths:
-      - "editor-core/document-io/**"
-      - "editor-core/editor-api/**"
-      - "editor-core/document-engine/**"
+      - "editor-core/api/**"
+      - "editor-core/sora-editor/**"
       - "build-logic/**"
       - "gradle/**"
       - "settings.gradle.kts"
@@ -18,17 +17,17 @@ permissions:
   contents: read
 
 concurrency:
-  group: document-io-ci-${{ github.ref }}
+  group: editor-core-api-ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  document-io:
+  editor-core-api:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
       ZEROSTUDIO_SKIP_NYX: "true"
       ZEROSTUDIO_SKIP_MAVEN_SIGNING: "true"
-      GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx4g\ -XX:MaxMetaspaceSize=1g -Dorg.gradle.daemon=false"
+      GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx4g\\ -XX:MaxMetaspaceSize=1g -Dorg.gradle.daemon=false"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -43,7 +42,7 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "9.6.0"
+          gradle-version: "9.9.4"
 
       - name: Install Android SDK platform
         run: |
@@ -57,24 +56,24 @@ jobs:
 
       - name: Compile production, unit tests and Android instrumentation sources
         run: |
-          ./gradlew \
-            :editor-core:document-io:compileDebugKotlin \
-            :editor-core:document-io:compileDebugUnitTestKotlin \
-            :editor-core:document-io:compileDebugAndroidTestKotlin \
+          ./gradlew \\
+            :editor-core:api:compileDebugKotlin \\
+            :editor-core:api:compileDebugUnitTestKotlin \\
+            :editor-core:api:compileDebugAndroidTestKotlin \\
             --stacktrace --console=plain --no-daemon --max-workers=2
 
-      - name: Run document-io unit tests
+      - name: Run editor-core API unit tests
         run: |
-          ./gradlew :editor-core:document-io:testDebugUnitTest \
+          ./gradlew :editor-core:api:testDebugUnitTest \\
             --stacktrace --console=plain --no-daemon --max-workers=2
 
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: document-io-test-reports
+          name: editor-core-api-test-reports
           path: |
-            editor-core/document-io/build/reports/tests/
-            editor-core/document-io/build/test-results/
+            editor-core/api/build/reports/tests/
+            editor-core/api/build/test-results/
           if-no-files-found: warn
           retention-days: 14
