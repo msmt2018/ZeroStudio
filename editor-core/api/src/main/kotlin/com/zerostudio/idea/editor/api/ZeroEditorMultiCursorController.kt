@@ -2,7 +2,6 @@ package com.zerostudio.idea.editor.api
 
 import io.github.rosemoe.sora.text.Content
 import io.github.rosemoe.sora.text.ContentListener
-import io.github.rosemoe.sora.text.Cursor
 import java.util.concurrent.atomic.AtomicLong
 
 /** Immutable description of one secondary, collapsed cursor. */
@@ -196,6 +195,7 @@ class ZeroEditorMultiCursorController(
         pending.cursorIndices.forEach { (tracked, oldIndex) ->
             if (cursors.none { it === tracked }) return@forEach
             val mapped = mapper(oldIndex).coerceIn(0, content.length())
+            tracked.cursor.refreshAfterContentMutation()
             val position = content.indexer.getCharPosition(mapped)
             tracked.cursor.set(position.line, position.column)
         }
