@@ -28,6 +28,7 @@ import io.github.rosemoe.sora.text.LineSeparator
 import io.github.rosemoe.sora.text.TextRange
 import io.github.rosemoe.sora.util.IntPair
 import io.github.rosemoe.sora.widget.CodeEditor
+import io.github.rosemoe.sora.widget.subscribeEvent
 import io.github.rosemoe.sora.widget.EditorRenderer
 import io.github.rosemoe.sora.widget.layout.Layout
 import io.github.rosemoe.sora.widget.component.EditorAutoCompletion
@@ -189,7 +190,7 @@ class ZeroEditor : CodeEditor {
 
     init {
         foldingModelValue = ZeroEditorFoldingModel()
-        val foldingSubscription = subscribeEvent<io.github.rosemoe.sora.event.ContentChangeEvent> { _, event ->
+        val foldingSubscription = subscribeEvent<io.github.rosemoe.sora.event.ContentChangeEvent> { event, _ ->
             val model = foldingModelValue ?: return@subscribeEvent
             val start = event.changeStart
             val changedLines = countLineSeparators(event.changedText)
