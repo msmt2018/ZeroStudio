@@ -275,7 +275,6 @@ class ZeroEditorMultiCursorController(
                 markCursorsChanged()
             }
         }
-        flushPendingNotification()
     }
 
     override fun beforeModification(content: Content) {
@@ -307,7 +306,6 @@ class ZeroEditorMultiCursorController(
             }
             pendingMutation = null
         }
-        flushPendingNotification()
     }
 
     override fun afterDelete(
@@ -333,7 +331,6 @@ class ZeroEditorMultiCursorController(
             }
             pendingMutation = null
         }
-        flushPendingNotification()
     }
 
     override fun close() {
