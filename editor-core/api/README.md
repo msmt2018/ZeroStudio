@@ -86,3 +86,10 @@ These APIs do not introduce a TextMate or LSP dependency. Language-specific beha
 - `observeDocumentChanges(documentId, subscriber, options, onChange)` attaches to the shared `:flow-event:flow-event-editor` committed document-change topic through `EditorChangeSubscriber`.
 - The host supplies the stable `DocumentId` and runtime `EventSubscriber`; ZeroEditor does not instantiate a parallel event bus or claim local uncommitted Sora edits are committed document events.
 - The subscription is a managed Flow subscription owned by the editor lifecycle. Its returned `SubscriptionHandle` can also be closed early; `release()` cancels it with the editor scope.
+
+## Bookmarks
+
+- `ZeroEditor.bookmarks` manages editor-local line bookmarks and renders their gutter-side markers using Sora's `ExtraStylesProvider` and `LineSideIcon` APIs.
+- Insertions and deletions update bookmark line anchors from Sora `ContentChangeEvent`; replacing the document clears bookmarks.
+- `next`, `previous`, `goToNext` and `goToPrevious` support navigation with optional wrapping. Persistence and document identity remain host responsibilities.
+- The controller unregisters its style provider and event subscription when closed or when `ZeroEditor.release()` runs.
