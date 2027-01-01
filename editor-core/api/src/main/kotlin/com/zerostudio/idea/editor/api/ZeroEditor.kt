@@ -69,7 +69,7 @@ class ZeroEditor : CodeEditor {
     val markdownEditing: ZeroEditorMarkdownEditing
         get() = markdownEditingDelegate.value
 
-    val snippetController: ZeroEditorSnippetController by lazy(LazyThreadSafetyMode.NONE) {
+    val snippets: ZeroEditorSnippetController by lazy(LazyThreadSafetyMode.NONE) {
         ZeroEditorSnippetController(this)
     }
 
@@ -473,7 +473,7 @@ class ZeroEditor : CodeEditor {
         if (markdownEditingDelegate.isInitialized()) {
             markdownEditingDelegate.value.close()
         }
-        snippetController.cancel()
+        snippets.cancel()
         super.release()
     }
 
