@@ -247,7 +247,10 @@ class ZeroEditorMultiCursorControllerTest {
             assertEquals(3, previousPrimary.index)
             assertTrue(previousPrimary.id != secondary.id)
             assertEquals(
-                listOf(ZeroEditorSelectionRange(previousPrimary.id, 1, 3)),
+                listOf(
+                    ZeroEditorSelectionRange(previousPrimary.id, 1, 3),
+                    ZeroEditorSelectionRange(null, 6, 9),
+                ),
                 controller.selectionRanges(content),
             )
 
