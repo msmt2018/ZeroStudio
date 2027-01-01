@@ -71,20 +71,20 @@ class ZeroEditorMultiCursorController(
         checkOpen()
         val content = ensureBound()
         val settings = settingsProvider()
-        if (!settings.enabled || cursors.size + 1 >= settings.maximumCursorCount) return null
+        if (!settings.enabled || cursors.size + 1 >= settings.maximumCursorCount) return@withControllerLock null
         require(index in 0..content.length) { "Cursor index is outside the document" }
 
         val primary = content.cursor
         if (primary != null) {
             val primaryStart = minOf(primary.left, primary.right)
             val primaryEnd = maxOf(primary.left, primary.right)
-            if (cursorPositionOverlapsRange(index, primaryStart, primaryEnd)) return null
+            if (cursorPositionOverlapsRange(index, primaryStart, primaryEnd)) return@withControllerLock null
         }
         if (cursors.any {
                 val start = minOf(it.cursor.left, it.cursor.right)
                 val end = maxOf(it.cursor.left, it.cursor.right)
                 cursorPositionOverlapsRange(index, start, end)
-            }) return null
+            }) return@withControllerLock null
 
         val position = content.indexer.getCharPosition(index)
         val cursor = ZeroEditorCursor(content).apply { set(position.line, position.column) }
@@ -99,7 +99,7 @@ class ZeroEditorMultiCursorController(
         checkOpen()
         val content = ensureBound()
         val settings = settingsProvider()
-        if (!settings.enabled || cursors.size + 1 >= settings.maximumCursorCount) return null
+        if (!settings.enabled || cursors.size + 1 >= settings.maximumCursorCount) return@withControllerLock null
         require(startIndex in 0 until content.length) { "Selection start is outside the document" }
         require(endIndex in 1..content.length) { "Selection end is outside the document" }
         require(startIndex < endIndex) { "Selection must not be empty or reversed" }
@@ -108,9 +108,9 @@ class ZeroEditorMultiCursorController(
         if (primary != null && cursorOrRangeOverlaps(
                 startIndex, endIndex, primary.left, primary.right
             )
-        ) return null
+        ) return@withControllerLock null
         if (cursors.any { cursorOrRangeOverlaps(startIndex, endIndex, it.cursor.left, it.cursor.right) }) {
-            return null
+            return@withControllerLock null
         }
 
         val start = content.indexer.getCharPosition(startIndex)
@@ -139,7 +139,7 @@ class ZeroEditorMultiCursorController(
         checkOpen()
         ensureBound()
         val index = cursors.indexOfFirst { it.id == id }
-        if (index < 0) return false
+        if (index < 0) return@withControllerLock false
         cursors.removeAt(index)
         onCursorsChanged()
         true
@@ -166,16 +166,16 @@ class ZeroEditorMultiCursorController(
     fun allCursorIndices(expectedContent: Content? = null): List<Int>? = synchronized(lock) {
         checkOpen()
         val content = ensureBound()
-        if (expectedContent != null && expectedContent !== content) return null
-        if (!settingsProvider().enabled) return null
-        val primary = content.cursor ?: return null
-        if (primary.isSelected() || cursors.any { it.cursor.isSelected() }) return null
+        if (expectedContent != null && expectedContent !== content) return@withControllerLock null
+        if (!settingsProvider().enabled) return@withControllerLock null
+        val primary = content.cursor ?: return@withControllerLock null
+        if (primary.isSelected() || cursors.any { it.cursor.isSelected() }) return@withControllerLock null
 
         val indices = ArrayList<Int>(cursors.size + 1)
         indices += primary.right
         cursors.forEach { indices += it.cursor.right }
-        if (indices.size > settingsProvider().maximumCursorCount) return null
-        if (indices.toSet().size != indices.size) return null
+        if (indices.size > settingsProvider().maximumCursorCount) return@withControllerLock null
+        if (indices.toSet().size != indices.size) return@withControllerLock null
         indices.sorted()
     }
 
@@ -184,10 +184,10 @@ class ZeroEditorMultiCursorController(
         synchronized(lock) {
             checkOpen()
             val content = ensureBound()
-            if (expectedContent != null && expectedContent !== content) return null
-            if (!settingsProvider().enabled) return null
+            if (expectedContent != null && expectedContent !== content) return@withControllerLock null
+            if (!settingsProvider().enabled) return@withControllerLock null
             val result = ArrayList<ZeroEditorSelectionRange>()
-            val primary = content.cursor ?: return null
+            val primary = content.cursor ?: return@withControllerLock null
             if (primary.isSelected()) {
                 result += ZeroEditorSelectionRange(null, minOf(primary.left, primary.right), maxOf(primary.left, primary.right))
             }
@@ -212,19 +212,19 @@ class ZeroEditorMultiCursorController(
     fun setSelection(id: Long, startIndex: Int, endIndex: Int): Boolean = synchronized(lock) {
         checkOpen()
         val content = ensureBound()
-        if (!settingsProvider().enabled) return false
+        if (!settingsProvider().enabled) return@withControllerLock false
         require(startIndex in 0 until content.length) { "Selection start is outside the document" }
         require(endIndex in 1..content.length) { "Selection end is outside the document" }
         require(startIndex < endIndex) { "Selection must not be empty or reversed" }
 
-        val target = cursors.firstOrNull { it.id == id } ?: return false
-        val primary = content.cursor ?: return false
-        if (cursorOrRangeOverlaps(startIndex, endIndex, primary.left, primary.right)) return false
+        val target = cursors.firstOrNull { it.id == id } ?: return@withControllerLock false
+        val primary = content.cursor ?: return@withControllerLock false
+        if (cursorOrRangeOverlaps(startIndex, endIndex, primary.left, primary.right)) return@withControllerLock false
         if (cursors.any { other ->
                 other !== target &&
                     cursorOrRangeOverlaps(startIndex, endIndex, other.cursor.left, other.cursor.right)
             }
-        ) return false
+        ) return@withControllerLock false
 
         val start = content.indexer.getCharPosition(startIndex)
         val end = content.indexer.getCharPosition(endIndex)
@@ -243,14 +243,14 @@ class ZeroEditorMultiCursorController(
     fun setCursorPosition(id: Long, index: Int): Boolean = synchronized(lock) {
         checkOpen()
         val content = ensureBound()
-        if (!settingsProvider().enabled) return false
+        if (!settingsProvider().enabled) return@withControllerLock false
         require(index in 0..content.length) { "Cursor index is outside the document" }
 
-        val target = cursors.firstOrNull { it.id == id } ?: return false
-        val primary = content.cursor ?: return false
+        val target = cursors.firstOrNull { it.id == id } ?: return@withControllerLock false
+        val primary = content.cursor ?: return@withControllerLock false
         val primaryStart = minOf(primary.left, primary.right)
         val primaryEnd = maxOf(primary.left, primary.right)
-        if (cursorPositionOverlapsRange(index, primaryStart, primaryEnd)) return false
+        if (cursorPositionOverlapsRange(index, primaryStart, primaryEnd)) return@withControllerLock false
         if (cursors.any { other ->
                 other !== target && cursorPositionOverlapsRange(
                     index,
@@ -258,7 +258,7 @@ class ZeroEditorMultiCursorController(
                     maxOf(other.cursor.left, other.cursor.right),
                 )
             }
-        ) return false
+        ) return@withControllerLock false
 
         val position = content.indexer.getCharPosition(index)
         target.cursor.set(position.line, position.column)
@@ -423,7 +423,7 @@ class ZeroEditorMultiCursorController(
      * for that writer. If the host swaps the document while the lock is being acquired, retry
      * against the newly published instance.
      */
-    private inline fun <T> withControllerLock(block: () -> T): T {
+    private fun <T> withControllerLock(block: () -> T): T {
         while (true) {
             val content = contentProvider()
             val result = content.runWithWriteLock(
