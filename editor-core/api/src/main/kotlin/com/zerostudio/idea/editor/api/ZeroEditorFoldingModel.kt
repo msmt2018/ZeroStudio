@@ -71,9 +71,9 @@ class ZeroEditorFoldingModel {
     /** Opens every collapsed range whose hidden portion contains [line]. */
     fun reveal(line: Int): Boolean = synchronized(this) {
         require(line >= 0) { "Line must not be negative" }
-        val changed = folds.removeAll { it.containsLine(line) }
-        if (changed) changed()
-        changed
+        val removed = folds.removeAll { it.containsLine(line) }
+        if (removed) changed()
+        removed
     }
 
     fun clear(): Boolean = synchronized(this) {
