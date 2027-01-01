@@ -270,7 +270,7 @@ private fun IdeEditorAdaptiveScreen(state: IdeState, menuRuntime: EditorAppMenuR
         val expanded = maxWidth >= 840.dp
         Scaffold(
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
-            topBar = { TopChrome(state, menuRuntime) },
+            topBar = { TopChrome(state, expanded, menuRuntime) },
             bottomBar = { BottomTools(state, menuRuntime) },
         ) { padding ->
             Row(Modifier.fillMaxSize().padding(padding)) {
@@ -324,7 +324,7 @@ private suspend fun saveActiveDocument(context: android.content.Context, state: 
 }
 
 @Composable
-private fun TopChrome(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+private fun TopChrome(state: IdeState, expanded: Boolean, menuRuntime: EditorAppMenuRuntime) {
     val editor = state.currentEditor
     val settings = remember { ZeroEditorSettings() }
     Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 1.dp) {
@@ -333,9 +333,9 @@ private fun TopChrome(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
                 Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 6.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                ToolButton("☰", "项目工具窗") { state.leftExpanded = !state.leftExpanded }
-                Box(Modifier.weight(1f)) { EditorAppMenuBar(state, state.leftExpanded, menuRuntime) }
-                ToolButton("☰", "协作工具窗") { state.rightExpanded = !state.rightExpanded }
+                ToolButton("☰", "项目工具窗") { if (expanded) state.leftExpanded = !state.leftExpanded else state.leftOpen = true }
+                Box(Modifier.weight(1f)) { EditorAppMenuBar(state, expanded, menuRuntime) }
+                ToolButton("☰", "协作工具窗") { if (expanded) state.rightExpanded = !state.rightExpanded else state.rightOpen = true }
             }
             HorizontalDivider()
             Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
