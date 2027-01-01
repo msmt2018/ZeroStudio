@@ -103,6 +103,12 @@ These APIs do not introduce a TextMate or LSP dependency. Language-specific beha
 - `next`, `previous`, `goToNext` and `goToPrevious` support navigation with optional wrapping. Persistence and document identity remain host responsibilities.
 - The controller unregisters its style provider and event subscription when closed or when `ZeroEditor.release()` runs.
 
+## Git line markers
+
+- `ZeroEditor.gitLineMarkers` accepts host-computed line-diff snapshots and renders added, modified, deleted and conflicted lines through Sora's `LineGutterBackground` extension.
+- The controller filters out-of-range line indices, publishes immutable snapshots, and unregisters its `ExtraStylesProvider` during `ZeroEditor.release()`.
+- Git repository discovery, diff computation, document identity and refresh scheduling remain host responsibilities. The host should replace the snapshot after each committed diff update; the editor does not perform Git I/O or maintain a second diff engine.
+
 ## Diagnostics
 
 - `ZeroEditor.diagnosticController` adapts host-produced immutable diagnostics to Sora's native `DiagnosticProvider` and `DiagnosticsContainer` rendering pipeline.
