@@ -159,8 +159,8 @@ internal object ZeroEditorLineContentOperations {
 
         val regionStartLine = minOf(startLine, adjacentLine)
         val regionEndLine = maxOf(endLine, adjacentLine)
-        val regionStart = content.getCharIndex(regionStartLine, 0)
-        val regionEnd = content.getCharIndex(regionEndLine, content.getColumnCount(regionEndLine))
+        val regionStartColumn = 0
+        val regionEndColumn = content.getColumnCount(regionEndLine)
         val replacement = if (direction < 0) {
             selectedText + separator + adjacentText
         } else {
@@ -169,7 +169,13 @@ internal object ZeroEditorLineContentOperations {
 
         content.beginBatchEdit()
         try {
-            content.replace(regionStart, regionEnd, replacement)
+            content.replace(
+                regionStartLine,
+                regionStartColumn,
+                regionEndLine,
+                regionEndColumn,
+                replacement,
+            )
         } finally {
             content.endBatchEdit()
         }
