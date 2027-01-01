@@ -181,7 +181,7 @@ class ZeroEditorMultiCursorController(
 
     /** Returns all non-empty selections from the primary and secondary cursors. */
     fun selectionRanges(expectedContent: Content? = null): List<ZeroEditorSelectionRange>? =
-        synchronized(lock) {
+        withControllerLock {
             checkOpen()
             val content = ensureBound()
             if (expectedContent != null && expectedContent !== content) return@withControllerLock null
