@@ -263,6 +263,14 @@ class ZeroEditor : CodeEditor {
     val isMultiCursorAvailable: Boolean
         get() = false
 
+    /** Logical ID of the cursor currently represented by Sora's primary cursor. */
+    val activeCursorId: Long?
+        get() = multiCursorController.activeCursorId
+
+    /** Promotes a secondary cursor to Sora's primary cursor without losing the previous primary. */
+    fun activateSecondaryCursor(id: Long): Boolean =
+        multiCursorController.activateCursor(id)
+
     /** Secondary cursor positions tracked by this editor. */
     val secondaryCursors: List<ZeroEditorCursorSnapshot>
         get() = multiCursorController.snapshot()
