@@ -40,7 +40,7 @@ class EditorAppMenuIntegrationTest {
 
             val context = testContext()
             val menus = registry.menus.value
-            assertEquals(listOf("File", "View", "Run", "Help"), menus.map { it.title })
+            assertEquals(listOf("File", "View", "Help"), menus.map { it.title })
 
             val resolved = menus.associate { menu ->
                 menu.title to runtime.resolveTree(menu.tree, context)
@@ -49,10 +49,9 @@ class EditorAppMenuIntegrationTest {
             val allResolvedActions = resolved.values.flatMap { snapshot ->
                 collectActions(snapshot.nodes)
             }
-            assertEquals(7, allResolvedActions.size)
+            assertEquals(6, allResolvedActions.size)
             assertNotNull(runtime.actionSnapshots.value[EditorAppActionIds.OPEN_FILE])
             assertNotNull(runtime.actionSnapshots.value[EditorAppActionIds.SAVE_FILE])
-            assertNotNull(runtime.actionSnapshots.value[EditorAppActionIds.RUN_PIECE_TREE_BENCHMARK])
         } finally {
             menuRegistration?.close()
             actionRegistration?.close()
@@ -97,7 +96,7 @@ class EditorAppMenuIntegrationTest {
     }
 
     @Test
-    fun fileViewRunAndHelpCommandsUpdateIdeStateRequests() {
+    fun fileViewAndHelpCommandsUpdateIdeStateRequests() {
         val state = IdeState()
 
         EditorAppMenuCommand.OPEN_FILE.reduceInto(state, expanded = true)
@@ -115,11 +114,6 @@ class EditorAppMenuIntegrationTest {
         assertEquals(RightTool.AI, state.rightTool)
         assertTrue(state.rightExpanded)
 
-        EditorAppMenuCommand.RUN_PIECE_TREE_BENCHMARK.reduceInto(state, expanded = true)
-        assertEquals(BottomTool.ENGINE, state.bottomTool)
-        assertTrue(state.bottomExpanded)
-        assertEquals(1, state.engineRunRequest)
-
         EditorAppMenuCommand.SHOW_ACTION_RUNTIME_STATUS.reduceInto(state, expanded = true)
         assertEquals(BottomTool.ACTIONS, state.bottomTool)
         assertTrue(state.bottomExpanded)
@@ -130,8 +124,8 @@ class EditorAppMenuIntegrationTest {
     fun activityRuntimeCloseReleasesRegistrationsAndIsIdempotent() {
         val menuRuntime = EditorAppMenuRuntime("editor-app-lifecycle-test", newDispatchers())
 
-        assertEquals(4, menuRuntime.registry.menus.value.size)
-        assertEquals(7, menuRuntime.runtime.actionSnapshots.value.actions.size)
+        assertEquals(3, menuRuntime.registry.menus.value.size)
+        assertEquals(6, menuRuntime.runtime.actionSnapshots.value.actions.size)
         assertTrue(!menuRuntime.runtime.isClosed)
 
         menuRuntime.close()
