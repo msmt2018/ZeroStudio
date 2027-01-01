@@ -457,6 +457,30 @@ class ZeroEditorMultiCursorControllerTest {
     }
 
     @Test
+    fun invalidContentDeleteReleasesDocumentWriteLock() {
+        val content = Content("abc")
+        try {
+            content.delete(-1, 1)
+            throw AssertionError("Invalid deletion range should be rejected")
+        } catch (_: IndexOutOfBoundsException) {
+            Unit
+        }
+
+        val acquired = AtomicReference(false)
+        val worker = Thread {
+            content.runWithWriteLock(java.util.function.Supplier {
+                acquired.set(true)
+                true
+            })
+        }.apply { isDaemon = true }
+        worker.start()
+        worker.join(TimeUnit.SECONDS.toMillis(2))
+
+        assertFalse("Invalid deletion retained the Content write lock", worker.isAlive)
+        assertTrue(acquired.get())
+    }
+
+    @Test
     fun concurrentContentMutationAndControllerAccessUseDocumentFirstLockOrder() {
         val content = Content("abcdef")
         val controller = controller(content)
