@@ -28,7 +28,7 @@ class ZeroEditorFoldingModelTest {
         model.fold(ZeroEditorFoldingRange(9, 11))
 
         assertArrayEquals(intArrayOf(2, 11), model.hiddenLineRanges())
-        assertEquals(1, model.nextVisibleLine(7))
+        assertEquals(12, model.nextVisibleLine(7))
         assertEquals(1, model.previousVisibleLine(10))
     }
 
@@ -39,9 +39,9 @@ class ZeroEditorFoldingModelTest {
         model.fold(ZeroEditorFoldingRange(3, 5))
 
         assertTrue(model.reveal(4))
-        assertEquals(listOf(ZeroEditorFoldingRange(1, 8)), model.ranges())
+        assertTrue(model.ranges().isEmpty())
         assertFalse(model.isHidden(4))
-        assertTrue(model.isHidden(7))
+        assertFalse(model.isHidden(7))
     }
 
     @Test
