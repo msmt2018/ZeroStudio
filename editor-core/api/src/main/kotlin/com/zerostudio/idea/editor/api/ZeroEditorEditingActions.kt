@@ -39,14 +39,14 @@ class ZeroEditorEditingActions(
 
         val start = content.getCharIndex(line, 0)
         val end =
-            when {
-                line + 1 < lineCount -> content.getCharIndex(line + 1, 0)
-                line > 0 -> content.length
-                else -> content.length
+            if (line + 1 < lineCount) {
+                content.getCharIndex(line + 1, 0)
+            } else {
+                content.length
             }
         val deleteStart =
             if (line == lineCount - 1 && line > 0) {
-                content.getCharIndex(line - 1, 0)
+                content.getCharIndex(line - 1, content.getColumnCount(line - 1))
             } else {
                 start
             }
