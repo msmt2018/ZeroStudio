@@ -485,7 +485,7 @@ private fun EditorCanvas(state: IdeState, expanded: Boolean, modifier: Modifier 
             Text("ZeroEditor · Sora Content", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (!expanded) {
-            val symbols = listOf("{", "}", "(", ")", "[", "]", "=", ".", ",", ":", ";", "\" ", "'", "/", "//", "+", "-", "*", "->")
+            val symbols = listOf("{", "}", "(", ")", "[", "]", "=", ".", ",", ":", ";", "\"", "'", "/", "//", "+", "-", "*", "->")
             Row(
                 Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow)
                     .horizontalScroll(rememberScrollState()).padding(4.dp),
