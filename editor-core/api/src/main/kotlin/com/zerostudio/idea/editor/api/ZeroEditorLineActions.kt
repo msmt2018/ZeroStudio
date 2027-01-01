@@ -39,7 +39,33 @@ class ZeroEditorLineActions(
 
     private fun moveCurrentLine(direction: Int): Boolean {
         if (!editor.isEditable || direction !in -1..1 || direction == 0) return false
-        if (editor.cursor.isSelected) return false
+
+        if (editor.cursor.isSelected) {
+            val cursor = editor.cursor
+            val startLine = cursor.leftLine
+            val endLine = if (cursor.rightLine > startLine && cursor.rightColumn == 0) {
+                cursor.rightLine - 1
+            } else {
+                cursor.rightLine
+            }
+            val target = ZeroEditorLineContentOperations.moveSelectedLines(
+                content = editor.text,
+                startLine = startLine,
+                endLine = endLine,
+                direction = direction,
+                separator = editor.lineSeparator.content,
+                startColumn = cursor.leftColumn,
+                endColumn = cursor.rightColumn,
+                endColumnIsNextLineStart = endLine != cursor.rightLine,
+            ) ?: return false
+            editor.setSelectionRegion(
+                target.startLine,
+                target.startColumn,
+                target.endLine,
+                target.endColumn,
+            )
+            return true
+        }
 
         val target = ZeroEditorLineContentOperations.move(
             content = editor.text,
@@ -55,6 +81,13 @@ class ZeroEditorLineActions(
 
 /** Content-only operations are independently testable without constructing an Android View. */
 internal object ZeroEditorLineContentOperations {
+
+    data class SelectionTarget(
+        val startLine: Int,
+        val startColumn: Int,
+        val endLine: Int,
+        val endColumn: Int,
+    )
 
     data class CursorTarget(
         val line: Int,
@@ -97,6 +130,60 @@ internal object ZeroEditorLineContentOperations {
             content.endBatchEdit()
         }
         return CursorTarget(line, currentEndColumn)
+    }
+
+    fun moveSelectedLines(
+        content: Content,
+        startLine: Int,
+        endLine: Int,
+        direction: Int,
+        separator: String,
+        startColumn: Int,
+        endColumn: Int,
+        endColumnIsNextLineStart: Boolean,
+    ): SelectionTarget? {
+        if (direction !in -1..1 || direction == 0 || separator.isEmpty()) return null
+        if (startLine !in 0 until content.lineCount || endLine !in startLine until content.lineCount) return null
+        if (startColumn !in 0..content.getColumnCount(startLine)) return null
+        if (endColumn < 0) return null
+
+        val adjacentLine = if (direction < 0) startLine - 1 else endLine + 1
+        if (adjacentLine !in 0 until content.lineCount) return null
+
+        val selectedLines = ArrayList<String>(endLine - startLine + 1)
+        for (line in startLine..endLine) {
+            selectedLines.add(content.getLineString(line))
+        }
+        val selectedText = selectedLines.joinToString(separator)
+        val adjacentText = content.getLineString(adjacentLine)
+
+        val regionStartLine = minOf(startLine, adjacentLine)
+        val regionEndLine = maxOf(endLine, adjacentLine)
+        val regionStart = content.getCharIndex(regionStartLine, 0)
+        val regionEnd = content.getCharIndex(regionEndLine, content.getColumnCount(regionEndLine))
+        val replacement = if (direction < 0) {
+            selectedText + separator + adjacentText
+        } else {
+            adjacentText + separator + selectedText
+        }
+
+        content.beginBatchEdit()
+        try {
+            content.replace(regionStart, regionEnd, replacement)
+        } finally {
+            content.endBatchEdit()
+        }
+
+        val movedStartLine = startLine + direction
+        val movedEndLine = endLine + direction
+        val safeStartColumn = startColumn.coerceIn(0, content.getColumnCount(movedStartLine))
+        val safeEndLine = if (endColumnIsNextLineStart) movedEndLine + 1 else movedEndLine
+        val safeEndColumn = if (endColumnIsNextLineStart) {
+            0
+        } else {
+            endColumn.coerceIn(0, content.getColumnCount(safeEndLine))
+        }
+        return SelectionTarget(movedStartLine, safeStartColumn, safeEndLine, safeEndColumn)
     }
 
     fun move(
