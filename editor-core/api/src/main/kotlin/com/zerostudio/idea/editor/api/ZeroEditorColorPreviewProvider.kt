@@ -1,6 +1,7 @@
 package com.zerostudio.idea.editor.api
 
 import android.os.Looper
+import android.view.View
 import io.github.rosemoe.sora.event.ContentChangeEvent
 import io.github.rosemoe.sora.event.ScrollEvent
 import io.github.rosemoe.sora.lang.styling.color.ConstColor
@@ -61,12 +62,17 @@ class ZeroEditorColorPreviewProvider(
     private val scrollSubscription =
         editor.subscribeEvent<ScrollEvent> { _, _ -> requestUpdate() }
 
+    private val layoutChangeListener = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+        requestUpdate()
+    }
+
     init {
         require(debounceMillis >= 0L) { "debounceMillis must not be negative" }
         require(maxScanLines > 0) { "maxScanLines must be positive" }
         require(maxScanCharacters > 0) { "maxScanCharacters must be positive" }
         require(maxHints > 0) { "maxHints must be positive" }
         editor.registerInlayHintProvider(this)
+        editor.addOnLayoutChangeListener(layoutChangeListener)
         requestUpdate()
     }
 
@@ -112,6 +118,7 @@ class ZeroEditorColorPreviewProvider(
         generation.incrementAndGet()
         contentSubscription.unsubscribe()
         scrollSubscription.unsubscribe()
+        editor.removeOnLayoutChangeListener(layoutChangeListener)
         updateJob?.cancel()
         scope.cancel()
         cachedHints = null
