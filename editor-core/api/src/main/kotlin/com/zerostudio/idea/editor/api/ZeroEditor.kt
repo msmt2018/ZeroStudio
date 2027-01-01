@@ -79,6 +79,14 @@ class ZeroEditor : CodeEditor {
     val bookmarks: ZeroEditorBookmarkController
         get() = bookmarksDelegate.value
 
+    private val diagnosticsDelegate = lazy(LazyThreadSafetyMode.NONE) {
+        ZeroEditorDiagnosticsController(this)
+    }
+
+    /** Editor-local diagnostics adapter backed by Sora's native diagnostic rendering. */
+    val diagnosticController: ZeroEditorDiagnosticsController
+        get() = diagnosticsDelegate.value
+
     private val markdownEditingDelegate = lazy(LazyThreadSafetyMode.NONE) {
         ZeroEditorMarkdownEditing(this)
     }
@@ -527,6 +535,7 @@ class ZeroEditor : CodeEditor {
         colorPreviewProvider = null
         searchController.stop()
         if (bookmarksDelegate.isInitialized()) bookmarksDelegate.value.close()
+        if (diagnosticsDelegate.isInitialized()) diagnosticsDelegate.value.close()
         commandRegistry.close()
         if (intelligentFeaturesDelegate.isInitialized()) {
             intelligentFeaturesDelegate.value.close()
