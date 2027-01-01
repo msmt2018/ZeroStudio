@@ -71,3 +71,9 @@ These APIs do not introduce a TextMate or LSP dependency. Language-specific beha
 - Markdown list continuation is registered as a built-in feature and can be enabled or disabled through `ZeroEditor.markdownEditing.isEnabled`.
 - The registry supports explicit feature registration and unregistration. Each feature owns and releases its event subscriptions.
 - `ZeroEditor.lineActions` additionally supports moving the current line up or down. It declines to move a multi-line selection.
+
+## Editor-local commands and shortcuts
+
+- `ZeroEditor.commandRegistry` provides editor-instance command registration, invocation, availability checks, keybinding conflict rejection and deterministic cleanup.
+- `ZeroEditorKeyBinding` represents an exact key chord. The host controls Android key-event routing and may call `dispatchKey` only after reserving Sora-native editing shortcuts.
+- The registry does not install a key listener, override `CodeEditor.onKeyDown`, persist shortcuts or own application-wide commands. It is closed by `ZeroEditor.release()`.
