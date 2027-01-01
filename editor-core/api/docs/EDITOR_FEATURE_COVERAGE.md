@@ -9,6 +9,14 @@ Status meanings:
 - **Partial**: only the stated subset is implemented.
 - **Pending**: no complete implementation exists yet.
 
+## Settings application
+
+| Requirement | Status | Existing implementation / boundary |
+|---|---|---|
+| Validate and apply immutable editor settings | Implemented | `ZeroEditor.applySettings()` validates first and skips Sora setters/layout invalidation for an identical snapshot |
+| Reconcile `.editorconfig` overrides | Implemented | `applyEditorConfig()` invalidates the settings snapshot when non-empty configuration directly overrides editor state |
+| Generic language indentation | Partial | Explicit `ZeroEditorConfigurableLanguage` opt-in; arbitrary Sora `Language` implementations do not expose a universal indentation setter |
+
 ## Smart editing engine
 
 | Requirement | Status | Existing implementation / boundary |
@@ -61,7 +69,7 @@ Status meanings:
 | Requirement | Status | Existing implementation / boundary |
 |---|---|---|
 | Git line marks | Pending | Git colors alone are not line-mark rendering; implement a dedicated editor decoration adapter when the Git model contract is defined |
-| Diagnostics | Implemented | `ZeroEditorDiagnosticsController` and Sora `DiagnosticProvider`; snapshots are version-gated and capped at 5,000 entries |
+| Diagnostics | Implemented | `ZeroEditorDiagnosticsController` and Sora `DiagnosticProvider`; snapshots are version-gated and capped at 5,000 entries; mapped `DiagnosticRegion` instances are cached per immutable snapshot because Sora merges diagnostics with shifting disabled |
 | Inline decorations | Partial | Color previews scan a bounded viewport-plus-prefetch window, refresh on scroll/layout, and invalidate after document edits; Sora `ExtraStylesProvider` remains available |
 | Bookmarks/gutter marks | Implemented | `ZeroEditorBookmarkController` with Sora `LineSideIcon` |
 | Code-block visuals | Sora-native | Sora code-block styling and renderer |
