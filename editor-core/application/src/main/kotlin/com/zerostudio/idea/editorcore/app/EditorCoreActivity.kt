@@ -82,6 +82,7 @@ import androidx.core.view.WindowCompat
 import com.zerostudio.idea.editor.api.ZeroEditor
 import com.zerostudio.idea.editor.api.ZeroEditorSettings
 import com.zerostudio.idea.editor.api.ZeroEditorLineEnding
+import com.zerostudio.idea.editor.api.ZeroEditorInputBehavior
 import com.zerostudio.idea.editorcore.app.actions.ActionRuntimePanel
 import com.zerostudio.idea.editorcore.app.actions.EditorAppMenuBar
 import com.zerostudio.idea.editorcore.app.actions.EditorAppMenuRuntime
@@ -1045,6 +1046,13 @@ private fun EditorSettingsDialog(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("固定行号列", draft.pinLineNumbers) { draft = draft.copy(pinLineNumbers = it) }
+                EditorSettingToggle("快速删除", draft.fastDeletion) { draft = draft.copy(fastDeletion = it) }
+                EditorSettingToggle("Unicode 智能词选择", draft.useIcuWordSelection) { draft = draft.copy(useIcuWordSelection = it) }
+                EditorSettingToggle("Enter 选中补全项", draft.selectCompletionOnEnter) { draft = draft.copy(selectCompletionOnEnter = it) }
+                EditorSettingToggle("硬件键盘时关闭软键盘", draft.disableSoftKeyboardWithHardwareKeyboard) {
+                    draft = draft.copy(disableSoftKeyboardWithHardwareKeyboard = it)
+                }
                 EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
                 EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
                 EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
@@ -1053,7 +1061,19 @@ private fun EditorSettingsDialog(
                 EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
                 EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
                 EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("高亮当前代码块", draft.highlightCurrentBlock == true) { draft = draft.copy(highlightCurrentBlock = it) }
+                EditorSettingToggle("保持文本选择状态", draft.stickyTextSelection == true) { draft = draft.copy(stickyTextSelection = it) }
                 EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Text("输入建议", style = MaterialTheme.typography.bodySmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    ZeroEditorInputBehavior.entries.forEach { behavior ->
+                        FilterChip(
+                            selected = draft.inputBehavior == behavior,
+                            onClick = { draft = draft.copy(inputBehavior = behavior) },
+                            label = { Text(behavior.name) },
+                        )
+                    }
+                }
                 EditorSettingToggle("保存时追加末尾换行", draft.insertFinalNewline) { draft = draft.copy(insertFinalNewline = it) }
                 EditorSettingToggle("保存时清理行尾空格", draft.trimTrailingWhitespace) { draft = draft.copy(trimTrailingWhitespace = it) }
                 Text("行结束符", style = MaterialTheme.typography.bodySmall)
