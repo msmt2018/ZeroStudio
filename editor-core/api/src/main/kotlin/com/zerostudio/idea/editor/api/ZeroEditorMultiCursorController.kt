@@ -110,8 +110,9 @@ class ZeroEditorMultiCursorController(
         checkOpen()
         val content = ensureBound()
         if (expectedContent != null && expectedContent !== content) return null
-        if (!settingsProvider().enabled) return null
-        val primary = content.cursor
+        val settings = settingsProvider()
+        if (!settings.enabled) return null
+        val primary = content.cursor ?: return null
         if (primary.isSelected()) return null
 
         val indices = ArrayList<Int>(cursors.size + 1)
@@ -120,6 +121,7 @@ class ZeroEditorMultiCursorController(
             if (tracked.cursor.isSelected()) return null
             indices += tracked.cursor.right
         }
+        if (indices.size > settings.maximumCursorCount) return null
         if (indices.toSet().size != indices.size) return null
         indices.sorted()
     }
