@@ -10,6 +10,7 @@ on:
       - "editor-core/editor-language/src/test/**"
       - "editor-core/editor-language/build.gradle.kts"
       - "editor-core/editor-api/**"
+      - "editor-core/api/**"
       - "editor-core/document-engine/**"
       - "build-logic/**"
       - "gradle/**"
@@ -73,6 +74,8 @@ jobs:
       - name: Compile PSI replacement Java and Kotlin sources
         run: |
           ./gradlew \
+            :editor-core:api:compileDebugJavaWithJavac \
+            :editor-core:api:compileDebugKotlin \
             :editor-core:editor-language:compileDebugJavaWithJavac \
             :editor-core:editor-language:compileDebugKotlin \
             :editor-core:editor-language:compileDebugUnitTestKotlin \
@@ -90,6 +93,8 @@ jobs:
           name: editor-language-psi-test-reports
           path: |
             editor-core/editor-language/build/reports/tests/
+            editor-core/api/build/reports/tests/
             editor-core/editor-language/build/test-results/
+            editor-core/api/build/test-results/
           if-no-files-found: warn
           retention-days: 14
