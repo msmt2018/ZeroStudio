@@ -61,3 +61,12 @@ search worker is stopped during release.
 - `ZeroEditor.editingActions` retains duplicate/delete/indent/unindent and selected-text transformations.
 
 These APIs do not introduce a TextMate or LSP dependency. Language-specific behavior remains injectable through Sora's generic `Language` contract.
+
+
+## Intelligent editing
+
+- `ZeroEditor.intelligentFeatures` owns editor-scoped intelligent features and closes registered features during `release()`.
+- HTML/XML opening-tag completion is enabled by default through `ZeroEditor.htmlTagAutoCloser`. It handles a newly typed `>` after a bounded, simple opening tag; closing tags, declarations, self-closing tags and standard HTML void elements are ignored.
+- Markdown list continuation is registered as a built-in feature and can be enabled or disabled through `ZeroEditor.markdownEditing.isEnabled`.
+- The registry supports explicit feature registration and unregistration. Each feature owns and releases its event subscriptions.
+- `ZeroEditor.lineActions` additionally supports moving the current line up or down. It declines to move a multi-line selection.
