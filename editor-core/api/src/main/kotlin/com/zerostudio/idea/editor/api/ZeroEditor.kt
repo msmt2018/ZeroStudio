@@ -299,13 +299,16 @@ class ZeroEditor : CodeEditor {
         startY: Float,
         endX: Float,
         endY: Float,
-    ): IntRange? {
+    ): ZeroEditorResolvedSelectionRange? {
         val start = resolveSecondaryCursorPositionAtScreenPoint(startX, startY) ?: return null
         val end = resolveSecondaryCursorPositionAtScreenPoint(endX, endY) ?: return null
         val startIndex = text.getCharIndex(start.line, start.column)
         val endIndex = text.getCharIndex(end.line, end.column)
         if (startIndex == endIndex) return null
-        return minOf(startIndex, endIndex)..maxOf(startIndex, endIndex)
+        return ZeroEditorResolvedSelectionRange(
+            startIndex = minOf(startIndex, endIndex),
+            endIndexExclusive = maxOf(startIndex, endIndex),
+        )
     }
 
     /** Updates the host-persisted multi-cursor preference without claiming runtime support. */
