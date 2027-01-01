@@ -1,16 +1,12 @@
-name: Editor language PSI replacement verification
+name: ZeroEditor API verification
 
 on:
   push:
     branches:
       - main
     paths:
-      - "editor-core/editor-language/src/main/java/**"
-      - "editor-core/editor-language/src/main/kotlin/**"
-      - "editor-core/editor-language/src/test/**"
-      - "editor-core/editor-language/build.gradle.kts"
-      - "editor-core/editor-api/**"
       - "editor-core/api/**"
+      - "editor-core/sora-editor/**"
       - "editor-core/document-engine/**"
       - "build-logic/**"
       - "gradle/**"
@@ -21,9 +17,8 @@ on:
     branches:
       - main
     paths:
-      - "editor-core/editor-language/**"
-      - "editor-core/editor-api/**"
       - "editor-core/api/**"
+      - "editor-core/sora-editor/**"
       - "editor-core/document-engine/**"
       - "build-logic/**"
       - "gradle/**"
@@ -35,11 +30,11 @@ permissions:
   contents: read
 
 concurrency:
-  group: editor-language-psi-ci-${{ github.ref }}
+  group: zero-editor-api-ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  psi-replacement:
+  zero-editor-api:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
@@ -72,30 +67,25 @@ jobs:
       - name: Grant wrapper permission
         run: chmod +x ./gradlew
 
-      - name: Compile PSI replacement and ZeroEditor Java/Kotlin sources
+      - name: Compile ZeroEditor Java and Kotlin sources
         run: |
           ./gradlew \
             :editor-core:api:compileDebugJavaWithJavac \
             :editor-core:api:compileDebugKotlin \
-            :editor-core:editor-language:compileDebugJavaWithJavac \
-            :editor-core:editor-language:compileDebugKotlin \
-            :editor-core:editor-language:compileDebugUnitTestKotlin \
             --stacktrace --console=plain --no-daemon --max-workers=2
 
-      - name: Run editor-language unit tests
+      - name: Run ZeroEditor API unit tests
         run: |
-          ./gradlew :editor-core:editor-language:testDebugUnitTest \
+          ./gradlew :editor-core:api:testDebugUnitTest \
             --stacktrace --console=plain --no-daemon --max-workers=2
 
-      - name: Upload PSI replacement test reports
+      - name: Upload ZeroEditor API test reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: editor-language-psi-test-reports
+          name: zero-editor-api-test-reports
           path: |
-            editor-core/editor-language/build/reports/tests/
             editor-core/api/build/reports/tests/
-            editor-core/editor-language/build/test-results/
             editor-core/api/build/test-results/
           if-no-files-found: warn
           retention-days: 14
