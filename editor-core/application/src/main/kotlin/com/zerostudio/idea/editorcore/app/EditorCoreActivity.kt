@@ -443,7 +443,7 @@ private fun EditorTabs(state: IdeState) {
 }
 
 @Composable
-private fun EditorCanvas(state: IdeState, modifier: Modifier = Modifier) {
+private fun EditorCanvas(state: IdeState, expanded: Boolean, modifier: Modifier = Modifier) {
     val file = state.current
     val selectionColors = LocalTextSelectionColors.current
     val colorScheme = MaterialTheme.colorScheme
@@ -483,6 +483,25 @@ private fun EditorCanvas(state: IdeState, modifier: Modifier = Modifier) {
             verticalAlignment = Alignment.CenterVertically) {
             Text(state.statusMessage, Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text("ZeroEditor · Sora Content", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (!expanded) {
+            val symbols = listOf("{", "}", "(", ")", "[", "]", "=", ".", ",", ":", ";", "\" ", "'", "/", "//", "+", "-", "*", "->")
+            Row(
+                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow)
+                    .horizontalScroll(rememberScrollState()).padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                symbols.forEach { symbol ->
+                    Text(
+                        symbol,
+                        Modifier.clip(RoundedCornerShape(6.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainer)
+                            .clickable { state.editorFor(file)?.commitText(symbol) }
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
         }
     }
 }
