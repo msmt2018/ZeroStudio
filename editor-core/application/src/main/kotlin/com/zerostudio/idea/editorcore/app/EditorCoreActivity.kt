@@ -179,6 +179,9 @@ internal class IdeState : Closeable {
     }
 
     override fun close() {
+        editorUnsubscribers.keys.toList().forEach { editor ->
+            runCatching { releaseEditor(editor) }
+        }
         currentEditor?.let { editor -> runCatching { releaseEditor(editor) } }
         editorUnsubscribers.values.forEach { unsubscribe -> runCatching { unsubscribe() } }
         editorUnsubscribers.clear()
