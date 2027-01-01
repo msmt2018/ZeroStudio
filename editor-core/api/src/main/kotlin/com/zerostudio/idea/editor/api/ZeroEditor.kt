@@ -62,6 +62,21 @@ class ZeroEditor : CodeEditor {
         ZeroEditorSearchController(this)
     }
 
+    private val markdownEditingDelegate = lazy(LazyThreadSafetyMode.NONE) {
+        ZeroEditorMarkdownEditing(this)
+    }
+
+    val markdownEditing: ZeroEditorMarkdownEditing
+        get() = markdownEditingDelegate.value
+
+    val snippetController: ZeroEditorSnippetController by lazy(LazyThreadSafetyMode.NONE) {
+        ZeroEditorSnippetController(this)
+    }
+
+    val lineActions: ZeroEditorLineActions by lazy(LazyThreadSafetyMode.NONE) {
+        ZeroEditorLineActions(this)
+    }
+
     var lineEnding: ZeroEditorLineEnding = ZeroEditorLineEnding.LF
         private set
 
@@ -455,6 +470,12 @@ class ZeroEditor : CodeEditor {
         colorPreviewProvider?.dispose()
         colorPreviewProvider = null
         searchController.stop()
+        if (markdownEditingDelegate.isInitialized()) {
+            markdownEditingDelegate.value.close()
+        }
+        if (this::snippetController.isInitialized) {
+            snippetController.cancel()
+        }
         super.release()
     }
 
