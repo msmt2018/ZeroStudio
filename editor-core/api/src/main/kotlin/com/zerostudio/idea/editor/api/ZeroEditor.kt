@@ -7,6 +7,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.view.MotionEvent
+import android.view.KeyEvent
 import android.text.InputType
 import android.util.AttributeSet
 import androidx.compose.foundation.text.selection.TextSelectionColors
@@ -89,6 +90,7 @@ class ZeroEditor : CodeEditor {
     private var disposeFoldingSubscription: (() -> Unit)? = null
     private var zeroTextActionWindow: ZeroEditorTextActionWindow? = null
     private var pointerInputListener: ZeroEditorPointerInputListener? = null
+    private var hostKeyEventHandler: ((KeyEvent) -> Boolean)? = null
     private var colorPreviewProvider: ZeroEditorColorPreviewProvider? = null
     private var appliedSettings: ZeroEditorSettings? = null
     private var editorConfig: ZeroEditorConfig = ZeroEditorConfig()
@@ -856,6 +858,20 @@ class ZeroEditor : CodeEditor {
         return formatter !== EmptyLanguage.EmptyFormatter.INSTANCE
     }
 
+    /**
+     * Installs a Host keyboard fallback invoked only after Sora's native onKeyDown handler declines
+     * an event. This keeps editor-native typing and shortcuts at higher priority.
+     */
+    fun setHostKeyEventHandler(handler: ((KeyEvent) -> Boolean)?) {
+        check(!released.get()) { "ZeroEditor has already been released" }
+        hostKeyEventHandler = handler
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (super.onKeyDown(keyCode, event)) return true
+        return hostKeyEventHandler?.invoke(event) == true
+    }
+
     /** Installs an observation-only pointer listener. Sora always receives the event first. */
     fun setPointerInputListener(listener: ZeroEditorPointerInputListener?) {
         check(!released.get()) { "ZeroEditor has already been released" }
@@ -903,6 +919,7 @@ class ZeroEditor : CodeEditor {
         disposeFoldingSubscription = null
         if (foldingGutterDelegate.isInitialized()) foldingGutterDelegate.value.close()
         pointerInputListener = null
+        hostKeyEventHandler = null
         zeroTextActionWindow?.clearActions()
         zeroTextActionWindow = null
         colorPreviewProvider?.dispose()
