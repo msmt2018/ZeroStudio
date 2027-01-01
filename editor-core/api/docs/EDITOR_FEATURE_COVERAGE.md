@@ -15,7 +15,7 @@ Status meanings:
 |---|---|---|
 | Validate and apply immutable editor settings | Implemented | `ZeroEditor.applySettings()` validates first and skips Sora setters/layout invalidation for an identical snapshot |
 | Reconcile `.editorconfig` overrides | Implemented | `applyEditorConfig()` invalidates the settings snapshot when non-empty configuration directly overrides editor state |
-| Generic language indentation | Partial | Explicit `ZeroEditorConfigurableLanguage` opt-in; arbitrary Sora `Language` implementations do not expose a universal indentation setter |
+| Generic language indentation | Implemented | `ZeroEditorLanguageAdapter` delegates the complete Sora `Language` contract and applies EditorConfig tab-versus-space behavior through `useTab()`; optional `ZeroEditorConfigurableLanguage` receives the resolved size |
 
 ## Smart editing engine
 
@@ -35,7 +35,7 @@ Status meanings:
 | Delete current/selected lines | Implemented | `deleteCurrentOrSelectedLines()`; line-range transaction over Sora `Content` |
 | Duplicate current/selected lines | Implemented | `duplicateCurrentOrSelectedLines()`; line-range transaction over Sora `Content` |
 | Move current line up/down | Implemented | `ZeroEditorLineActions.moveCurrentLineUp/Down()`; multi-line selection is intentionally rejected |
-| Move selected line ranges | Pending | Extend `ZeroEditorLineActions`; do not create another line-action service |
+| Move selected line ranges | Implemented | `ZeroEditorLineActions` moves contiguous selected line blocks in one `Content` batch and restores the selection range |
 | Upper/lower/toggle case and reverse selected text | Implemented | `ZeroEditorTextTransforms` and `transformSelectedText()` |
 | Sort current/selected lines | Implemented | `ZeroEditorLineSorting` and `sortCurrentOrSelectedLines()` |
 | Go to line/column | Implemented | `goToLine()`; line is one-based and column zero-based |
