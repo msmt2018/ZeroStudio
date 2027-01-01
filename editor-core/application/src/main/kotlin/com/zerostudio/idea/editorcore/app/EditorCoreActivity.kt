@@ -277,6 +277,9 @@ private fun IdeEditorAdaptiveScreen(state: IdeState, menuRuntime: EditorAppMenuR
         if (uri != null && fileKey != null) {
             val persistableFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
             runCatching { context.contentResolver.takePersistableUriPermission(uri, persistableFlags) }
+                .recoverCatching {
+                    context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                }
             state.attachSourceUri(fileKey, uri)
             scope.launch { saveActiveDocument(context, state) }
         }
