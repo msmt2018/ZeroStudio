@@ -69,6 +69,19 @@ class ZeroEditor : CodeEditor {
     val markdownEditing: ZeroEditorMarkdownEditing
         get() = markdownEditingDelegate.value
 
+    private val intelligentFeaturesDelegate = lazy(LazyThreadSafetyMode.NONE) {
+        ZeroEditorIntelligentFeatureRegistry().apply {
+            register(markdownEditingDelegate.value)
+            register(ZeroEditorHtmlTagAutoCloser(this@ZeroEditor))
+        }
+    }
+
+    val intelligentFeatures: ZeroEditorIntelligentFeatureRegistry
+        get() = intelligentFeaturesDelegate.value
+
+    val htmlTagAutoCloser: ZeroEditorHtmlTagAutoCloser
+        get() = intelligentFeatures.snapshot().filterIsInstance<ZeroEditorHtmlTagAutoCloser>().first()
+
     val snippets: ZeroEditorSnippetController by lazy(LazyThreadSafetyMode.NONE) {
         ZeroEditorSnippetController(this)
     }
@@ -101,6 +114,7 @@ class ZeroEditor : CodeEditor {
         )
         setColorScheme(ZeroEditorColorScheme(isDark = false))
         applySettings(ZeroEditorSettings())
+        intelligentFeatures
     }
 
     /**
@@ -470,8 +484,8 @@ class ZeroEditor : CodeEditor {
         colorPreviewProvider?.dispose()
         colorPreviewProvider = null
         searchController.stop()
-        if (markdownEditingDelegate.isInitialized()) {
-            markdownEditingDelegate.value.close()
+        if (intelligentFeaturesDelegate.isInitialized()) {
+            intelligentFeaturesDelegate.value.close()
         }
         snippets.cancel()
         super.release()
