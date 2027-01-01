@@ -11,6 +11,12 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import io.github.rosemoe.sora.graphics.inlayHint.ColorInlayHintRenderer
 import io.github.rosemoe.sora.graphics.inlayHint.TextInlayHintRenderer
+import com.zerostudio.idea.flow.event.contracts.common.DocumentId
+import com.zerostudio.idea.flow.event.core.api.EventSubscriber
+import com.zerostudio.idea.flow.event.core.subscription.SubscriptionHandle
+import com.zerostudio.idea.flow.event.core.subscription.SubscriptionOptions
+import com.zerostudio.idea.flow.event.editor.api.EditorChangeSubscriber
+import com.zerostudio.idea.flow.event.editor.model.DocumentChange
 import io.github.rosemoe.sora.lang.EmptyLanguage
 import io.github.rosemoe.sora.lang.Language
 import io.github.rosemoe.sora.text.CharPosition
@@ -445,6 +451,30 @@ class ZeroEditor : CodeEditor {
     fun launchInLifecycle(block: suspend CoroutineScope.() -> Unit): Job {
         check(!released.get()) { "ZeroEditor has already been released" }
         return lifecycleScope.launch(block = block)
+    }
+
+    /**
+     * Subscribes to the canonical document-change stream owned by the IDE's Flow Event runtime.
+     *
+     * The document identity and EventSubscriber are supplied by the host; this View does not create
+     * a second event bus or publish speculative edits. The callback receives only committed,
+     * immutable document transitions. Collection is structured under this editor's lifecycle and
+     * is cancelled automatically by [release].
+     */
+    fun observeDocumentChanges(
+        documentId: DocumentId,
+        subscriber: EventSubscriber,
+        options: SubscriptionOptions<DocumentChange> = SubscriptionOptions(),
+        onChange: suspend (DocumentChange) -> Unit,
+    ): SubscriptionHandle {
+        check(!released.get()) { "ZeroEditor has already been released" }
+        return EditorChangeSubscriber(subscriber).subscribeIn(
+            documentId = documentId,
+            ownerScope = lifecycleScope,
+            options = options,
+        ) { envelope ->
+            if (!released.get()) onChange(envelope.payload)
+        }
     }
 
     fun getSelectedText(): String? {
