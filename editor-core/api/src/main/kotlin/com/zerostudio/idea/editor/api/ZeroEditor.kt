@@ -1,6 +1,7 @@
 package com.zerostudio.idea.editor.api
 
 import android.content.Context
+import android.os.Handler
 import android.os.Looper
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -218,7 +219,7 @@ class ZeroEditor : CodeEditor {
                 if (Looper.myLooper() == Looper.getMainLooper()) {
                     refresh()
                 } else {
-                    post { refresh() }
+                    Handler(Looper.getMainLooper()).post { refresh() }
                 }
             }
         }
