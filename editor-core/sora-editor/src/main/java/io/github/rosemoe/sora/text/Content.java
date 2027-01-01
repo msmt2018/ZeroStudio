@@ -1127,7 +1127,7 @@ public class Content implements CharSequence {
     }
 
     private void dispatchPendingAfterModification() {
-        if (lock != null && lock.isWriteLockedByCurrentThread()) {
+        if (isWriteLockedByCurrentThread()) {
             return;
         }
         if (!pendingAfterModification) {
