@@ -50,7 +50,11 @@ class ZeroEditorMultiCursorController(
         require(index in 0..content.length()) { "Cursor index is outside the document" }
 
         val primary = content.cursor
-        if (primary != null && primary.left == index && primary.right == index) return null
+        if (primary != null) {
+            val primaryStart = minOf(primary.left, primary.right)
+            val primaryEnd = maxOf(primary.left, primary.right)
+            if (index in primaryStart..primaryEnd) return null
+        }
         if (cursors.any { it.cursor.left == index && it.cursor.right == index }) return null
 
         val position = content.indexer.getCharPosition(index)
