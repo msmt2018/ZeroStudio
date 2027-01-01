@@ -47,7 +47,7 @@ class ZeroEditorMultiCursorController(
         val content = ensureBound()
         val settings = settingsProvider()
         if (!settings.enabled || cursors.size + 1 >= settings.maximumCursorCount) return null
-        require(index in 0..content.length()) { "Cursor index is outside the document" }
+        require(index in 0..content.length) { "Cursor index is outside the document" }
 
         val primary = content.cursor
         if (primary != null) {
@@ -198,7 +198,7 @@ class ZeroEditorMultiCursorController(
     ) {
         pending.cursorIndices.forEach { (tracked, oldIndex) ->
             if (cursors.none { it === tracked }) return@forEach
-            val mapped = mapper(oldIndex).coerceIn(0, content.length())
+            val mapped = mapper(oldIndex).coerceIn(0, content.length)
             tracked.cursor.refreshAfterContentMutation()
             val position = content.indexer.getCharPosition(mapped)
             tracked.cursor.set(position.line, position.column)
