@@ -79,8 +79,8 @@ class ZeroEditor : CodeEditor {
     val intelligentFeatures: ZeroEditorIntelligentFeatureRegistry
         get() = intelligentFeaturesDelegate.value
 
-    val htmlTagAutoCloser: ZeroEditorHtmlTagAutoCloser
-        get() = intelligentFeatures.snapshot().filterIsInstance<ZeroEditorHtmlTagAutoCloser>().first()
+    val htmlTagAutoCloser: ZeroEditorHtmlTagAutoCloser?
+        get() = intelligentFeatures.snapshot().filterIsInstance<ZeroEditorHtmlTagAutoCloser>().firstOrNull()
 
     val snippets: ZeroEditorSnippetController by lazy(LazyThreadSafetyMode.NONE) {
         ZeroEditorSnippetController(this)
