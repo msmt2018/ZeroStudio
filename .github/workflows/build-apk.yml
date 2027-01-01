@@ -304,7 +304,7 @@ jobs:
           CMAKE_BUILD_PARALLEL_LEVEL: "2"
         run: |
           set -o pipefail
-          ./gradlew :editor-core:editor-app:assembleDebug --build-cache --max-workers=2 --stacktrace --console=plain 2>&1 | tee editor-core-app-gradle.log
+          ./gradlew :editor-core:application:assembleDebug --build-cache --max-workers=2 --stacktrace --console=plain 2>&1 | tee editor-core-app-gradle.log
 
       - name: Upload Editor Core build diagnostic log
         if: always()
@@ -320,7 +320,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: zerostudio-editor-core-debug-apk
-          path: editor-core/editor-app/build/outputs/apk/debug/*.apk
+          path: editor-core/application/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
