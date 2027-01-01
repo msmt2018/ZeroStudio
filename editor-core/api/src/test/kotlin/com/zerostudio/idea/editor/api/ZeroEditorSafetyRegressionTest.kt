@@ -141,4 +141,23 @@ class ZeroEditorSafetyRegressionTest {
         }
     }
 
+    @Test
+    fun selectedLineRangeMoveUpdatesEditorSelection() {
+        val editor = ZeroEditor(RuntimeEnvironment.getApplication())
+        try {
+            editor.setText("before\nfirst\nsecond\nafter")
+            editor.setSelectionRegion(1, 0, 3, 0)
+
+            assertTrue(editor.lineActions.moveCurrentLineDown())
+
+            assertEquals("before\nafter\nfirst\nsecond", editor.text.toString())
+            assertEquals(2, editor.cursor.leftLine)
+            assertEquals(0, editor.cursor.leftColumn)
+            assertEquals(3, editor.cursor.rightLine)
+            assertEquals(6, editor.cursor.rightColumn)
+        } finally {
+            editor.release()
+        }
+    }
+
 }
