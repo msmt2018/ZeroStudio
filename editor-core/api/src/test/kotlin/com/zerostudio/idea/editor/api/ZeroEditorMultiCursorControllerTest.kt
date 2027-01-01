@@ -337,7 +337,10 @@ class ZeroEditorMultiCursorControllerTest {
             assertNotNull(atSelectionEnd)
             assertNull(controller.addCursorAt(6))
 
-            assertTrue(controller.setCursorPosition(atSelectionEnd!!.id, 7))
+            assertTrue(controller.removeCursor(atSelectionEnd!!.id))
+            val movedToSelectionEnd = controller.addCursorAt(9)
+            assertNotNull(movedToSelectionEnd)
+            assertTrue(controller.setCursorPosition(movedToSelectionEnd!!.id, 7))
             assertEquals(
                 listOf(
                     ZeroEditorSelectionRange(selection!!.id, 5, 7),
