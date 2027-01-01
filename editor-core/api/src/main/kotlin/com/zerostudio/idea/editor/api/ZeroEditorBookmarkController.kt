@@ -12,6 +12,7 @@ import io.github.rosemoe.sora.lang.styling.line.LineAnchorStyle
 import io.github.rosemoe.sora.lang.styling.line.LineSideIcon
 import io.github.rosemoe.sora.widget.CodeEditor
 import io.github.rosemoe.sora.widget.subscribeEvent
+import io.github.rosemoe.sora.widget.schemes.EditorColorScheme
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -22,12 +23,14 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 class ZeroEditorBookmarkController(
     private val editor: CodeEditor,
-    private val color: Int = DEFAULT_BOOKMARK_COLOR,
+    private val color: Int? = null,
 ) : AutoCloseable {
 
     private val closed = AtomicBoolean(false)
     private val bookmarkLines = sortedSetOf<Int>()
-    private val marker = BookmarkDrawable(color)
+    private val marker = BookmarkDrawable {
+        color ?: editor.colorScheme.getColor(EditorColorScheme.LINE_NUMBER_CURRENT)
+    }
 
     private val stylesProvider = object : ExtraStylesProvider {
         override fun getExtraStyles(line: Int, styles: MutableList<LineAnchorStyle>) {
@@ -162,11 +165,11 @@ class ZeroEditorBookmarkController(
     }
 
     private class BookmarkDrawable(
-        private val color: Int,
+        private val colorProvider: () -> Int,
     ) : Drawable() {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.FILL
-            this.color = this@BookmarkDrawable.color
+            color = colorProvider()
         }
 
         private val path = Path()
@@ -174,6 +177,7 @@ class ZeroEditorBookmarkController(
         override fun draw(canvas: Canvas) {
             val bounds: Rect = bounds
             if (bounds.isEmpty) return
+            paint.color = colorProvider()
             val left = bounds.left.toFloat()
             val top = bounds.top.toFloat()
             val right = bounds.right.toFloat()
@@ -204,7 +208,4 @@ class ZeroEditorBookmarkController(
         override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
     }
 
-    companion object {
-        const val DEFAULT_BOOKMARK_COLOR: Int = 0xFF4F8CFF.toInt()
-    }
 }
