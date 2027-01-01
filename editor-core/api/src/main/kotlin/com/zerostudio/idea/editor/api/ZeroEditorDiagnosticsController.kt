@@ -93,26 +93,52 @@ class ZeroEditorDiagnosticsController(
 
     fun addDiagnostic(diagnostic: ZeroEditorDiagnostic) {
         checkOpen()
-        val current = snapshot.toMutableList()
-        current.removeAll { it.id == diagnostic.id }
-        current.add(diagnostic)
-        setDiagnostics(current)
+        synchronized(lock) {
+            validateRange(diagnostic, editor.text.length)
+            val updated = snapshot.filterNot { it.id == diagnostic.id } + diagnostic
+            snapshot = updated.sortedWith(
+                compareBy<ZeroEditorDiagnostic> { it.startIndex }.thenBy { it.endIndex },
+            )
+        }
+        invalidateOnEditorThread()
     }
 
     fun removeDiagnostic(id: Long): Boolean {
         checkOpen()
-        val current = snapshot
-        val updated = current.filterNot { it.id == id }
-        if (updated.size == current.size) return false
-        setDiagnostics(updated)
-        return true
+        val changed = synchronized(lock) {
+            val updated = snapshot.filterNot { it.id == id }
+            if (updated.size == snapshot.size) {
+                false
+            } else {
+                snapshot = updated
+                true
+            }
+        }
+        if (changed) invalidateOnEditorThread()
+        return changed
     }
 
     fun clear() {
         checkOpen()
-        if (snapshot.isEmpty()) return
-        snapshot = emptyList()
-        invalidateOnEditorThread()
+        val changed = synchronized(lock) {
+            if (snapshot.isEmpty()) {
+                false
+            } else {
+                snapshot = emptyList()
+                true
+            }
+        }
+        if (changed) invalidateOnEditorThread()
+    }
+
+    private fun validateRange(diagnostic: ZeroEditorDiagnostic, documentLength: Int) {
+        require(diagnostic.startIndex >= 0) { "Diagnostic start index must not be negative" }
+        require(diagnostic.endIndex >= diagnostic.startIndex) {
+            "Diagnostic end index must not precede its start index"
+        }
+        require(diagnostic.endIndex <= documentLength) {
+            "Diagnostic range exceeds the current document length"
+        }
     }
 
     private fun invalidateOnEditorThread() {
