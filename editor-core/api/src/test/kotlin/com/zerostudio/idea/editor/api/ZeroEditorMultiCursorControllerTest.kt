@@ -265,6 +265,52 @@ class ZeroEditorMultiCursorControllerTest {
     }
 
     @Test
+    fun editRangesIncludesPrimaryAndSecondaryCollapsedOrSelectedRanges() {
+        val content = Content("0123456789")
+        content.cursor.set(0, 1)
+        val controller = controller(content)
+        try {
+            val secondary = controller.addCursorAt(5)!!
+            assertEquals(
+                listOf(
+                    ZeroEditorSelectionRange(null, 1, 1),
+                    ZeroEditorSelectionRange(secondary.id, 5, 5),
+                ),
+                controller.editRanges(content),
+            )
+
+            assertTrue(controller.setSelection(secondary.id, 6, 8))
+            assertEquals(
+                listOf(
+                    ZeroEditorSelectionRange(null, 1, 1),
+                    ZeroEditorSelectionRange(secondary.id, 6, 8),
+                ),
+                controller.editRanges(content),
+            )
+        } finally {
+            controller.close()
+        }
+    }
+
+    @Test
+    fun editRangesRejectsCollisionsAfterPrimaryCursorMoves() {
+        val content = Content("0123456789")
+        val controller = controller(content)
+        try {
+            val secondary = controller.addCursorAt(5)!!
+            content.cursor.set(0, 5)
+            assertNull(controller.editRanges(content))
+
+            content.cursor.set(0, 1)
+            assertTrue(controller.setSelection(secondary.id, 4, 7))
+            content.cursor.set(0, 6)
+            assertNull(controller.editRanges(content))
+        } finally {
+            controller.close()
+        }
+    }
+
+    @Test
     fun secondaryCursorMutationReturnsFalseForUnknownId() {
         val content = Content("abcdef")
         val controller = controller(content)
