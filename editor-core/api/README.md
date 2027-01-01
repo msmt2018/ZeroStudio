@@ -93,3 +93,11 @@ These APIs do not introduce a TextMate or LSP dependency. Language-specific beha
 - Insertions and deletions update bookmark line anchors from Sora `ContentChangeEvent`; replacing the document clears bookmarks.
 - `next`, `previous`, `goToNext` and `goToPrevious` support navigation with optional wrapping. Persistence and document identity remain host responsibilities.
 - The controller unregisters its style provider and event subscription when closed or when `ZeroEditor.release()` runs.
+
+## Diagnostics
+
+- `ZeroEditor.diagnosticController` adapts host-produced immutable diagnostics to Sora's native `DiagnosticProvider` and `DiagnosticsContainer` rendering pipeline.
+- Diagnostic ranges use current-document UTF-16 indices, matching Sora `Content` indices; severity and detail are mapped to Sora `DiagnosticRegion`.
+- Snapshots can be submitted from background analysis. Provider invalidation is marshalled to the editor thread.
+- Existing diagnostics are cleared on every text mutation to prevent stale ranges from being displayed. The analysis owner must publish a fresh snapshot after the edit.
+- The controller unregisters its provider and event subscription during `ZeroEditor.release()`.
