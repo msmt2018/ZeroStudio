@@ -27,15 +27,19 @@ class ZeroEditorFoldingLayoutSoftWrapTest {
             )
 
             // WordwrapLayout captures the measured viewport width when it is created.
-            val width = 220
+            val width = 128
             val height = 900
+            editor.setWordwrap(false, false, true)
             editor.measure(
                 View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY),
             )
             editor.layout(0, 0, width, height)
+            assertEquals(width, editor.width)
 
+            // Force a fresh WordwrapLayout after the viewport has a stable non-zero width.
             editor.setWordwrap(true, false, true)
+            assertTrue("Wordwrap must be enabled for the fixture", editor.isWordwrap)
             awaitCondition("WordwrapLayout did not wrap the fixture") {
                 editor.layout.getRowCountForLine(1) > 1
             }
