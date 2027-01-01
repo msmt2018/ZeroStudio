@@ -21,6 +21,7 @@ android {
 }
 
 dependencies {
+  implementation(project(":editor-core:api"))
 
   // Editor App menu contributions reuse the shared Actions Core runtime and Compose host.
   implementation(project(":core:actions:core"))
