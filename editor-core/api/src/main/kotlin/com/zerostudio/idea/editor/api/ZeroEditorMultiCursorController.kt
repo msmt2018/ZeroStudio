@@ -77,12 +77,12 @@ class ZeroEditorMultiCursorController(
         if (primary != null) {
             val primaryStart = minOf(primary.left, primary.right)
             val primaryEnd = maxOf(primary.left, primary.right)
-            if (index in primaryStart..primaryEnd) return null
+            if (cursorPositionOverlapsRange(index, primaryStart, primaryEnd)) return null
         }
         if (cursors.any {
                 val start = minOf(it.cursor.left, it.cursor.right)
                 val end = maxOf(it.cursor.left, it.cursor.right)
-                index in start..end
+                cursorPositionOverlapsRange(index, start, end)
             }) return null
 
         val position = content.indexer.getCharPosition(index)
@@ -249,9 +249,13 @@ class ZeroEditorMultiCursorController(
         val primary = content.cursor ?: return false
         val primaryStart = minOf(primary.left, primary.right)
         val primaryEnd = maxOf(primary.left, primary.right)
-        if (index in primaryStart..primaryEnd) return false
+        if (cursorPositionOverlapsRange(index, primaryStart, primaryEnd)) return false
         if (cursors.any { other ->
-                other !== target && index in minOf(other.cursor.left, other.cursor.right)..maxOf(other.cursor.left, other.cursor.right)
+                other !== target && cursorPositionOverlapsRange(
+                    index,
+                    minOf(other.cursor.left, other.cursor.right),
+                    maxOf(other.cursor.left, other.cursor.right),
+                )
             }
         ) return false
 
@@ -404,11 +408,14 @@ class ZeroEditorMultiCursorController(
         val cursorStart = minOf(cursorLeft, cursorRight)
         val cursorEnd = maxOf(cursorLeft, cursorRight)
         return if (cursorStart == cursorEnd) {
-            cursorStart in rangeStart..rangeEnd
+            cursorStart >= rangeStart && cursorStart < rangeEnd
         } else {
             rangeStart < cursorEnd && cursorStart < rangeEnd
         }
     }
+
+    private fun cursorPositionOverlapsRange(index: Int, rangeStart: Int, rangeEnd: Int): Boolean =
+        if (rangeStart == rangeEnd) index == rangeStart else index >= rangeStart && index < rangeEnd
 
     private fun checkOpen() {
         check(!closed) { "ZeroEditorMultiCursorController is closed" }
