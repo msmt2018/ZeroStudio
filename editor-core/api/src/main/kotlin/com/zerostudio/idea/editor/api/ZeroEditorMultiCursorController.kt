@@ -347,9 +347,8 @@ class ZeroEditorMultiCursorController(
             boundContent?.removeContentListener(this)
             boundContent = null
             pendingMutation = null
-            val hadCursors = cursors.isNotEmpty()
             cursors.clear()
-            if (hadCursors) markCursorsChanged()
+            notificationPending = false
         }
     }
 
