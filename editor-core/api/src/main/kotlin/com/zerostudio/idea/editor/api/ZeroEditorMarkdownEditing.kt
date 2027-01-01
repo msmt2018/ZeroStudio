@@ -77,7 +77,7 @@ internal object ZeroEditorMarkdownPrefix {
     private val task = Regex("^\\[([ xX])\\](\\s+)(.*)$")
 
     fun isSingleLineBreak(value: String): Boolean =
-        value == "\\n" || value == "\\r" || value == "\\r\\n"
+        value == "\n" || value == "\r" || value == "\r\n"
 
     fun parse(line: String): Continuation? {
         unordered.matchEntire(line)?.let { match ->
