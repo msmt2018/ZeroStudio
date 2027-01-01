@@ -84,6 +84,48 @@ class ZeroEditorMultiCursorActionProviderTest {
     }
 
     @Test
+    fun snapshotRejectsCapabilitiesWithoutAnEnabledEditor() {
+        val enabledWithoutEditor = runCatching {
+            ZeroEditorMultiCursorActionSnapshot(
+                editorAvailable = false,
+                multiCursorEnabled = true,
+                canAddAbove = false,
+                canAddBelow = false,
+                canAddNextOccurrence = false,
+                hasSecondaryCursors = false,
+                canManageCursors = false,
+            )
+        }
+
+        val capabilityWithoutEnablement = runCatching {
+            ZeroEditorMultiCursorActionSnapshot(
+                editorAvailable = true,
+                multiCursorEnabled = false,
+                canAddAbove = true,
+                canAddBelow = false,
+                canAddNextOccurrence = false,
+                hasSecondaryCursors = false,
+                canManageCursors = false,
+            )
+        }
+
+        assertTrue(enabledWithoutEditor.isFailure)
+        assertTrue(capabilityWithoutEnablement.isFailure)
+    }
+
+    @Test
+    fun executeRejectsMismatchedActionIdWithoutCallingGateway() = runBlocking {
+        val gateway = FakeGateway()
+        val handler = ZeroEditorMultiCursorActionProvider(gateway).actions().first()
+        val otherActionId = ZeroEditorMultiCursorActionIds.ADD_CURSOR_BELOW
+
+        val result = handler.execute(request(otherActionId, context()))
+
+        assertTrue(result is ActionResult.Failure)
+        assertEquals(0, gateway.executeCount)
+    }
+
+    @Test
     fun executeDelegatesToGatewayWithExactOperationAndContext() = runBlocking {
         val gateway = FakeGateway(result = ActionResult.Success())
         val handler = ZeroEditorMultiCursorActionProvider(gateway).actions()
