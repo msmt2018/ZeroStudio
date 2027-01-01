@@ -390,12 +390,17 @@ public class Content implements CharSequence {
      * @param text   The text you want to insert at the position
      */
     public void insert(int line, int column, CharSequence text) {
+        boolean completed = false;
         lock(true);
-        documentVersion.getAndIncrement();
         try {
+            documentVersion.getAndIncrement();
             insertInternal(line, column, text);
+            completed = true;
         } finally {
             unlock(true);
+        }
+        if (completed) {
+            dispatchAfterModification();
         }
     }
 
@@ -464,18 +469,23 @@ public class Content implements CharSequence {
      * @param end   End position in content
      */
     public void delete(int start, int end) {
+        boolean completed = false;
         lock(true);
-        checkIndex(start, CHECK_TYPE_CURSOR);
-        checkIndex(end, CHECK_TYPE_CURSOR);
-        documentVersion.getAndIncrement();
         try {
+            checkIndex(start, CHECK_TYPE_CURSOR);
+            checkIndex(end, CHECK_TYPE_CURSOR);
+            documentVersion.getAndIncrement();
             CharPosition startPos = getIndexer().getCharPosition(start);
             CharPosition endPos = getIndexer().getCharPosition(end);
             if (start != end) {
                 deleteInternal(startPos.line, startPos.column, endPos.line, endPos.column);
             }
+            completed = true;
         } finally {
             unlock(true);
+        }
+        if (completed) {
+            dispatchAfterModification();
         }
     }
 
@@ -488,12 +498,17 @@ public class Content implements CharSequence {
      * @param columnOnEndLine   The end column position
      */
     public void delete(int startLine, int columnOnStartLine, int endLine, int columnOnEndLine) {
+        boolean completed = false;
         lock(true);
-        documentVersion.getAndIncrement();
         try {
+            documentVersion.getAndIncrement();
             deleteInternal(startLine, columnOnStartLine, endLine, columnOnEndLine);
+            completed = true;
         } finally {
             unlock(true);
+        }
+        if (completed) {
+            dispatchAfterModification();
         }
     }
 
@@ -597,14 +612,19 @@ public class Content implements CharSequence {
         if (text == null) {
             throw new IllegalArgumentException("text can not be null");
         }
+        boolean completed = false;
         lock(true);
-        documentVersion.getAndIncrement();
         try {
+            documentVersion.getAndIncrement();
             this.dispatchBeforeReplace();
             deleteInternal(startLine, columnOnStartLine, endLine, columnOnEndLine);
             insertInternal(startLine, columnOnStartLine, text);
+            completed = true;
         } finally {
             unlock(true);
+        }
+        if (completed) {
+            dispatchAfterModification();
         }
     }
 
@@ -1088,6 +1108,12 @@ public class Content implements CharSequence {
         undoManager.beforeModification(this);
         for (ContentListener lis : contentListeners) {
             lis.beforeModification(this);
+        }
+    }
+
+    private void dispatchAfterModification() {
+        for (ContentListener lis : contentListeners) {
+            lis.afterModification(this);
         }
     }
 
