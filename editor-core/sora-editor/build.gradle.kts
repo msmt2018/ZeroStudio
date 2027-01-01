@@ -54,10 +54,10 @@ android {
 dependencies {
     api(libs.androidx.annotation)
     implementation(libs.androidx.collection)
-    implementation(libs.kotlin.stdlib)
-    testImplementation(libs.junit)
+    implementation(libs.org.jetbrains.kotlin.stdlib)
+    testImplementation(libs.tests.junit)
     testImplementation(libs.tests.google.truth)
     testImplementation(libs.tests.robolectric)
-    androidTestImplementation(libs.androidx.test.junit)
-    androidTestImplementation(libs.androidx.test.espresso)
+    androidTestImplementation(libs.tests.androidx.junit)
+    androidTestImplementation(libs.tests.androidx.espresso.core)
 }
