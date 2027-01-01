@@ -20,6 +20,7 @@ on:
       - main
     paths:
       - "editor-core/api/**"
+      - "editor-core/application/**"
       - "editor-core/sora-editor/**"
       - "core/actions/**"
       - "gradle/**"
@@ -77,5 +78,6 @@ jobs:
           ./gradlew \
             :editor-core:api:testDebugUnitTest \
             :editor-core:api:assembleDebug \
+            :editor-core:application:testDebugUnitTest \
             :editor-core:application:assembleDebug \
             --no-daemon --stacktrace
