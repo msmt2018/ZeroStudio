@@ -2,6 +2,8 @@ package com.zerostudio.idea.editor.api
 
 import android.os.Looper
 import android.view.View
+import io.github.rosemoe.sora.event.LayoutStateChangeEvent
+import java.util.concurrent.atomic.AtomicBoolean
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -37,19 +39,33 @@ class ZeroEditorFoldingLayoutSoftWrapTest {
             editor.layout(0, 0, width, height)
             assertEquals(width, editor.width)
 
-            // Force a fresh WordwrapLayout after the viewport has a stable non-zero width.
-            editor.setWordwrap(true, false, true)
-            assertTrue("Wordwrap must be enabled for the fixture", editor.isWordwrap)
-            // The row table is installed only after the asynchronous layout task posts
-            // its lifecycle callback. Wait for that completion signal first so a failed
-            // worker/callback is distinguishable from a valid one-row result.
-            awaitCondition("WordwrapLayout analysis did not complete") {
-                editor.isEditable
+            // Listen before enabling word-wrap so the test observes this layout's actual
+            // busy -> idle lifecycle, rather than an unrelated editor property.
+            val observedBusy = AtomicBoolean(false)
+            val observedIdleAfterBusy = AtomicBoolean(false)
+            val layoutStateReceipt = editor.subscribeEvent(
+                LayoutStateChangeEvent::class.java,
+            ) { event, _ ->
+                if (event.isLayoutBusy) {
+                    observedBusy.set(true)
+                } else if (observedBusy.get()) {
+                    observedIdleAfterBusy.set(true)
+                }
             }
-            assertTrue(
-                "WordwrapLayout completed without producing wrapped rows",
-                editor.layout.getRowCountForLine(1) > 1,
-            )
+
+            try {
+                editor.setWordwrap(true, false, true)
+                assertTrue("Wordwrap must be enabled for the fixture", editor.isWordwrap)
+                awaitCondition("WordwrapLayout analysis did not complete") {
+                    observedBusy.get() && observedIdleAfterBusy.get()
+                }
+                assertTrue(
+                    "WordwrapLayout completed without producing wrapped rows",
+                    editor.layout.getRowCountForLine(1) > 1,
+                )
+            } finally {
+                layoutStateReceipt.unsubscribe()
+            }
 
             val initialLayout = editor.layout
             val hiddenLineRows = initialLayout.getRowCountForLine(1)
