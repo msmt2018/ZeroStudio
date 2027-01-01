@@ -146,6 +146,83 @@ class ZeroEditorMultiCursorControllerTest {
     }
 
     @Test
+    fun secondaryCursorCanTransitionBetweenCollapsedAndSelectedStates() {
+        val content = Content("abcdefghij")
+        val controller = controller(content)
+        try {
+            val secondary = controller.addCursorAt(2)!!
+
+            assertTrue(controller.setSelection(secondary.id, 4, 7))
+            assertEquals(
+                listOf(ZeroEditorSelectionRange(secondary.id, 4, 7)),
+                controller.selectionRanges(content),
+            )
+
+            assertTrue(controller.setCursorPosition(secondary.id, 9))
+            assertTrue(controller.selectionRanges(content)!!.isEmpty())
+            assertEquals(9, controller.snapshot().single().index)
+        } finally {
+            controller.close()
+        }
+    }
+
+    @Test
+    fun secondarySelectionMutationRejectsPrimaryAndOtherSecondaryCollisions() {
+        val content = Content("abcdefghijkl")
+        content.cursor.setLeft(0, 1)
+        content.cursor.setRight(0, 3)
+        val controller = controller(content)
+        try {
+            val first = controller.addCursorAt(6)!!
+            val second = controller.addCursorAt(10)!!
+
+            assertFalse(controller.setSelection(first.id, 2, 5))
+            assertFalse(controller.setSelection(first.id, 5, 11))
+            assertFalse(controller.setCursorPosition(second.id, 2))
+            assertFalse(controller.setCursorPosition(second.id, 6))
+
+            assertTrue(controller.selectionRanges(content)!!.isEmpty())
+            assertEquals(listOf(6, 10), controller.snapshot().map { it.index })
+        } finally {
+            controller.close()
+        }
+    }
+
+    @Test
+    fun secondarySelectionMutationTracksLaterDocumentEdits() {
+        val content = Content("abcdefghijkl")
+        val controller = controller(content)
+        try {
+            val secondary = controller.addCursorAt(2)!!
+            assertTrue(controller.setSelection(secondary.id, 5, 8))
+
+            content.insert(0, 1, "XYZ")
+            val mapped = controller.selectionRanges(content)!!.single()
+            assertEquals(8, mapped.startIndex)
+            assertEquals(11, mapped.endIndex)
+
+            content.delete(0, 0, 0, 4)
+            val collapsed = controller.selectionRanges(content)!!.single()
+            assertEquals(4, collapsed.startIndex)
+            assertEquals(7, collapsed.endIndex)
+        } finally {
+            controller.close()
+        }
+    }
+
+    @Test
+    fun secondaryCursorMutationReturnsFalseForUnknownId() {
+        val content = Content("abcdef")
+        val controller = controller(content)
+        try {
+            assertFalse(controller.setSelection(999L, 1, 3))
+            assertFalse(controller.setCursorPosition(999L, 2))
+        } finally {
+            controller.close()
+        }
+    }
+
+    @Test
     fun secondarySelectionTracksInsertionsBeforeBothEndpoints() {
         val content = Content("abcdefgh")
         val controller = controller(content)
