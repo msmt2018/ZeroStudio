@@ -218,7 +218,7 @@ class ZeroEditor : CodeEditor {
                 if (Looper.myLooper() == Looper.getMainLooper()) {
                     refresh()
                 } else {
-                    post(refresh)
+                    post { refresh() }
                 }
             }
         }
