@@ -90,7 +90,7 @@ class ZeroEditorMultiCursorController(
         val cursor = ZeroEditorCursor(content).apply { set(position.line, position.column) }
         val tracked = TrackedCursor(nextId.getAndIncrement(), cursor)
         cursors += tracked
-        onCursorsChanged()
+        markCursorsChanged()
         snapshotOf(tracked)
     }
 
@@ -121,7 +121,7 @@ class ZeroEditorMultiCursorController(
         }
         val tracked = TrackedCursor(nextId.getAndIncrement(), cursor)
         cursors += tracked
-        onCursorsChanged()
+        markCursorsChanged()
         snapshotOf(tracked)
     }
 
@@ -141,7 +141,7 @@ class ZeroEditorMultiCursorController(
         val index = cursors.indexOfFirst { it.id == id }
         if (index < 0) return@withControllerLock false
         cursors.removeAt(index)
-        onCursorsChanged()
+        markCursorsChanged()
         true
     }
 
@@ -152,7 +152,7 @@ class ZeroEditorMultiCursorController(
         val hadCursors = cursors.isNotEmpty()
         cursors.clear()
         pendingMutation = null
-        if (hadCursors) onCursorsChanged()
+        if (hadCursors) markCursorsChanged()
     }
 
     /** Returns an immutable, document-order snapshot of all secondary cursors. */
@@ -230,7 +230,7 @@ class ZeroEditorMultiCursorController(
         val end = content.indexer.getCharPosition(endIndex)
         target.cursor.setLeft(start.line, start.column)
         target.cursor.setRight(end.line, end.column)
-        onCursorsChanged()
+        markCursorsChanged()
         true
     }
 
@@ -262,7 +262,7 @@ class ZeroEditorMultiCursorController(
 
         val position = content.indexer.getCharPosition(index)
         target.cursor.set(position.line, position.column)
-        onCursorsChanged()
+        markCursorsChanged()
         true
     }
 
@@ -272,9 +272,10 @@ class ZeroEditorMultiCursorController(
             pendingMutation = null
             if (cursors.isNotEmpty()) {
                 cursors.clear()
-                onCursorsChanged()
+                markCursorsChanged()
             }
         }
+        flushPendingNotification()
     }
 
     override fun beforeModification(content: Content) {
@@ -306,6 +307,7 @@ class ZeroEditorMultiCursorController(
             }
             pendingMutation = null
         }
+        flushPendingNotification()
     }
 
     override fun afterDelete(
@@ -331,6 +333,7 @@ class ZeroEditorMultiCursorController(
             }
             pendingMutation = null
         }
+        flushPendingNotification()
     }
 
     override fun close() {
@@ -342,7 +345,7 @@ class ZeroEditorMultiCursorController(
             pendingMutation = null
             val hadCursors = cursors.isNotEmpty()
             cursors.clear()
-            if (hadCursors) onCursorsChanged()
+            if (hadCursors) markCursorsChanged()
         }
     }
 
@@ -356,7 +359,7 @@ class ZeroEditorMultiCursorController(
             pendingMutation = null
             boundContent = current
             current.addContentListener(this)
-            if (hadCursors) onCursorsChanged()
+            if (hadCursors) markCursorsChanged()
         }
         return current
     }
@@ -377,7 +380,7 @@ class ZeroEditorMultiCursorController(
             tracked.cursor.setLeft(leftPosition.line, leftPosition.column)
             tracked.cursor.setRight(rightPosition.line, rightPosition.column)
         }
-        if (pending.cursorOffsets.isNotEmpty()) onCursorsChanged()
+        if (pending.cursorOffsets.isNotEmpty()) markCursorsChanged()
     }
 
     private fun offsetAt(lineStarts: IntArray, line: Int, column: Int): Int {
@@ -413,6 +416,25 @@ class ZeroEditorMultiCursorController(
     private fun cursorPositionOverlapsRange(index: Int, rangeStart: Int, rangeEnd: Int): Boolean =
         if (rangeStart == rangeEnd) index == rangeStart else index >= rangeStart && index < rangeEnd
 
+    private var notificationPending = false
+
+    private fun markCursorsChanged() {
+        notificationPending = true
+    }
+
+    /** Calls the host only after releasing the controller state lock. */
+    private fun flushPendingNotification() {
+        val shouldNotify = synchronized(lock) {
+            if (!notificationPending) {
+                false
+            } else {
+                notificationPending = false
+                true
+            }
+        }
+        if (shouldNotify) onCursorsChanged()
+    }
+
     private data class LockedResult<T>(val value: T)
 
     /**
@@ -428,9 +450,11 @@ class ZeroEditorMultiCursorController(
             val content = contentProvider()
             val result = content.runWithWriteLock(
                 Supplier {
-                    synchronized(lock) {
+                    val lockedResult = synchronized(lock) {
                         if (contentProvider() !== content) null else LockedResult(block())
                     }
+                    if (lockedResult != null) flushPendingNotification()
+                    lockedResult
                 }
             )
             if (result != null) return result.value
