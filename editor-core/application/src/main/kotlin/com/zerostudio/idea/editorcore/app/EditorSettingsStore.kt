@@ -3,6 +3,7 @@ package com.zerostudio.idea.editorcore.app
 import android.content.Context
 import com.zerostudio.idea.editor.api.ZeroEditorSettings
 import com.zerostudio.idea.editor.api.ZeroEditorLineEnding
+import com.zerostudio.idea.editor.api.ZeroEditorMultiCursorSettings
 
 /**
  * Persists the Activity's editor-wide preferences.
@@ -47,6 +48,13 @@ internal class EditorSettingsStore(context: Context) {
         }.getOrDefault(ZeroEditorLineEnding.LF),
         insertFinalNewline = preferences.getBoolean(KEY_FINAL_NEWLINE, false),
         trimTrailingWhitespace = preferences.getBoolean(KEY_TRIM_TRAILING, false),
+        multiCursor = ZeroEditorMultiCursorSettings(
+            enabled = preferences.getBoolean(KEY_MULTI_CURSOR_ENABLED, false),
+            maximumCursorCount = preferences.getInt(KEY_MULTI_CURSOR_LIMIT, 32).coerceIn(
+                ZeroEditorMultiCursorSettings.MINIMUM_CURSOR_COUNT,
+                ZeroEditorMultiCursorSettings.MAXIMUM_CURSOR_COUNT,
+            ),
+        ),
     )
 
     fun save(settings: ZeroEditorSettings) {
@@ -74,6 +82,8 @@ internal class EditorSettingsStore(context: Context) {
             .putString(KEY_LINE_ENDING, settings.lineEnding.name)
             .putBoolean(KEY_FINAL_NEWLINE, settings.insertFinalNewline)
             .putBoolean(KEY_TRIM_TRAILING, settings.trimTrailingWhitespace)
+            .putBoolean(KEY_MULTI_CURSOR_ENABLED, settings.multiCursor.enabled)
+            .putInt(KEY_MULTI_CURSOR_LIMIT, settings.multiCursor.maximumCursorCount)
             .apply()
     }
 
@@ -102,5 +112,7 @@ internal class EditorSettingsStore(context: Context) {
         const val KEY_LINE_ENDING = "line_ending"
         const val KEY_FINAL_NEWLINE = "final_newline"
         const val KEY_TRIM_TRAILING = "trim_trailing_whitespace"
+        const val KEY_MULTI_CURSOR_ENABLED = "multi_cursor_enabled"
+        const val KEY_MULTI_CURSOR_LIMIT = "multi_cursor_limit"
     }
 }
