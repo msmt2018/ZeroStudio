@@ -39,7 +39,7 @@ class ZeroEditorMultiCursorControllerTest {
             assertEquals(6, controller.cursor(after.id)!!.right)
             assertEquals(2, controller.cursor(inside.id)!!.right)
 
-            content.delete(0, 1, 0, 4)
+            content.delete(0, 1, 0, 7)
             assertEquals(1, controller.cursor(after.id)!!.right)
             assertEquals(1, controller.cursor(inside.id)!!.right)
         } finally {
@@ -52,12 +52,12 @@ class ZeroEditorMultiCursorControllerTest {
         val content = Content("abcd\nef")
         val controller = controller(content)
         try {
-            val cursor = controller.addCursorAt(1, 1)!!
+            val cursor = controller.addCursorAt(0, 3)!!
             content.insert(0, 2, "X\nY")
             val mapped = controller.snapshot().single()
             assertEquals(1, mapped.line)
             assertEquals(2, mapped.column)
-            assertEquals(5, mapped.index)
+            assertEquals(6, mapped.index)
             assertEquals(cursor.id, mapped.id)
         } finally {
             controller.close()
