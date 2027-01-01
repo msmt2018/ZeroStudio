@@ -35,7 +35,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -113,9 +112,7 @@ internal class IdeState : Closeable {
     var openFileConsumedRequest by mutableStateOf(0)
     var saveFileRequest by mutableStateOf(0)
     var saveFileConsumedRequest by mutableStateOf(0)
-    var engineRunRequest by mutableStateOf(0)
-    var engineConsumedRunRequest by mutableStateOf(0)
-    var engineReport by mutableStateOf("当前文档由 Sora Content 管理，编辑、撤销和布局均由 ZeroEditor 提供。")
+    var editorReport by mutableStateOf("当前文档由 Sora Content 管理，编辑、撤销和布局均由 ZeroEditor 提供。")
     var currentEditor by mutableStateOf<ZeroEditor?>(null)
         private set
     private var activeEditorKey by mutableStateOf<String?>(null)
@@ -484,7 +481,7 @@ private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
                     }
                     when (state.bottomTool) {
                         BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
-                        BottomTool.EDITOR -> Text(state.engineReport, style = MaterialTheme.typography.bodySmall)
+                        BottomTool.EDITOR -> Text(state.editorReport, style = MaterialTheme.typography.bodySmall)
                         else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
                     }
                 }
