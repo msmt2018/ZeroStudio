@@ -2,6 +2,7 @@ package com.zerostudio.idea.editorcore.app
 
 import android.content.Context
 import com.zerostudio.idea.editor.api.ZeroEditorSettings
+import com.zerostudio.idea.editor.api.ZeroEditorLineEnding
 
 /**
  * Persists the Activity's editor-wide preferences.
@@ -28,6 +29,11 @@ internal class EditorSettingsStore(context: Context) {
         highlightCurrentLine = preferences.getBoolean(KEY_CURRENT_LINE, true),
         highlightBracketPairs = preferences.getBoolean(KEY_BRACKET_PAIRS, true),
         cursorAnimation = preferences.getBoolean(KEY_CURSOR_ANIMATION, true),
+        lineEnding = runCatching {
+            ZeroEditorLineEnding.valueOf(preferences.getString(KEY_LINE_ENDING, ZeroEditorLineEnding.LF.name) ?: ZeroEditorLineEnding.LF.name)
+        }.getOrDefault(ZeroEditorLineEnding.LF),
+        insertFinalNewline = preferences.getBoolean(KEY_FINAL_NEWLINE, false),
+        trimTrailingWhitespace = preferences.getBoolean(KEY_TRIM_TRAILING, false),
     )
 
     fun save(settings: ZeroEditorSettings) {
@@ -44,6 +50,9 @@ internal class EditorSettingsStore(context: Context) {
             .putBoolean(KEY_CURRENT_LINE, settings.highlightCurrentLine ?: true)
             .putBoolean(KEY_BRACKET_PAIRS, settings.highlightBracketPairs ?: true)
             .putBoolean(KEY_CURSOR_ANIMATION, settings.cursorAnimation)
+            .putString(KEY_LINE_ENDING, settings.lineEnding.name)
+            .putBoolean(KEY_FINAL_NEWLINE, settings.insertFinalNewline)
+            .putBoolean(KEY_TRIM_TRAILING, settings.trimTrailingWhitespace)
             .apply()
     }
 
@@ -61,5 +70,8 @@ internal class EditorSettingsStore(context: Context) {
         const val KEY_CURRENT_LINE = "current_line"
         const val KEY_BRACKET_PAIRS = "bracket_pairs"
         const val KEY_CURSOR_ANIMATION = "cursor_animation"
+        const val KEY_LINE_ENDING = "line_ending"
+        const val KEY_FINAL_NEWLINE = "final_newline"
+        const val KEY_TRIM_TRAILING = "trim_trailing_whitespace"
     }
 }
