@@ -367,7 +367,7 @@ internal class IdeState : Closeable {
         return updated
     }
 
-    fun markSaved(file: IdeFile, text: String, savedRevision: Long) {
+    fun markSaved(file: IdeFile, text: String, savedRevision: Long, byteCount: Int) {
         if (revisionFor(file) == savedRevision) {
             val activeEditor = editorFor(file)
             if (activeEditor == null) {
@@ -381,7 +381,7 @@ internal class IdeState : Closeable {
         } else {
             dirtyKeys.add(file.key)
         }
-        statusMessage = "已保存 ${file.name}（${text.toByteArray(Charsets.UTF_8).size} B）"
+        statusMessage = "已保存 ${file.name}（${byteCount} B）"
     }
 
     override fun close() {
@@ -603,12 +603,14 @@ private suspend fun saveActiveDocument(context: android.content.Context, state: 
     val savedRevision = state.revisionFor(file)
     state.statusMessage = "正在保存 ${file.name}…"
     try {
-        withContext(Dispatchers.IO) {
+        val byteCount = withContext(Dispatchers.IO) {
+            val bytes = text.toByteArray(Charsets.UTF_8)
             context.contentResolver.openOutputStream(uri, "wt")?.use { output ->
-                output.write(text.toByteArray(Charsets.UTF_8))
+                output.write(bytes)
             } ?: error("无法写入目标文件")
+            bytes.size
         }
-        state.markSaved(file, text, savedRevision)
+        state.markSaved(file, text, savedRevision, byteCount)
     } catch (cancelled: kotlinx.coroutines.CancellationException) {
         throw cancelled
     } catch (failure: Throwable) {
