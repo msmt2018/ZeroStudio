@@ -1113,8 +1113,13 @@ public class Content implements CharSequence {
         }
     }
 
+    private boolean isWriteLockedByCurrentThread() {
+        return lock instanceof ReentrantReadWriteLock
+                && ((ReentrantReadWriteLock) lock).isWriteLockedByCurrentThread();
+    }
+
     private void dispatchAfterModification() {
-        if (lock != null && lock.isWriteLockedByCurrentThread()) {
+        if (isWriteLockedByCurrentThread()) {
             pendingAfterModification = true;
             return;
         }
