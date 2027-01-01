@@ -54,6 +54,14 @@ class ZeroEditor : CodeEditor {
     private var zeroTextActionWindow: ZeroEditorTextActionWindow? = null
     private var colorPreviewProvider: ZeroEditorColorPreviewProvider? = null
 
+    val editingActions: ZeroEditorEditingActions by lazy(LazyThreadSafetyMode.NONE) {
+        ZeroEditorEditingActions(this)
+    }
+
+    val searchController: ZeroEditorSearchController by lazy(LazyThreadSafetyMode.NONE) {
+        ZeroEditorSearchController(this)
+    }
+
     var lineEnding: ZeroEditorLineEnding = ZeroEditorLineEnding.LF
         private set
 
@@ -446,6 +454,9 @@ class ZeroEditor : CodeEditor {
         zeroTextActionWindow = null
         colorPreviewProvider?.dispose()
         colorPreviewProvider = null
+        if (this::searchController.isInitialized) {
+            searchController.stop()
+        }
         super.release()
     }
 
