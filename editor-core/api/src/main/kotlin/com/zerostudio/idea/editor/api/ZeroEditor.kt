@@ -51,6 +51,7 @@ class ZeroEditor : CodeEditor {
     private val lifecycleScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val released = AtomicBoolean(false)
     private var zeroTextActionWindow: ZeroEditorTextActionWindow? = null
+    private var colorPreviewProvider: ZeroEditorColorPreviewProvider? = null
 
     var lineEnding: ZeroEditorLineEnding = ZeroEditorLineEnding.LF
         private set
@@ -279,6 +280,33 @@ class ZeroEditor : CodeEditor {
     }
 
     /**
+     * Enables or disables local hexadecimal color previews.
+     *
+     * [hasNativeColorHints] should return true when the active language integration supplies
+     * semantic color inlays, preventing duplicate previews. The callback must be non-blocking.
+     */
+    fun setColorPreviewsEnabled(
+        enabled: Boolean,
+        hasNativeColorHints: () -> Boolean = { false },
+    ) {
+        check(!released.get()) { "ZeroEditor has already been released" }
+        if (!enabled) {
+            colorPreviewProvider?.dispose()
+            colorPreviewProvider = null
+            return
+        }
+        if (colorPreviewProvider == null) {
+            colorPreviewProvider = ZeroEditorColorPreviewProvider(
+                editor = this,
+                isEnabled = { !released.get() },
+                hasNativeColorHints = hasNativeColorHints,
+            )
+        } else {
+            colorPreviewProvider?.requestUpdate()
+        }
+    }
+
+    /**
      * Adds a product action to Sora's native text-selection popup.
      * The popup and action buttons are owned by this editor instance.
      */
@@ -351,6 +379,8 @@ class ZeroEditor : CodeEditor {
         lifecycleScope.cancel()
         zeroTextActionWindow?.clearActions()
         zeroTextActionWindow = null
+        colorPreviewProvider?.dispose()
+        colorPreviewProvider = null
         super.release()
     }
 
