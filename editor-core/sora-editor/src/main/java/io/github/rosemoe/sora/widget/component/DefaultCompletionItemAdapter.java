@@ -30,7 +30,7 @@ import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.TextView;
 
-import com.zerostudio.idea.editorcore.sora.R;
+import io.github.rosemoe.sora.R;
 import io.github.rosemoe.sora.graphics.Paint;
 import io.github.rosemoe.sora.widget.schemes.EditorColorScheme;
 

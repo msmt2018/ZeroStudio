@@ -35,7 +35,7 @@ import android.widget.ImageButton;
 
 import androidx.annotation.NonNull;
 
-import com.zerostudio.idea.editorcore.sora.R;
+import io.github.rosemoe.sora.R;
 import io.github.rosemoe.sora.event.ColorSchemeUpdateEvent;
 import io.github.rosemoe.sora.event.DragSelectStopEvent;
 import io.github.rosemoe.sora.event.EditorFocusChangeEvent;

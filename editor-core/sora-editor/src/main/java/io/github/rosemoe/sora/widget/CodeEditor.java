@@ -84,7 +84,7 @@ import java.util.Map;
 import java.util.Objects;
 
 import io.github.rosemoe.sora.I18nConfig;
-import com.zerostudio.idea.editorcore.sora.R;
+import io.github.rosemoe.sora.R;
 import io.github.rosemoe.sora.annotations.UnsupportedUserUsage;
 import io.github.rosemoe.sora.event.BuildEditorInfoEvent;
 import io.github.rosemoe.sora.event.ColorSchemeUpdateEvent;
@@ -2273,7 +2273,11 @@ public class CodeEditor extends View implements ContentListener, Formatter.Forma
         }
         if (yOffset > getHeight() + currFinalY) {
             // bottom invisible
-            targetY = yOffset - getHeight() + getRowHeight() * 1f;
+            // ensure it is not out of viewport or covered by sticky lines after scrolling
+            int maxBottomMargin = Math.max(0, getHeight() - getRowHeight() * (1 + topLines));
+            float bottomMargin = Math.min(maxBottomMargin,
+                    getRowHeight() * Math.max(0, props.bottomCursorMarginRows));
+            targetY = yOffset - getHeight() + bottomMargin;
         }
         float charWidth = column == 0 ? 0 : getTextPaint().measureText("a");
         if (xOffset < currFinalX + (pinLineNumber ? measureTextRegionOffset() : 0)) {

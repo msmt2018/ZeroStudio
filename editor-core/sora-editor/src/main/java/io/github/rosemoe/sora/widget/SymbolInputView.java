@@ -32,7 +32,7 @@ import android.widget.LinearLayout;
 
 import androidx.annotation.NonNull;
 
-import com.zerostudio.idea.editorcore.sora.R;
+import io.github.rosemoe.sora.R;
 
 /**
  * A simple symbol input view implementation for editor.
