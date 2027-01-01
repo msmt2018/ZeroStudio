@@ -536,8 +536,31 @@ private fun readBoundedUtf8(input: java.io.InputStream): String {
     return output.toString(Charsets.UTF_8.name())
 }
 
+private fun normalizeEditorBeforeSave(editor: ZeroEditor, settings: ZeroEditorSettings) {
+    val content = editor.text
+    val original = content.toString()
+    val normalized = EditorDocumentSaveNormalizer.normalize(original, settings)
+    if (normalized == original) return
+
+    val selection = editor.cursorRange
+    val startIndex = selection.startIndex.coerceIn(0, content.length)
+    val endIndex = selection.endIndex.coerceIn(startIndex, content.length)
+    content.beginBatchEdit()
+    try {
+        content.replace(0, content.length, normalized)
+    } finally {
+        content.endBatchEdit()
+    }
+    val start = content.indexer.getCharPosition(startIndex.coerceAtMost(content.length))
+    val end = content.indexer.getCharPosition(endIndex.coerceAtMost(content.length))
+    editor.setSelectionRegion(start.line, start.column, end.line, end.column)
+}
+
 private suspend fun saveActiveDocument(context: android.content.Context, state: IdeState) {
     val file = state.current
+    state.editorFor(file)?.let { editor ->
+        normalizeEditorBeforeSave(editor, state.editorSettings)
+    }
     val text = state.editorFor(file)?.text?.toString() ?: state.textFor(file)
     val savedRevision = state.revisionFor(file)
     val uri = file.sourceUri
