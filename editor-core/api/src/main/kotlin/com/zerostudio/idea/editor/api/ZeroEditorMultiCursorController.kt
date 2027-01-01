@@ -3,6 +3,7 @@ package com.zerostudio.idea.editor.api
 import io.github.rosemoe.sora.text.Content
 import io.github.rosemoe.sora.text.ContentListener
 import java.util.concurrent.atomic.AtomicLong
+import java.util.function.Supplier
 
 /** Immutable description of one secondary, collapsed cursor. */
 data class ZeroEditorCursorSnapshot(
@@ -66,7 +67,7 @@ class ZeroEditorMultiCursorController(
     private var closed = false
 
     /** Adds a collapsed secondary cursor at an absolute UTF-16 document index. */
-    fun addCursorAt(index: Int): ZeroEditorCursorSnapshot? = synchronized(lock) {
+    fun addCursorAt(index: Int): ZeroEditorCursorSnapshot? = withControllerLock {
         checkOpen()
         val content = ensureBound()
         val settings = settingsProvider()
@@ -265,13 +266,6 @@ class ZeroEditorMultiCursorController(
         true
     }
 
-    /** Returns the live Sora cursor for advanced integrations; callers must not bypass this controller's invariants. */
-    fun cursor(id: Long): ZeroEditorCursor? = synchronized(lock) {
-        checkOpen()
-        ensureBound()
-        cursors.firstOrNull { it.id == id }?.cursor
-    }
-
     override fun beforeReplace(content: Content) {
         synchronized(lock) {
             if (content !== boundContent) return
@@ -340,8 +334,8 @@ class ZeroEditorMultiCursorController(
     }
 
     override fun close() {
-        synchronized(lock) {
-            if (closed) return
+        withControllerLock {
+            if (closed) return@withControllerLock
             closed = true
             boundContent?.removeContentListener(this)
             boundContent = null
@@ -418,6 +412,30 @@ class ZeroEditorMultiCursorController(
 
     private fun cursorPositionOverlapsRange(index: Int, rangeStart: Int, rangeEnd: Int): Boolean =
         if (rangeStart == rangeEnd) index == rangeStart else index >= rangeStart && index < rangeEnd
+
+    private data class LockedResult<T>(val value: T)
+
+    /**
+     * Acquires the current document write lock before the controller state lock.
+     *
+     * Content dispatches listeners while holding its write lock. Using the same order here
+     * prevents a writer from waiting for the controller while a controller operation waits
+     * for that writer. If the host swaps the document while the lock is being acquired, retry
+     * against the newly published instance.
+     */
+    private inline fun <T> withControllerLock(block: () -> T): T {
+        while (true) {
+            val content = contentProvider()
+            val result = content.runWithWriteLock(
+                Supplier {
+                    synchronized(lock) {
+                        if (contentProvider() !== content) null else LockedResult(block())
+                    }
+                }
+            )
+            if (result != null) return result.value
+        }
+    }
 
     private fun checkOpen() {
         check(!closed) { "ZeroEditorMultiCursorController is closed" }
