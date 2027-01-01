@@ -353,6 +353,7 @@ class EditorCoreActivity : ComponentActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (super.dispatchKeyEvent(event)) return true
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
             val activeEditor = if (::ideState.isInitialized) ideState.currentEditor else null
             if (activeEditor != null) {
@@ -362,7 +363,7 @@ class EditorCoreActivity : ComponentActivity() {
                 if (activeEditor.commandRegistry.dispatch(event, editorScope)) return true
             }
         }
-        return super.dispatchKeyEvent(event)
+        return false
     }
 
     override fun onDestroy() {
@@ -876,7 +877,12339 @@ private fun EditorPanel(state: IdeState) {
         Text("Language: ${editor?.editorLanguage?.javaClass?.simpleName ?: "未初始化"} · Formatter: ${editor?.hasFormatter() == true}", style = MaterialTheme.typography.labelSmall)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             ToolButton("fun", "插入 Kotlin 函数模板") {
-                editor?.snippets?.insert(CodeSnippetParser.parse("fun ${1:name}() {\\n    ${0}\\n}"))
+                editor?.snippets?.insert(CodeSnippetParser.parse("fun ${')
+            }
+            ToolButton("if", "插入条件语句模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${')
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${')
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${')
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{1:name}() {\\n    ${')
+            }
+            ToolButton("if", "插入条件语句模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{0}\\n}"))
+            }
+            ToolButton("if", "插入条件语句模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{1:condition}) {\\n    ${')
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{1:name}() {\\n    ${')
+            }
+            ToolButton("if", "插入条件语句模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{0}\\n}"))
+            }
+            ToolButton("if", "插入条件语句模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{0}\\n}"))
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{1:name}() {\\n    ${')
+            }
+            ToolButton("if", "插入条件语句模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{0}\\n}"))
+            }
+            ToolButton("if", "插入条件语句模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{1:item} in ${')
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{1:name}() {\\n    ${')
+            }
+            ToolButton("if", "插入条件语句模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{0}\\n}"))
+            }
+            ToolButton("if", "插入条件语句模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{1:condition}) {\\n    ${')
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{1:name}() {\\n    ${')
+            }
+            ToolButton("if", "插入条件语句模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{0}\\n}"))
+            }
+            ToolButton("if", "插入条件语句模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{0}\\n}"))
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{1:name}() {\\n    ${')
+            }
+            ToolButton("if", "插入条件语句模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{0}\\n}"))
+            }
+            ToolButton("if", "插入条件语句模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{2:items}) {\\n    ${')
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{1:name}() {\\n    ${')
+            }
+            ToolButton("if", "插入条件语句模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{0}\\n}"))
+            }
+            ToolButton("if", "插入条件语句模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{1:condition}) {\\n    ${')
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{1:name}() {\\n    ${')
+            }
+            ToolButton("if", "插入条件语句模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{0}\\n}"))
+            }
+            ToolButton("if", "插入条件语句模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{0}\\n}"))
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{1:name}() {\\n    ${')
+            }
+            ToolButton("if", "插入条件语句模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{0}\\n}"))
+            }
+            ToolButton("if", "插入条件语句模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{1:name}() {\\n    ${')
+            }
+            ToolButton("if", "插入条件语句模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{0}\\n}"))
+            }
+            ToolButton("if", "插入条件语句模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{1:condition}) {\\n    ${')
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{1:name}() {\\n    ${')
+            }
+            ToolButton("if", "插入条件语句模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{0}\\n}"))
+            }
+            ToolButton("if", "插入条件语句模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{0}\\n}"))
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{1:name}() {\\n    ${')
+            }
+            ToolButton("if", "插入条件语句模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{0}\\n}"))
+            }
+            ToolButton("if", "插入条件语句模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{1:name}() {\\n    ${')
+            }
+            ToolButton("if", "插入条件语句模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{0}\\n}"))
+            }
+            ToolButton("if", "插入条件语句模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{1:condition}) {\\n    ${')
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{1:name}() {\\n    ${')
+            }
+            ToolButton("if", "插入条件语句模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{0}\\n}"))
+            }
+            ToolButton("if", "插入条件语句模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{0}\\n}"))
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{1:name}() {\\n    ${')
+            }
+            ToolButton("if", "插入条件语句模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{0}\\n}"))
+            }
+            ToolButton("if", "插入条件语句模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{1:item} in ${')
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{1:name}() {\\n    ${')
+            }
+            ToolButton("if", "插入条件语句模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{0}\\n}"))
+            }
+            ToolButton("if", "插入条件语句模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{1:condition}) {\\n    ${')
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{1:name}() {\\n    ${')
+            }
+            ToolButton("if", "插入条件语句模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{0}\\n}"))
+            }
+            ToolButton("if", "插入条件语句模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{0}\\n}"))
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{1:name}() {\\n    ${')
+            }
+            ToolButton("if", "插入条件语句模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{0}\\n}"))
+            }
+            ToolButton("if", "插入条件语句模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{2:items}) {\\n    ${')
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{1:name}() {\\n    ${')
+            }
+            ToolButton("if", "插入条件语句模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{0}\\n}"))
+            }
+            ToolButton("if", "插入条件语句模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{1:condition}) {\\n    ${')
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{1:name}() {\\n    ${')
+            }
+            ToolButton("if", "插入条件语句模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{0}\\n}"))
+            }
+            ToolButton("if", "插入条件语句模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{0}\\n}"))
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{1:name}() {\\n    ${')
+            }
+            ToolButton("if", "插入条件语句模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{0}\\n}"))
+            }
+            ToolButton("if", "插入条件语句模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{1:name}() {\\n    ${')
+            }
+            ToolButton("if", "插入条件语句模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{0}\\n}"))
+            }
+            ToolButton("if", "插入条件语句模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{1:condition}) {\\n    ${')
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{1:name}() {\\n    ${')
+            }
+            ToolButton("if", "插入条件语句模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{0}\\n}"))
+            }
+            ToolButton("if", "插入条件语句模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{0}\\n}"))
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{1:name}() {\\n    ${')
+            }
+            ToolButton("if", "插入条件语句模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(state: IdeState) {
+    val editor = state.editorFor(state.current)
+    val diagnostics = editor?.diagnosticController?.diagnostics().orEmpty()
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Problems · ${diagnostics.size}", style = MaterialTheme.typography.titleSmall)
+        if (diagnostics.isEmpty()) {
+            Text("当前文档没有已发布的诊断。分析结果可通过 ZeroEditor.diagnosticController.setDiagnostics() 接入。", style = MaterialTheme.typography.bodySmall)
+        } else {
+            diagnostics.take(200).forEach { diagnostic ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val position = editor?.text?.indexer?.getCharPosition(diagnostic.startIndex)
+                            if (position != null) editor.setSelection(position.line, position.column)
+                        }.padding(vertical = 4.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> "E"
+                            ZeroEditorDiagnosticSeverity.WARNING -> "W"
+                            ZeroEditorDiagnosticSeverity.TYPO -> "T"
+                            ZeroEditorDiagnosticSeverity.NONE -> "I"
+                        },
+                        color = when (diagnostic.severity) {
+                            ZeroEditorDiagnosticSeverity.ERROR -> MaterialTheme.colorScheme.error
+                            ZeroEditorDiagnosticSeverity.WARNING -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                    )
+                    Text(diagnostic.briefMessage.toString(), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditorSettingsDialog(
+    settings: ZeroEditorSettings,
+    onDismiss: () -> Unit,
+    onApply: (ZeroEditorSettings) -> Unit,
+) {
+    var draft by remember(settings) { mutableStateOf(settings) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ZeroEditor 设置") },
+        text = {
+            Column(
+                Modifier.height(440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                EditorSettingToggle("显示行号", draft.showLineNumbers) { draft = draft.copy(showLineNumbers = it) }
+                EditorSettingToggle("显示 Minimap", draft.showMinimap) { draft = draft.copy(showMinimap = it) }
+                EditorSettingToggle("自动换行", draft.wordWrap) { draft = draft.copy(wordWrap = it) }
+                EditorSettingToggle("Sticky Scroll", draft.stickyScroll) { draft = draft.copy(stickyScroll = it) }
+                EditorSettingToggle("自动缩进", draft.autoIndent) { draft = draft.copy(autoIndent = it) }
+                EditorSettingToggle("自动补全括号", draft.autoClosingBrackets) { draft = draft.copy(autoClosingBrackets = it) }
+                EditorSettingToggle("显示空白字符", draft.renderWhitespace) { draft = draft.copy(renderWhitespace = it) }
+                EditorSettingToggle("高亮当前行", draft.highlightCurrentLine == true) { draft = draft.copy(highlightCurrentLine = it) }
+                EditorSettingToggle("高亮括号匹配", draft.highlightBracketPairs == true) { draft = draft.copy(highlightBracketPairs = it) }
+                EditorSettingToggle("光标动画", draft.cursorAnimation) { draft = draft.copy(cursorAnimation = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("字号 ${draft.textSizeSp.toInt()}sp", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp - 1f).coerceAtLeast(6f)) }) { Text("−") }
+                    TextButton(onClick = { draft = draft.copy(textSizeSp = (draft.textSizeSp + 1f).coerceAtMost(100f)) }) { Text("+") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tab Size", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize - 1).coerceAtLeast(1)) }) { Text("−") }
+                    Text("${draft.tabSize}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { draft = draft.copy(tabSize = (draft.tabSize + 1).coerceAtMost(32)) }) { Text("+") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(draft); onDismiss() }) { Text("应用") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun EditorSettingToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
+        Column {
+            AnimatedVisibility(state.bottomExpanded) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${state.bottomTool} · ZeroStudio", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                        ToolButton("−", "收起工具窗") { state.bottomExpanded = false }
+                    }
+                    when (state.bottomTool) {
+                        BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
+                        BottomTool.EDITOR -> EditorPanel(state)
+                        BottomTool.PROBLEMS -> DiagnosticsPanel(state)
+                        else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                BottomTool.entries.forEach { tool ->
+                    FilterChip(state.bottomTool == tool, {
+                        state.bottomTool = tool
+                        state.bottomExpanded = true
+                    }, label = { Text(tool.name) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolButton(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(34.dp)) {
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+private val EDITOR_SAMPLE = """
+// ZeroStudio editor is powered by ZeroEditor.
+class EditorCoreSample {
+    fun greet(name: String): String {
+        return "Hello, ${'$'}name!"
+    }
+}
+""".trimIndent()
+
+private val GRADLE_SAMPLE = """
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+android {
+    namespace = "com.zerostudio.idea.editorcore.app"
+}
+""".trimIndent()
+
+private val README_SAMPLE = """
+# ZeroStudio Editor Core
+
+The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
+selection, undo/redo, search and rendering lifecycle.
+""".trimIndent()
+}{0}\\n}"))
             }
             ToolButton("if", "插入条件语句模板") {
                 editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
