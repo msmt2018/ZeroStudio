@@ -272,9 +272,9 @@ class ZeroEditor : CodeEditor {
      * The point must be inside the editor's text region. Gutter and viewport chrome taps are
      * rejected so host gesture handlers can continue to use those areas independently.
      */
-    fun addSecondaryCursorAtScreenPosition(x: Float, y: Float): ZeroEditorCursorSnapshot? {
+    fun resolveSecondaryCursorPositionAtScreenPoint(x: Float, y: Float): CharPosition? {
         check(!released.get()) { "ZeroEditor has already been released" }
-        if (!multiCursorSettings.enabled || !isMultiCursorAvailable) return null
+        if (!multiCursorSettings.enabled) return null
         if (!x.isFinite() || !y.isFinite()) return null
         if (x < 0f || y < 0f || x >= width.toFloat() || y >= height.toFloat()) return null
         if (!isScreenPointOnText(x, y)) return null
@@ -285,7 +285,7 @@ class ZeroEditor : CodeEditor {
         if (line !in 0 until text.lineCount) return null
         if (column !in 0..text.getColumnCount(line)) return null
 
-        return multiCursorController.addCursorAt(line, column)
+        return text.indexer.getCharPosition(line, column).fromThis()
     }
 
     /** Updates the host-persisted multi-cursor preference without claiming runtime support. */
@@ -640,7 +640,7 @@ class ZeroEditor : CodeEditor {
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        if (released.get() || !multiCursorSettings.enabled || !multiCursorControllerDelegate.isInitialized()) {
+        if (released.get() || !isMultiCursorAvailable || !multiCursorSettings.enabled || !multiCursorControllerDelegate.isInitialized()) {
             return
         }
 
