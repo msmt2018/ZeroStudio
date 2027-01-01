@@ -63,21 +63,49 @@ class ZeroEditorDiagnosticsController(
     private var snapshot: List<ZeroEditorDiagnostic> = emptyList()
 
     /**
+     * Sora's DiagnosticsContainer is created with shifting disabled by CodeEditor.invalidateDiagnostics.
+     * Its DiagnosticRegion objects are therefore not mutated after publication and can be reused
+     * until the immutable source snapshot changes.
+     */
+    @Volatile
+    private var cachedSourceSnapshot: List<ZeroEditorDiagnostic>? = null
+
+    @Volatile
+    private var cachedSoraRegions: List<DiagnosticRegion> = emptyList()
+
+    /**
      * Version to capture when starting an analysis request. Submit its result with this same value.
      */
     val currentDocumentVersion: Long
         get() = documentVersion.get()
 
     private val provider = DiagnosticProvider { container: DiagnosticsContainer ->
-        val documentLength = editor.text.length
         val current = snapshot
-        val valid = current.asSequence()
-            .filter { it.startIndex >= 0 && it.endIndex >= it.startIndex && it.endIndex <= documentLength }
-            .map(ZeroEditorDiagnostic::toSoraRegion)
-            .toList()
-        if (valid.isNotEmpty()) {
-            container.addDiagnostics(valid)
+        val regions = regionsFor(current, editor.text.length)
+        if (regions.isNotEmpty()) {
+            container.addDiagnostics(regions)
         }
+    }
+
+    private fun regionsFor(
+        current: List<ZeroEditorDiagnostic>,
+        documentLength: Int,
+    ): List<DiagnosticRegion> {
+        if (cachedSourceSnapshot === current) return cachedSoraRegions
+
+        val mapped = ArrayList<DiagnosticRegion>(current.size)
+        for (diagnostic in current) {
+            if (diagnostic.startIndex >= 0 &&
+                diagnostic.endIndex >= diagnostic.startIndex &&
+                diagnostic.endIndex <= documentLength
+            ) {
+                mapped.add(diagnostic.toSoraRegion())
+            }
+        }
+        val immutable = mapped.toList()
+        cachedSoraRegions = immutable
+        cachedSourceSnapshot = current
+        return immutable
     }
 
     private val subscription = editor.subscribeEvent<ContentChangeEvent> { _, _ ->
@@ -215,6 +243,8 @@ class ZeroEditorDiagnosticsController(
         subscription.unsubscribe()
         synchronized(lock) {
             snapshot = emptyList()
+            cachedSourceSnapshot = null
+            cachedSoraRegions = emptyList()
         }
         editor.unregisterDiagnosticProvider(provider)
     }
