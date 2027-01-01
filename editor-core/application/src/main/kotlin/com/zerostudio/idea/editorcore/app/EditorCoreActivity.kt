@@ -547,7 +547,13 @@ private fun EditorCanvas(state: IdeState, expanded: Boolean, modifier: Modifier 
 @Composable
 private fun LeftDrawer(state: IdeState, modifier: Modifier = Modifier) {
     Column(modifier.background(MaterialTheme.colorScheme.surfaceContainerLow).padding(8.dp)) {
-        Text("项目", style = MaterialTheme.typography.titleSmall)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("项目", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+            ToolButton("×", "关闭项目工具窗") {
+                state.leftOpen = false
+                state.leftExpanded = false
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             LeftTool.entries.forEach { tool ->
                 FilterChip(state.leftTool == tool, { state.leftTool = tool }, label = { Text(tool.name) })
@@ -557,7 +563,10 @@ private fun LeftDrawer(state: IdeState, modifier: Modifier = Modifier) {
             LeftTool.PROJECT -> state.files.forEach { file ->
                 Text(file.name, Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
                     .background(if (file.key == state.selectedKey) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow)
-                    .clickable { state.selectedKey = file.key }.padding(9.dp), style = MaterialTheme.typography.bodySmall)
+                    .clickable {
+                        state.selectedKey = file.key
+                        state.leftOpen = false
+                    }.padding(9.dp), style = MaterialTheme.typography.bodySmall)
             }
             LeftTool.COMMIT -> {
                 OutlinedTextField(state.commitMessage, { state.commitMessage = it }, modifier = Modifier.fillMaxWidth(), label = { Text("提交说明") })
@@ -571,7 +580,13 @@ private fun LeftDrawer(state: IdeState, modifier: Modifier = Modifier) {
 @Composable
 private fun RightDrawer(state: IdeState, modifier: Modifier = Modifier) {
     Column(modifier.background(MaterialTheme.colorScheme.surfaceContainerLow).padding(8.dp)) {
-        Text("工具窗", style = MaterialTheme.typography.titleSmall)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("工具窗", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+            ToolButton("×", "关闭协作工具窗") {
+                state.rightOpen = false
+                state.rightExpanded = false
+            }
+        }
         RightTool.entries.forEach { tool ->
             FilterChip(state.rightTool == tool, { state.rightTool = tool }, label = { Text(tool.name) })
         }
