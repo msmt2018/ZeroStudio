@@ -211,7 +211,7 @@ class ZeroEditor : CodeEditor {
                 )
                 else -> false
             }
-            if (changed) post { if (!released.get()) refreshFoldingLayout() }
+            if (changed || !model.isEmpty) post { if (!released.get()) refreshFoldingLayout() }
         }
         disposeFoldingSubscription = { foldingSubscription.unsubscribe() }
         setEditorLanguage(createConfiguredLanguage(editorLanguage))
