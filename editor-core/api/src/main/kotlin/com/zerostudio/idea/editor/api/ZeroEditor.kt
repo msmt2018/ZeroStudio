@@ -1,6 +1,8 @@
 package com.zerostudio.idea.editor.api
 
 import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.graphics.Typeface
 import android.text.InputType
 import android.util.AttributeSet
@@ -60,6 +62,10 @@ class ZeroEditor : CodeEditor {
         super(context, attrs, defStyleAttr)
 
     private val lifecycleScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val secondaryCursorPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+    }
     private val released = AtomicBoolean(false)
     private var zeroTextActionWindow: ZeroEditorTextActionWindow? = null
     private var colorPreviewProvider: ZeroEditorColorPreviewProvider? = null
@@ -82,6 +88,7 @@ class ZeroEditor : CodeEditor {
         ZeroEditorMultiCursorController(
             contentProvider = { text },
             settingsProvider = { multiCursorSettings },
+            onCursorsChanged = { postInvalidateOnAnimation() },
         )
     }
 
@@ -252,7 +259,7 @@ class ZeroEditor : CodeEditor {
     val isMultiCursorAvailable: Boolean
         get() = false
 
-    /** Secondary cursors currently tracked by this editor. They are not rendered or IME-active yet. */
+    /** Secondary cursor positions tracked by this editor. */
     val secondaryCursors: List<ZeroEditorCursorSnapshot>
         get() = multiCursorController.snapshot()
 
@@ -606,6 +613,33 @@ class ZeroEditor : CodeEditor {
         return formatter !== EmptyLanguage.EmptyFormatter.INSTANCE
     }
 
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        if (released.get() || !multiCursorSettings.enabled || !multiCursorControllerDelegate.isInitialized()) {
+            return
+        }
+
+        val cursors = multiCursorControllerDelegate.value.snapshot()
+        if (cursors.isEmpty()) return
+
+        secondaryCursorPaint.color = getColorScheme().getColor(EditorColorScheme.SELECTION_INSERT)
+        secondaryCursorPaint.strokeWidth = (getDpUnit() * SECONDARY_CURSOR_STROKE_WIDTH_DP).coerceAtLeast(1f)
+        val rowHeight = getRowHeight().toFloat()
+        val inset = getDpUnit() * SECONDARY_CURSOR_VERTICAL_INSET_DP
+
+        cursors.forEach { cursor ->
+            val x = getCharOffsetX(cursor.line, cursor.column)
+            val top = getCharOffsetY(cursor.line, cursor.column)
+            val bottom = top + rowHeight
+            if (!x.isFinite() || !top.isFinite() || !bottom.isFinite()) return@forEach
+            if (x < 0f || x > width.toFloat() || bottom < 0f || top > height.toFloat()) return@forEach
+
+            val lineTop = (top + inset).coerceAtMost(bottom)
+            val lineBottom = (bottom - inset).coerceAtLeast(lineTop)
+            canvas.drawLine(x, lineTop, x, lineBottom, secondaryCursorPaint)
+        }
+    }
+
     override fun release() {
         if (!released.compareAndSet(false, true)) return
         lifecycleScope.cancel()
@@ -707,6 +741,8 @@ class ZeroEditor : CodeEditor {
             character !in "\"<>\\^`|{}[]"
 
     companion object {
+        private const val SECONDARY_CURSOR_STROKE_WIDTH_DP = 1.6f
+        private const val SECONDARY_CURSOR_VERTICAL_INSET_DP = 2f
         private const val MAX_URI_CANDIDATE_LENGTH = 1024
         private const val MAX_URL_LENGTH = 4096
 
