@@ -615,28 +615,7 @@ private val EDITOR_SAMPLE = """
 // ZeroStudio editor is powered by ZeroEditor.
 class EditorCoreSample {
     fun greet(name: String): String {
-        return "Hello, ${'
-    }
-}
-""".trimIndent()
-
-private val GRADLE_SAMPLE = """
-plugins {
-    id("com.android.application")
-    id("org.jetbrains.kotlin.android")
-}
-android {
-    namespace = "com.zerostudio.idea.editorcore.app"
-}
-""".trimIndent()
-
-private val README_SAMPLE = """
-# ZeroStudio Editor Core
-
-The Activity hosts ZeroEditor directly. Sora Content owns the live editable buffer,
-selection, undo/redo, search and rendering lifecycle.
-""".trimIndent()
-}name!"
+        return "Hello, ${'$'}name!"
     }
 }
 """.trimIndent()
