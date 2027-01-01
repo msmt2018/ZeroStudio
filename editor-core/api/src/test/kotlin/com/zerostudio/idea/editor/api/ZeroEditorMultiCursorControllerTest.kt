@@ -18,7 +18,7 @@ class ZeroEditorMultiCursorControllerTest {
             val cursor = controller.addCursorAt(4)!!
             content.insert(0, 0, "XX")
             assertEquals(6, controller.snapshot().single().index)
-            assertEquals(6, controller.cursor(cursor.id)!!.right)
+            assertEquals(6, controller.snapshot().first { it.id == cursor.id }.index)
 
             content.insert(0, 6, "Y")
             assertEquals(7, controller.snapshot().single().index)
@@ -36,12 +36,12 @@ class ZeroEditorMultiCursorControllerTest {
             val inside = controller.addCursorAt(4)!!
 
             content.delete(0, 1, 0, 3)
-            assertEquals(6, controller.cursor(after.id)!!.right)
-            assertEquals(2, controller.cursor(inside.id)!!.right)
+            assertEquals(6, controller.snapshot().first { it.id == after.id }.index)
+            assertEquals(2, controller.snapshot().first { it.id == inside.id }.index)
 
             content.delete(0, 1, 0, 7)
-            assertEquals(1, controller.cursor(after.id)!!.right)
-            assertEquals(1, controller.cursor(inside.id)!!.right)
+            assertEquals(1, controller.snapshot().first { it.id == after.id }.index)
+            assertEquals(1, controller.snapshot().first { it.id == inside.id }.index)
         } finally {
             controller.close()
         }
@@ -275,7 +275,7 @@ class ZeroEditorMultiCursorControllerTest {
 
             assertEquals("0X345X89", content.toString())
             assertEquals(6, controller.snapshot().single().index)
-            assertEquals(6, controller.cursor(secondary.id)!!.right)
+            assertEquals(6, controller.snapshot().first { it.id == secondary.id }.index)
             assertTrue(content.canUndo())
             content.undo()
             assertEquals("0123456789", content.toString())
