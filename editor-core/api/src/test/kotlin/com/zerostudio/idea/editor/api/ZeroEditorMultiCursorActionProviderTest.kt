@@ -7,7 +7,6 @@ import com.zerostudio.idea.actions.core.execution.ActionSource
 import com.zerostudio.idea.actions.core.model.ActionContextId
 import com.zerostudio.idea.actions.core.model.ActionRevision
 import com.zerostudio.idea.actions.core.model.ActionTaskId
-import com.zerostudio.idea.actions.core.provider.ActionProvider
 import com.zerostudio.idea.actions.core.result.ActionResult
 import com.zerostudio.idea.actions.core.runtime.ActionRuntime
 import kotlinx.coroutines.CancellationException
@@ -15,7 +14,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
