@@ -1,5 +1,9 @@
 package com.zerostudio.idea.editor.api
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import io.github.rosemoe.sora.text.Content
 import io.github.rosemoe.sora.widget.CodeEditor
 
 /**
@@ -12,50 +16,40 @@ class ZeroEditorEditingActions(
     private val editor: CodeEditor,
 ) {
 
-    fun duplicateCurrentLine(): Boolean {
-        if (!editor.isEditable) return false
+    fun copyCurrentOrSelectedLines(): Boolean {
+        val range = selectedLineRange() ?: return false
         val content = editor.text
-        val line = editor.cursor.leftLine
-        if (line !in 0 until content.lineCount) return false
-
-        val value = content.getLineString(line)
-        val column = content.getColumnCount(line)
-        content.beginBatchEdit()
-        try {
-            content.insert(line, column, editor.lineSeparator.content + value)
-        } finally {
-            content.endBatchEdit()
-        }
-        editor.setSelection(line + 1, column)
+        val copied = ZeroEditorLineRangeOperations.extract(content, range, editor.lineSeparator.content)
+            ?: return false
+        val clipboard = editor.context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            ?: return false
+        clipboard.setPrimaryClip(ClipData.newPlainText("ZeroEditor lines", copied))
         return true
     }
 
-    fun deleteCurrentLine(): Boolean {
+    fun duplicateCurrentLine(): Boolean = duplicateCurrentOrSelectedLines()
+
+    fun duplicateCurrentOrSelectedLines(): Boolean {
         if (!editor.isEditable) return false
         val content = editor.text
-        val line = editor.cursor.leftLine
-        val lineCount = content.lineCount
-        if (line !in 0 until lineCount) return false
+        val range = selectedLineRange() ?: return false
+        if (!ZeroEditorLineRangeOperations.duplicate(content, range, editor.lineSeparator.content)) {
+            return false
+        }
+        val first = range.first + (range.last - range.first + 1)
+        val last = range.last + (range.last - range.first + 1)
+        editor.setSelectionRegion(first, 0, last, content.getColumnCount(last))
+        return true
+    }
 
-        val start = content.getCharIndex(line, 0)
-        val end =
-            if (line + 1 < lineCount) {
-                content.getCharIndex(line + 1, 0)
-            } else {
-                content.length
-            }
-        val deleteStart =
-            if (line == lineCount - 1 && line > 0) {
-                content.getCharIndex(line - 1, content.getColumnCount(line - 1))
-            } else {
-                start
-            }
-        if (deleteStart == end) return false
+    fun deleteCurrentLine(): Boolean = deleteCurrentOrSelectedLines()
 
-        content.delete(deleteStart, end)
-        val targetLine = (line - if (line == lineCount - 1 && line > 0) 1 else 0)
-            .coerceIn(0, content.lineCount - 1)
-        editor.setSelection(targetLine, 0)
+    fun deleteCurrentOrSelectedLines(): Boolean {
+        if (!editor.isEditable) return false
+        val content = editor.text
+        val range = selectedLineRange() ?: return false
+        val targetLine = ZeroEditorLineRangeOperations.delete(content, range) ?: return false
+        editor.setSelection(targetLine.coerceIn(0, content.lineCount - 1), 0)
         return true
     }
 
@@ -144,6 +138,65 @@ class ZeroEditorEditingActions(
         )
         return true
     }
+}
+
+internal object ZeroEditorLineRangeOperations {
+
+    fun extract(content: Content, range: IntRange, separator: String): String? {
+        if (!isValid(content, range) || separator.isEmpty()) return null
+        return (range.first..range.last).joinToString(separator) { content.getLineString(it) }
+    }
+
+    fun duplicate(content: Content, range: IntRange, separator: String): Boolean {
+        if (!isValid(content, range) || separator.isEmpty()) return false
+        val copied = extract(content, range, separator) ?: return false
+        val insertion = content.getCharIndex(range.last, content.getColumnCount(range.last))
+        content.beginBatchEdit()
+        try {
+            content.insert(insertion, separator + copied)
+        } finally {
+            content.endBatchEdit()
+        }
+        return true
+    }
+
+    /**
+     * Deletes a complete line range and returns the line that should receive the caret.
+     * When deleting through EOF, the preceding line separator is included to avoid leaving an
+     * artificial empty line; deleting the whole document leaves Sora's required empty line.
+     */
+    fun delete(content: Content, range: IntRange): Int? {
+        if (!isValid(content, range)) return null
+        val start = content.getCharIndex(range.first, 0)
+        val end: Int
+        val deleteStart: Int
+        if (range.last < content.lineCount - 1) {
+            deleteStart = start
+            end = content.getCharIndex(range.last + 1, 0)
+        } else {
+            deleteStart = if (range.first > 0) {
+                content.getCharIndex(range.first - 1, content.getColumnCount(range.first - 1))
+            } else {
+                start
+            }
+            end = content.length
+        }
+        if (deleteStart == end) return null
+        content.beginBatchEdit()
+        try {
+            content.delete(deleteStart, end)
+        } finally {
+            content.endBatchEdit()
+        }
+        return (if (range.last == content.lineCount) range.first - 1 else range.first)
+            .coerceAtLeast(0)
+            .coerceAtMost(content.lineCount - 1)
+    }
+
+    private fun isValid(content: Content, range: IntRange): Boolean =
+        range.first >= 0 &&
+            range.last >= range.first &&
+            range.last < content.lineCount
 }
 
 enum class ZeroEditorTextTransform {
