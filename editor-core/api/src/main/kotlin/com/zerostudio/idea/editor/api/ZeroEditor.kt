@@ -572,10 +572,18 @@ class ZeroEditor : CodeEditor {
         val selected = getSelectedText()?.takeIf(String::isNotEmpty) ?: return false
         val content = text.toString()
         val from = cursorRange.endIndex.coerceIn(0, content.length)
-        val next = content.indexOf(selected, from).takeIf { it >= 0 }
-            ?: content.indexOf(selected, 0)
-        if (next < 0 || next == cursorRange.startIndex) return false
-        return multiCursorController.addSelectionAt(next, next + selected.length) != null
+        val primaryStart = cursorRange.startIndex
+        fun addFirstAvailable(start: Int, limit: Int): Boolean {
+            var candidate = content.indexOf(selected, start)
+            while (candidate >= 0 && candidate < limit) {
+                if (candidate != primaryStart &&
+                    multiCursorController.addSelectionAt(candidate, candidate + selected.length) != null
+                ) return true
+                candidate = content.indexOf(selected, candidate + selected.length.coerceAtLeast(1))
+            }
+            return false
+        }
+        return addFirstAvailable(from, content.length) || addFirstAvailable(0, from)
     }
 
     /** Removes all secondary cursors and keeps the primary Sora cursor untouched. */
