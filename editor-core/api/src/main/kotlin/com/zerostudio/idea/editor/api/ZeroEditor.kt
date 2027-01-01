@@ -54,6 +54,9 @@ class ZeroEditor : CodeEditor {
     private var zeroTextActionWindow: ZeroEditorTextActionWindow? = null
     private var colorPreviewProvider: ZeroEditorColorPreviewProvider? = null
 
+    /** Editor-scoped commands; application-wide command ownership stays in the IDE host. */
+    val commandRegistry: ZeroEditorCommandRegistry = ZeroEditorCommandRegistry()
+
     val editingActions: ZeroEditorEditingActions by lazy(LazyThreadSafetyMode.NONE) {
         ZeroEditorEditingActions(this)
     }
@@ -485,6 +488,7 @@ class ZeroEditor : CodeEditor {
         colorPreviewProvider?.dispose()
         colorPreviewProvider = null
         searchController.stop()
+        commandRegistry.close()
         if (intelligentFeaturesDelegate.isInitialized()) {
             intelligentFeaturesDelegate.value.close()
         }
