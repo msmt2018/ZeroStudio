@@ -534,6 +534,49 @@ class ZeroEditor : CodeEditor {
         )
     }
 
+    /** Adds a secondary cursor at the same column on the preceding line. */
+    fun addSecondaryCursorAbove(): Boolean {
+        check(!released.get()) { "ZeroEditor has already been released" }
+        if (!multiCursorSettings.enabled || cursor.leftLine <= 0) return false
+        val line = cursor.leftLine - 1
+        val column = cursor.leftColumn.coerceAtMost(text.getColumnCount(line))
+        val index = text.getCharIndex(line, column)
+        return multiCursorController.addCursorAt(index) != null
+    }
+
+    /** Adds a secondary cursor at the same column on the following line. */
+    fun addSecondaryCursorBelow(): Boolean {
+        check(!released.get()) { "ZeroEditor has already been released" }
+        if (!multiCursorSettings.enabled || cursor.leftLine >= text.lineCount - 1) return false
+        val line = cursor.leftLine + 1
+        val column = cursor.leftColumn.coerceAtMost(text.getColumnCount(line))
+        val index = text.getCharIndex(line, column)
+        return multiCursorController.addCursorAt(index) != null
+    }
+
+    /**
+     * Adds a selection for the next exact occurrence of the primary selection.
+     * Search is bounded to the current document and wraps once from the beginning.
+     */
+    fun addNextOccurrenceCursor(): Boolean {
+        check(!released.get()) { "ZeroEditor has already been released" }
+        if (!multiCursorSettings.enabled || !cursor.isSelected) return false
+        val selected = getSelectedText()?.takeIf(String::isNotEmpty) ?: return false
+        val content = text.toString()
+        val from = cursorRange.endIndex.coerceIn(0, content.length)
+        val next = content.indexOf(selected, from).takeIf { it >= 0 }
+            ?: content.indexOf(selected, 0)
+        if (next < 0 || next == cursorRange.startIndex) return false
+        return multiCursorController.addSelectionAt(next, next + selected.length) != null
+    }
+
+    /** Removes all secondary cursors and keeps the primary Sora cursor untouched. */
+    fun clearSecondaryCursors() {
+        if (released.get()) return
+        multiCursorController.clearSecondaryCursors()
+        invalidate()
+    }
+
     /**
      * Creates a secondary cursor from a host-recognized pointer/tap gesture.
      *
