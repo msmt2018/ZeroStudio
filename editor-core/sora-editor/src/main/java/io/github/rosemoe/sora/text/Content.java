@@ -1007,15 +1007,15 @@ public class Content implements CharSequence {
         }
     }
 
+    protected Cursor createCursor() {
+        return new Cursor(this);
+    }
+
     /**
      * Get Cursor for editor (Create if there is not)
      *
      * @return Cursor
      */
-    protected Cursor createCursor() {
-        return new Cursor(this);
-    }
-
     public Cursor getCursor() {
         if (cursor == null) {
             cursor = createCursor();
