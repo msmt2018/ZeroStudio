@@ -64,7 +64,16 @@ class ZeroEditorMultiCursorController(
     private val cursors = ArrayList<TrackedCursor>()
     private var boundContent: Content? = null
     private var pendingMutation: PendingMutation? = null
+    private var activeCursorIdValue: Long? = null
     private var closed = false
+
+    /** Logical identity of the cursor currently represented by Sora's primary cursor. */
+    val activeCursorId: Long?
+        get() = withControllerLock {
+            checkOpen()
+            ensureBound()
+            activeCursorIdValue
+        }
 
     /** Adds a collapsed secondary cursor at an absolute UTF-16 document index. */
     fun addCursorAt(index: Int): ZeroEditorCursorSnapshot? = withControllerLock {
@@ -132,6 +141,42 @@ class ZeroEditorMultiCursorController(
         require(line in 0 until content.lineCount) { "Line is outside the document" }
         require(column in 0..content.getColumnCount(line)) { "Column is outside the line" }
         addCursorAt(content.indexer.getCharIndex(line, column))
+    }
+
+    /**
+     * Makes a secondary cursor the primary Sora cursor while preserving the previous primary
+     * cursor as a secondary cursor. Logical cursor IDs follow their positions across the swap.
+     */
+    fun activateCursor(id: Long): Boolean = withControllerLock {
+        checkOpen()
+        val content = ensureBound()
+        if (!settingsProvider().enabled) return@withControllerLock false
+
+        val targetIndex = cursors.indexOfFirst { it.id == id }
+        if (targetIndex < 0) return@withControllerLock false
+        val primary = content.cursor ?: return@withControllerLock false
+        val target = cursors[targetIndex]
+        val previousPrimaryId = activeCursorIdValue ?: nextId.getAndIncrement()
+
+        val previousPrimaryLeft = primary.left
+        val previousPrimaryRight = primary.right
+        val nextPrimaryLeft = target.cursor.left
+        val nextPrimaryRight = target.cursor.right
+
+        val nextPrimaryLeftPosition = content.indexer.getCharPosition(nextPrimaryLeft)
+        val nextPrimaryRightPosition = content.indexer.getCharPosition(nextPrimaryRight)
+        val previousPrimaryLeftPosition = content.indexer.getCharPosition(previousPrimaryLeft)
+        val previousPrimaryRightPosition = content.indexer.getCharPosition(previousPrimaryRight)
+
+        primary.setLeft(nextPrimaryLeftPosition.line, nextPrimaryLeftPosition.column)
+        primary.setRight(nextPrimaryRightPosition.line, nextPrimaryRightPosition.column)
+        target.cursor.setLeft(previousPrimaryLeftPosition.line, previousPrimaryLeftPosition.column)
+        target.cursor.setRight(previousPrimaryRightPosition.line, previousPrimaryRightPosition.column)
+
+        cursors[targetIndex] = TrackedCursor(previousPrimaryId, target.cursor)
+        activeCursorIdValue = id
+        markCursorsChanged()
+        true
     }
 
     /** Removes a secondary cursor. The primary Sora cursor cannot be removed here. */
@@ -270,6 +315,7 @@ class ZeroEditorMultiCursorController(
         synchronized(lock) {
             if (content !== boundContent) return
             pendingMutation = null
+            activeCursorIdValue = null
             if (cursors.isNotEmpty()) {
                 cursors.clear()
                 markCursorsChanged()
@@ -348,6 +394,7 @@ class ZeroEditorMultiCursorController(
             boundContent = null
             pendingMutation = null
             cursors.clear()
+            activeCursorIdValue = null
             notificationPending = false
         }
     }
@@ -359,6 +406,7 @@ class ZeroEditorMultiCursorController(
             boundContent?.removeContentListener(this)
             val hadCursors = cursors.isNotEmpty()
             cursors.clear()
+            activeCursorIdValue = null
             pendingMutation = null
             boundContent = current
             current.addContentListener(this)
