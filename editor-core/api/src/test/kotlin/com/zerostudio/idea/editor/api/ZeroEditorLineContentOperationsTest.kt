@@ -85,4 +85,62 @@ class ZeroEditorLineContentOperationsTest {
         val target = ZeroEditorLineContentOperations.move(content, 0, 1, "\n", 100)
         assertEquals(14, target?.column)
     }
+    @Test
+    fun movesSelectedLineBlockUpAndPreservesSelectionColumns() {
+        val content = Content("before\nfirst\nsecond\nafter")
+        val target = ZeroEditorLineContentOperations.moveSelectedLines(
+            content = content,
+            startLine = 1,
+            endLine = 2,
+            direction = -1,
+            separator = "\n",
+            startColumn = 1,
+            endColumn = 3,
+            endColumnIsNextLineStart = false,
+        )
+
+        assertEquals("first\nsecond\nbefore\nafter", content.toString())
+        assertEquals(
+            ZeroEditorLineContentOperations.SelectionTarget(0, 1, 1, 3),
+            target,
+        )
+    }
+
+    @Test
+    fun movesSelectedLineBlockDownAndPreservesNextLineBoundary() {
+        val content = Content("before\nfirst\nsecond\nafter")
+        val target = ZeroEditorLineContentOperations.moveSelectedLines(
+            content = content,
+            startLine = 1,
+            endLine = 2,
+            direction = 1,
+            separator = "\n",
+            startColumn = 0,
+            endColumn = 0,
+            endColumnIsNextLineStart = true,
+        )
+
+        assertEquals("before\nafter\nfirst\nsecond", content.toString())
+        assertEquals(
+            ZeroEditorLineContentOperations.SelectionTarget(2, 0, 4, 0),
+            target,
+        )
+    }
+
+    @Test
+    fun selectedLineMoveRejectsDocumentBoundariesWithoutMutation() {
+        val content = Content("first\nsecond")
+        assertNull(
+            ZeroEditorLineContentOperations.moveSelectedLines(
+                content, 0, 0, -1, "\n", 0, 3, false,
+            ),
+        )
+        assertNull(
+            ZeroEditorLineContentOperations.moveSelectedLines(
+                content, 1, 1, 1, "\n", 0, 3, false,
+            ),
+        )
+        assertEquals("first\nsecond", content.toString())
+    }
+
 }
