@@ -3,6 +3,7 @@ package com.zerostudio.idea.editor.api
 import io.github.rosemoe.sora.event.ContentChangeEvent
 import io.github.rosemoe.sora.widget.CodeEditor
 import io.github.rosemoe.sora.widget.subscribeEvent
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Inserts a matching closing tag after a newly typed '>' for a simple opening HTML/XML tag.
@@ -14,14 +15,13 @@ class ZeroEditorHtmlTagAutoCloser(
     private val editor: CodeEditor,
 ) : ZeroEditorIntelligentFeature {
 
-    @Volatile
-    private var closed = false
+    private val closed = AtomicBoolean(false)
 
     @Volatile
     override var isEnabled: Boolean = true
 
     private val subscription = editor.subscribeEvent<ContentChangeEvent> { event, _ ->
-        if (closed || !isEnabled || !editor.isEditable) return@subscribeEvent
+        if (closed.get() || !isEnabled || !editor.isEditable) return@subscribeEvent
         if (event.action != ContentChangeEvent.ACTION_INSERT) return@subscribeEvent
         if (event.isCausedByUndoManager) return@subscribeEvent
         if (event.changedText.toString() != ">") return@subscribeEvent
@@ -29,7 +29,7 @@ class ZeroEditorHtmlTagAutoCloser(
         val insertionIndex = event.changeStart.index
         val expectedCursor = insertionIndex + 1
         editor.post {
-            if (closed || !isEnabled || !editor.isEditable) return@post
+            if (closed.get() || !isEnabled || !editor.isEditable) return@post
             if (editor.cursor.left != expectedCursor) return@post
 
             val content = editor.text
@@ -51,8 +51,7 @@ class ZeroEditorHtmlTagAutoCloser(
     }
 
     override fun close() {
-        if (closed) return
-        closed = true
+        if (!closed.compareAndSet(false, true)) return
         subscription.unsubscribe()
     }
 }
