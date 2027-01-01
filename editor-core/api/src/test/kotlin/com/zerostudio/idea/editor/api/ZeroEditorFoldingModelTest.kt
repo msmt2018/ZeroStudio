@@ -27,9 +27,9 @@ class ZeroEditorFoldingModelTest {
         model.fold(ZeroEditorFoldingRange(3, 8))
         model.fold(ZeroEditorFoldingRange(9, 11))
 
-        assertArrayEquals(intArrayOf(2, 11), model.hiddenLineRanges())
-        assertEquals(12, model.nextVisibleLine(7))
-        assertEquals(1, model.previousVisibleLine(10))
+        assertArrayEquals(intArrayOf(2, 8, 10, 11), model.hiddenLineRanges())
+        assertEquals(9, model.nextVisibleLine(7))
+        assertEquals(9, model.previousVisibleLine(10))
     }
 
     @Test
