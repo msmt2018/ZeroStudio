@@ -32,9 +32,10 @@ Sora's `CodeEditor`. It does not wrap or delegate to another editor instance.
 
 This module does not implement or depend on ZeroStudio TextMate or LSP language
 adapters. A host may provide any Sora `Language` instance through
-`configureLanguage`. EditorConfig values are applied to editor-level settings;
-optional language-specific indentation is exposed only through the small
-`ZeroEditorConfigurableLanguage` contract.
+`configureLanguage`. EditorConfig values are applied to editor-level settings. A per-editor
+`ZeroEditorLanguageAdapter` delegates generic Sora language behavior while
+applying tab-versus-space semantics; languages implementing
+`ZeroEditorConfigurableLanguage` additionally receive the resolved indent size.
 
 ## Responsibility boundary
 
@@ -66,7 +67,7 @@ search worker is stopped during release.
 
 - `ZeroEditor.markdownEditing` enables Markdown continuation for nested unordered/ordered lists, task lists and nested blockquotes (including lists inside blockquotes). It posts edits after Sora's content-change dispatch, and its subscription is closed by `ZeroEditor.release()`.
 - `ZeroEditor.snippets` delegates placeholder tracking and tab-stop navigation to Sora's native `SnippetController`. It validates the snippet before changing the document and groups selection replacement plus insertion into one Sora Content batch edit.
-- `ZeroEditor.lineActions` provides line splitting and joining through Sora `Content` mutations.
+- `ZeroEditor.lineActions` provides line splitting, joining, current-line movement and selected-line-range movement through Sora `Content` batch transactions. Selected ranges preserve relative selection columns and handle a range ending at the next line start.
 - `ZeroEditor.editingActions` supports copying the current or selected lines to the Android clipboard, duplicating/deleting current or selected line ranges, indent/unindent, selected-line sorting, one-based line navigation and selected-text transformations.
 
 These APIs do not introduce a TextMate or LSP dependency. Language-specific behavior remains injectable through Sora's generic `Language` contract.
