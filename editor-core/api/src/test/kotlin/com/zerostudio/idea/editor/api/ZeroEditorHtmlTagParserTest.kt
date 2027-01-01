@@ -26,7 +26,7 @@ class ZeroEditorHtmlTagParserTest {
 
     @Test
     fun ignoresAnUnfinishedQuotedAttributeValue() {
-        assertNull(ZeroEditorHtmlTagParser.openingTagName("<div title=\\"unfinished"))
+        assertNull(ZeroEditorHtmlTagParser.openingTagName("""<div title="unfinished"""))
     }
 
     @Test
