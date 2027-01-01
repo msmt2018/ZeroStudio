@@ -35,20 +35,23 @@ A `Row` identifies a source document line through `lineIndex`; a logical line ma
 
 The wrapper must also preserve iterator reset behavior and the Sora contract that iterator implementations may reuse a single mutable `Row` instance. It must not retain iterator-returned rows as stable objects.
 
-### CodeEditor integration constraint
+### CodeEditor integration constraint and implemented extension point
 
-`CodeEditor.createLayout(boolean)` is protected and virtual, but its `layout` field is package-private (not protected). The field is declared in `io.github.rosemoe.sora.widget.CodeEditor`, while `ZeroEditor` is in `com.zerostudio.idea.editor.api`.
+`CodeEditor.layout` remains package-private, so an external subclass must not access it directly. The checked-in Sora fork now exposes two protected hooks:
 
-Consequently, a subclass can override `createLayout(boolean)` and call the base implementation, but cannot then replace the created layout with a decorator through the current field visibility. The public `getLayout()` accessor is read-only. The existing base implementation also performs layout reuse/replacement based on concrete `LineBreakLayout` and `WordwrapLayout` types.
+- `wrapLayout(Layout baseLayout)`: returns the layout instance used by rendering, cursor geometry, hit testing and scrolling.
+- `unwrapLayout(Layout decoratedLayout)`: returns the original base layout so Sora can preserve concrete `LineBreakLayout` reuse and `WordwrapLayout` cache reuse.
 
-This is a concrete integration boundary, not a reason to use reflection. Do not introduce reflection or unsafe field access to install a wrapper.
+The base `createLayout(boolean)` path applies the wrapper after initial creation, line-break reuse and word-wrap replacement. It destroys/reuses the base layout rather than mistaking an existing decorator for a concrete Sora layout. The default implementations are identity operations, so existing Sora clients retain their previous behavior.
+
+This removes the former package-visibility blocker without reflection. It does not itself implement visual folding; the full decorator and row/geometry mapping remain pending.
 
 ## Required implementation shape
 
 The preferred implementation is a small, explicit extension point in the checked-in Sora fork, followed by a ZeroEditor-owned decorator:
 
-1. Add a protected layout-installation/factory hook to Sora `CodeEditor`, preserving the base implementation's word-wrap cache reuse and destruction ordering. The hook must receive the newly created base layout and return the installed layout.
-2. Ensure the hook is applied to both initial creation and word-wrap relayout/replacement paths. Avoid decorating an already decorated layout.
+1. **Completed:** add protected `wrapLayout` and `unwrapLayout` hooks to Sora `CodeEditor`, preserving base-layout reuse and destruction ordering.
+2. **Completed:** apply the hooks to initial creation, line-break reuse and word-wrap relayout/replacement. Decorated layouts are unwrapped before Sora checks concrete layout types.
 3. Implement `ZeroEditorFoldedLayout` as a complete `Layout` decorator. Delegate measurement and source-document operations to the base layout while translating every visual-row operation through one immutable fold snapshot.
 4. Build a bidirectional mapping between visible visual rows and source logical lines. A visible logical line can map to multiple wrapped rows; a hidden logical line maps to no visual rows.
 5. Translate hit testing, character geometry, up/down navigation, position-to-row lookup, row count per line and line-for-row lookup through the same mapping.
