@@ -77,7 +77,7 @@ class ZeroEditorFoldingLayoutTest {
 
             assertEquals(listOf(ZeroEditorFoldingRange(3, 4)), editor.foldingModel.ranges())
             assertEquals(0, editor.layout.getRowCountForLine(4))
-            assertEquals(4, editor.layout.getLineNumberForRow(3))
+            assertEquals(5, editor.layout.getLineNumberForRow(4))
         } finally {
             editor.release()
         }
