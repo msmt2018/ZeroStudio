@@ -110,7 +110,12 @@ class ZeroEditorMultiCursorController(
 
     override fun beforeReplace(content: Content) {
         synchronized(lock) {
-            if (content === boundContent) pendingMutation = null
+            if (content !== boundContent) return
+            pendingMutation = null
+            if (cursors.isNotEmpty()) {
+                cursors.clear()
+                onCursorsChanged()
+            }
         }
     }
 
