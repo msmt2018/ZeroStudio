@@ -18,6 +18,11 @@ internal class EditorSettingsStore(context: Context) {
 
     fun load(): ZeroEditorSettings = ZeroEditorSettings(
         tabSize = preferences.getInt(KEY_TAB_SIZE, 4).coerceIn(1, 32),
+        fastDeletion = preferences.getBoolean(KEY_FAST_DELETION, true),
+        useIcuWordSelection = preferences.getBoolean(KEY_ICU_WORD_SELECTION, true),
+        selectCompletionOnEnter = preferences.getBoolean(KEY_COMPLETION_ENTER, true),
+        pinLineNumbers = preferences.getBoolean(KEY_PIN_LINE_NUMBERS, false),
+        disableSoftKeyboardWithHardwareKeyboard = preferences.getBoolean(KEY_HARDWARE_KEYBOARD, true),
         showLineNumbers = preferences.getBoolean(KEY_LINE_NUMBERS, true),
         showMinimap = preferences.getBoolean(KEY_MINIMAP, false),
         stickyScroll = preferences.getBoolean(KEY_STICKY_SCROLL, false),
@@ -28,7 +33,15 @@ internal class EditorSettingsStore(context: Context) {
         textSizeSp = preferences.getFloat(KEY_TEXT_SIZE, 14f).coerceIn(6f, 100f),
         highlightCurrentLine = preferences.getBoolean(KEY_CURRENT_LINE, true),
         highlightBracketPairs = preferences.getBoolean(KEY_BRACKET_PAIRS, true),
+        highlightCurrentBlock = preferences.getBoolean(KEY_CURRENT_BLOCK, false),
+        stickyTextSelection = preferences.getBoolean(KEY_STICKY_SELECTION, false),
         cursorAnimation = preferences.getBoolean(KEY_CURSOR_ANIMATION, true),
+        inputBehavior = runCatching {
+            com.zerostudio.idea.editor.api.ZeroEditorInputBehavior.valueOf(
+                preferences.getString(KEY_INPUT_BEHAVIOR, com.zerostudio.idea.editor.api.ZeroEditorInputBehavior.SUGGESTIONS.name)
+                    ?: com.zerostudio.idea.editor.api.ZeroEditorInputBehavior.SUGGESTIONS.name,
+            )
+        }.getOrDefault(com.zerostudio.idea.editor.api.ZeroEditorInputBehavior.SUGGESTIONS),
         lineEnding = runCatching {
             ZeroEditorLineEnding.valueOf(preferences.getString(KEY_LINE_ENDING, ZeroEditorLineEnding.LF.name) ?: ZeroEditorLineEnding.LF.name)
         }.getOrDefault(ZeroEditorLineEnding.LF),
@@ -39,6 +52,11 @@ internal class EditorSettingsStore(context: Context) {
     fun save(settings: ZeroEditorSettings) {
         preferences.edit()
             .putInt(KEY_TAB_SIZE, settings.tabSize)
+            .putBoolean(KEY_FAST_DELETION, settings.fastDeletion)
+            .putBoolean(KEY_ICU_WORD_SELECTION, settings.useIcuWordSelection)
+            .putBoolean(KEY_COMPLETION_ENTER, settings.selectCompletionOnEnter)
+            .putBoolean(KEY_PIN_LINE_NUMBERS, settings.pinLineNumbers)
+            .putBoolean(KEY_HARDWARE_KEYBOARD, settings.disableSoftKeyboardWithHardwareKeyboard)
             .putBoolean(KEY_LINE_NUMBERS, settings.showLineNumbers)
             .putBoolean(KEY_MINIMAP, settings.showMinimap)
             .putBoolean(KEY_STICKY_SCROLL, settings.stickyScroll)
@@ -49,7 +67,10 @@ internal class EditorSettingsStore(context: Context) {
             .putFloat(KEY_TEXT_SIZE, settings.textSizeSp)
             .putBoolean(KEY_CURRENT_LINE, settings.highlightCurrentLine ?: true)
             .putBoolean(KEY_BRACKET_PAIRS, settings.highlightBracketPairs ?: true)
+            .putBoolean(KEY_CURRENT_BLOCK, settings.highlightCurrentBlock ?: false)
+            .putBoolean(KEY_STICKY_SELECTION, settings.stickyTextSelection ?: false)
             .putBoolean(KEY_CURSOR_ANIMATION, settings.cursorAnimation)
+            .putString(KEY_INPUT_BEHAVIOR, settings.inputBehavior.name)
             .putString(KEY_LINE_ENDING, settings.lineEnding.name)
             .putBoolean(KEY_FINAL_NEWLINE, settings.insertFinalNewline)
             .putBoolean(KEY_TRIM_TRAILING, settings.trimTrailingWhitespace)
@@ -59,6 +80,11 @@ internal class EditorSettingsStore(context: Context) {
     private companion object {
         const val PREFERENCES_NAME = "zero_editor_preferences"
         const val KEY_TAB_SIZE = "tab_size"
+        const val KEY_FAST_DELETION = "fast_deletion"
+        const val KEY_ICU_WORD_SELECTION = "icu_word_selection"
+        const val KEY_COMPLETION_ENTER = "completion_enter"
+        const val KEY_PIN_LINE_NUMBERS = "pin_line_numbers"
+        const val KEY_HARDWARE_KEYBOARD = "hardware_keyboard"
         const val KEY_LINE_NUMBERS = "line_numbers"
         const val KEY_MINIMAP = "minimap"
         const val KEY_STICKY_SCROLL = "sticky_scroll"
@@ -69,6 +95,9 @@ internal class EditorSettingsStore(context: Context) {
         const val KEY_TEXT_SIZE = "text_size"
         const val KEY_CURRENT_LINE = "current_line"
         const val KEY_BRACKET_PAIRS = "bracket_pairs"
+        const val KEY_CURRENT_BLOCK = "current_block"
+        const val KEY_STICKY_SELECTION = "sticky_selection"
+        const val KEY_INPUT_BEHAVIOR = "input_behavior"
         const val KEY_CURSOR_ANIMATION = "cursor_animation"
         const val KEY_LINE_ENDING = "line_ending"
         const val KEY_FINAL_NEWLINE = "final_newline"
