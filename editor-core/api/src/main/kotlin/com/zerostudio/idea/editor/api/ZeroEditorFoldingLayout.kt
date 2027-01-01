@@ -31,6 +31,13 @@ internal class ZeroEditorFoldingLayout(
     private val baseToVisibleRow: IntArray
     private val hiddenRowCount: Int
 
+    /*
+     * LineBreakLayout resolves pointer coordinates by asking EditorRenderer to create a text row.
+     * EditorRenderer calls back into the editor's active Layout, which is this decorator, but the
+     * delegate is asking for a base-row index. Keep that narrow re-entrant call in base-row space.
+     */
+    private val resolvingBaseVisualRow = ThreadLocal.withInitial { false }
+
     init {
         require(rowHeightPx > 0) { "Row height must be positive" }
         val baseCount = delegate.rowCount.coerceAtLeast(0)
@@ -110,6 +117,10 @@ internal class ZeroEditorFoldingLayout(
     }
 
     override fun getRowAt(rowIndex: Int): Row {
+        if (resolvingBaseVisualRow.get()) {
+            require(rowIndex in 0 until delegate.rowCount) { "Base row is outside the layout" }
+            return delegate.getRowAt(rowIndex)
+        }
         require(rowIndex in visibleToBaseRow.indices) { "Visible row is outside the layout" }
         return delegate.getRowAt(visibleToBaseRow[rowIndex])
     }
@@ -129,7 +140,14 @@ internal class ZeroEditorFoldingLayout(
             .coerceIn(0, visibleToBaseRow.lastIndex)
         val rowLocalY = offsetY - visibleRow * rowHeightPx
         val baseY = visibleToBaseRow[visibleRow] * rowHeightPx + rowLocalY
-        val location = delegate.getVisualPositionForLayoutOffset(offsetX, baseY)
+
+        val previous = resolvingBaseVisualRow.get()
+        resolvingBaseVisualRow.set(true)
+        val location = try {
+            delegate.getVisualPositionForLayoutOffset(offsetX, baseY)
+        } finally {
+            resolvingBaseVisualRow.set(previous)
+        }
         if (!isHidden(location.line)) return location
 
         val anchorLine = foldingModel.visibleAnchorLine(location.line)
