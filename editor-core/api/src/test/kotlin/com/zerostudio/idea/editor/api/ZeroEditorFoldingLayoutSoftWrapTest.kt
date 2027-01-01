@@ -1,6 +1,7 @@
 package com.zerostudio.idea.editor.api
 
 import android.app.Activity
+import android.os.Looper
 import android.view.View
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -8,6 +9,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 
 @RunWith(RobolectricTestRunner::class)
@@ -73,7 +75,7 @@ class ZeroEditorFoldingLayoutSoftWrapTest {
     private fun awaitCondition(message: String, condition: () -> Boolean) {
         val deadline = System.nanoTime() + 5_000_000_000L
         while (!condition() && System.nanoTime() < deadline) {
-            shadowOf(org.robolectric.RuntimeEnvironment.getApplication().mainLooper).idle()
+            shadowOf(Looper.getMainLooper()).idle()
             Thread.sleep(10)
         }
         shadowOf(org.robolectric.RuntimeEnvironment.getApplication().mainLooper).idle()
