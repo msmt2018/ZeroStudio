@@ -21,6 +21,7 @@ class ZeroEditorMarkdownEditing(
     private val subscription = editor.subscribeEvent<ContentChangeEvent> { event, _ ->
         if (disposed || !isEnabled || !editor.isEditable) return@subscribeEvent
         if (event.action != ContentChangeEvent.ACTION_INSERT) return@subscribeEvent
+        if (event.isCausedByUndoManager) return@subscribeEvent
         if (!ZeroEditorMarkdownPrefix.isSingleLineBreak(event.changedText.toString())) return@subscribeEvent
 
         val sourceLine = event.changeStart.line
@@ -94,6 +95,7 @@ internal object ZeroEditorMarkdownPrefix {
         ordered.matchEntire(line)?.let { match ->
             val indentation = match.groupValues[1]
             val number = match.groupValues[2].toIntOrNull() ?: return null
+            if (number == Int.MAX_VALUE) return null
             val delimiter = match.groupValues[3]
             val spacing = match.groupValues[4]
             val rawBody = match.groupValues[5]
