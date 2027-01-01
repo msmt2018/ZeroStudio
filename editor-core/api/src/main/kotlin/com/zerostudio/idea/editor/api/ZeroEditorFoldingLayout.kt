@@ -117,7 +117,7 @@ internal class ZeroEditorFoldingLayout(
     }
 
     override fun getRowAt(rowIndex: Int): Row {
-        if (resolvingBaseVisualRow.get()) {
+        if (resolvingBaseVisualRow.get() == true) {
             require(rowIndex in 0 until delegate.rowCount) { "Base row is outside the layout" }
             return delegate.getRowAt(rowIndex)
         }
