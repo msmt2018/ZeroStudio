@@ -58,6 +58,17 @@ internal class ZeroEditorFoldingLayout(
         return delegate.getLineNumberForRow(visibleToBaseRow[row])
     }
 
+    override fun obtainRowIterator(initialRow: Int): RowIterator =
+        obtainRowIterator(initialRow, null)
+
+    override fun getCharPositionForLayoutOffset(offsetX: Float, offsetY: Float): Long {
+        val position = getVisualPositionForLayoutOffset(offsetX, offsetY)
+        return IntPair.pack(position.line, position.column)
+    }
+
+    override fun getCharLayoutOffset(line: Int, column: Int): FloatArray =
+        getCharLayoutOffset(line, column, null)
+
     override fun obtainRowIterator(
         initialRow: Int,
         preloadedLines: SparseArray<ContentLine>?,
