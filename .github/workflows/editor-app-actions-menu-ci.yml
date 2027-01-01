@@ -12,7 +12,7 @@ on:
       - "composite-builds/build-logic/**"
       - "settings.gradle.kts"
       - "gradle.properties"
-      - ".github/workflows/zero-editor-actions-integration-ci.yml"
+      - ".github/workflows/editor-app-actions-menu-ci.yml"
   pull_request:
     branches:
       - main
@@ -24,7 +24,7 @@ on:
       - "composite-builds/build-logic/**"
       - "settings.gradle.kts"
       - "gradle.properties"
-      - ".github/workflows/zero-editor-actions-integration-ci.yml"
+      - ".github/workflows/editor-app-actions-menu-ci.yml"
   workflow_dispatch:
 
 concurrency:
@@ -69,10 +69,10 @@ jobs:
           yes | "$SDKMANAGER" --licenses
           "$SDKMANAGER" "platforms;android-37.1" "build-tools;37.0.0"
 
-      - name: Run Editor App action integration tests and assemble APK
+      - name: Run ZeroEditor API Actions integration tests and assemble AAR
         run: |
           chmod +x ./gradlew
           ./gradlew \
-            :editor-core:zero-editor-api:testDebugUnitTest \
-            :editor-core:zero-editor-api:assembleDebug \
+            :editor-core:api:testDebugUnitTest \
+            :editor-core:api:assembleDebug \
             --no-daemon --stacktrace
