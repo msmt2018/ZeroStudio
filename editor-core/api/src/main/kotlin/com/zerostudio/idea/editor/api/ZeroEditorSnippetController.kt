@@ -32,8 +32,9 @@ class ZeroEditorSnippetController(
             editor.text.delete(start, end)
         }
 
+        if (!snippet.checkContent() || snippet.items.isEmpty()) return false
         editor.snippetController.startSnippet(start, snippet, selectedText)
-        return isActive
+        return true
     }
 
     fun nextTabStop(): Boolean {
