@@ -10,7 +10,10 @@ import io.github.rosemoe.sora.text.Cursor
  * ZeroStudio cursor behavior must be added here only when the editor engine integration can keep
  * Content mutation callbacks, IME, rendering and selection semantics consistent.
  */
-class ZeroEditorCursor(content: Content) : Cursor(content)
+class ZeroEditorCursor(content: Content) : Cursor(content) {
+    /** Refreshes the inherited Sora indexer before remapping this secondary cursor. */
+    fun refreshAfterContentMutation() = refreshIndexer()
+}
 
 /** Creates Sora Content whose canonical cursor is a ZeroEditorCursor. */
 internal class ZeroEditorContent(source: CharSequence) : Content(source) {
