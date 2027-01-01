@@ -31,6 +31,7 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Supplier;
 import java.util.concurrent.locks.ReadWriteLock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 
@@ -177,6 +178,22 @@ public class Content implements CharSequence {
             return;
         }
         (write ? lock.writeLock() : lock.readLock()).unlock();
+    }
+
+    /**
+     * Execute an action while holding this document's write lock.
+     *
+     * This is intended for integrations that must acquire the document lock before their own
+     * state lock, matching the lock order used by synchronous ContentListener callbacks.
+     */
+    public <T> T runWithWriteLock(@NonNull Supplier<T> action) {
+        Objects.requireNonNull(action, "action");
+        lock(true);
+        try {
+            return action.get();
+        } finally {
+            unlock(true);
+        }
     }
 
     @Override
