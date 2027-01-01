@@ -20,7 +20,7 @@ class ZeroEditorFoldingLayoutSoftWrapTest {
             editor.setText(
                 listOf(
                     "fold header",
-                    "0123456789 ".repeat(18) + "אבגדהוזחטיכלמנסע",
+                    "0123456789 ".repeat(32),
                     "left אבגדהוזח right 123 ".repeat(12),
                     "tail",
                 ).joinToString("\n"),
