@@ -96,9 +96,6 @@ internal class IdeState : Closeable {
     private val texts = mutableStateMapOf<String, String>().apply {
         files.forEach { put(it.key, it.initialText) }
     }
-    private val savedTexts = mutableStateMapOf<String, String>().apply {
-        files.forEach { put(it.key, it.initialText) }
-    }
     private val dirtyKeys = mutableStateSetOf<String>()
     private val editorUnsubscribers = HashMap<ZeroEditor, () -> Unit>()
 
@@ -192,7 +189,6 @@ internal class IdeState : Closeable {
         if (existing != null) {
             files.remove(existing)
             texts.remove(existing.key)
-            savedTexts.remove(existing.key)
             dirtyKeys.remove(existing.key)
         }
         val file = IdeFile(
@@ -205,13 +201,11 @@ internal class IdeState : Closeable {
         )
         files.add(file)
         texts[key] = text
-        savedTexts[key] = text
         selectedKey = key
     }
 
     fun markSaved(file: IdeFile, text: String) {
         texts[file.key] = text
-        savedTexts[file.key] = text
         dirtyKeys.remove(file.key)
         statusMessage = "已保存 ${file.name}（${text.toByteArray(Charsets.UTF_8).size} B）"
     }
