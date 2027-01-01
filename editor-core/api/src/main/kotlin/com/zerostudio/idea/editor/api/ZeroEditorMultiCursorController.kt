@@ -190,6 +190,67 @@ class ZeroEditorMultiCursorController(
             result.sortedWith(compareBy(ZeroEditorSelectionRange::startIndex, ZeroEditorSelectionRange::endIndex))
         }
 
+    /**
+     * Replaces one secondary cursor's range with a non-empty selection.
+     *
+     * The range is expressed in UTF-16 document offsets, matching Sora Content indices. A
+     * selection is rejected when it intersects the primary cursor/selection or another secondary
+     * cursor/selection. The target cursor is excluded from collision checks.
+     */
+    fun setSelection(id: Long, startIndex: Int, endIndex: Int): Boolean = synchronized(lock) {
+        checkOpen()
+        val content = ensureBound()
+        if (!settingsProvider().enabled) return false
+        require(startIndex in 0 until content.length) { "Selection start is outside the document" }
+        require(endIndex in 1..content.length) { "Selection end is outside the document" }
+        require(startIndex < endIndex) { "Selection must not be empty or reversed" }
+
+        val target = cursors.firstOrNull { it.id == id } ?: return false
+        val primary = content.cursor ?: return false
+        if (cursorOrRangeOverlaps(startIndex, endIndex, primary.left, primary.right)) return false
+        if (cursors.any { other ->
+                other !== target &&
+                    cursorOrRangeOverlaps(startIndex, endIndex, other.cursor.left, other.cursor.right)
+            }
+        ) return false
+
+        val start = content.indexer.getCharPosition(startIndex)
+        val end = content.indexer.getCharPosition(endIndex)
+        target.cursor.setLeft(start.line, start.column)
+        target.cursor.setRight(end.line, end.column)
+        onCursorsChanged()
+        true
+    }
+
+    /**
+     * Collapses a secondary selection/cursor at an absolute UTF-16 document offset.
+     *
+     * A collapsed cursor cannot be placed inside another cursor's selected range or inside the
+     * primary selection. The cursor being moved is excluded from collision checks.
+     */
+    fun setCursorPosition(id: Long, index: Int): Boolean = synchronized(lock) {
+        checkOpen()
+        val content = ensureBound()
+        if (!settingsProvider().enabled) return false
+        require(index in 0..content.length) { "Cursor index is outside the document" }
+
+        val target = cursors.firstOrNull { it.id == id } ?: return false
+        val primary = content.cursor ?: return false
+        val primaryStart = minOf(primary.left, primary.right)
+        val primaryEnd = maxOf(primary.left, primary.right)
+        if (index in primaryStart..primaryEnd) return false
+        if (cursors.any { other ->
+                other !== target && index in minOf(other.cursor.left, other.cursor.right)..maxOf(other.cursor.left, other.cursor.right)
+            }
+        ) return false
+
+        val position = content.indexer.getCharPosition(index)
+        target.cursor.set(position.line, position.column)
+        onCursorsChanged()
+        true
+    }
+
+    /** Returns the live Sora cursor for advanced integrations; callers must not bypass this controller's invariants. */
     fun cursor(id: Long): ZeroEditorCursor? = synchronized(lock) {
         checkOpen()
         ensureBound()
