@@ -71,6 +71,9 @@ class ZeroEditorSafetyRegressionTest {
             val compact = ZeroEditorSettings(tabSize = 2, textSizeSp = 16f)
             first.applySettings(compact)
             first.applySettings(compact)
+            first.applyEditorConfig(ZeroEditorConfig(tabWidth = 3))
+            assertEquals(3, first.tabWidth)
+            first.applySettings(compact)
             second.applySettings(ZeroEditorSettings())
 
             assertEquals(2, first.tabWidth)
