@@ -599,6 +599,33 @@ private fun RightDrawer(state: IdeState, modifier: Modifier = Modifier) {
 }
 
 @Composable
+private fun EditorPanel(state: IdeState) {
+    val file = state.current
+    val editor = state.editorFor(file)
+    Column(
+        Modifier.fillMaxWidth().padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Text("ZeroEditor Runtime", style = MaterialTheme.typography.titleSmall)
+        Text("Document: ${file.name}", style = MaterialTheme.typography.bodySmall)
+        Text(
+            "Lines: ${state.lineCountFor(file)} · Characters: ${state.characterCountFor(file)}",
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Text(
+            "Dirty: ${state.isDirty(file)} · Word wrap: ${editor?.isWordwrap == true}",
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Text(
+            "Undo: ${editor?.canUndo() == true} · Redo: ${editor?.canRedo() == true}",
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
+        Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
 private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
         Column {
@@ -610,7 +637,7 @@ private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
                     }
                     when (state.bottomTool) {
                         BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
-                        BottomTool.EDITOR -> Text(state.editorReport, style = MaterialTheme.typography.bodySmall)
+                        BottomTool.EDITOR -> EditorPanel(state)
                         else -> Text("${state.bottomTool} 数据源尚未连接", style = MaterialTheme.typography.bodySmall)
                     }
                 }
