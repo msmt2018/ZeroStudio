@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -337,7 +338,7 @@ private fun IdeEditorAdaptiveScreen(state: IdeState, menuRuntime: EditorAppMenuR
         Scaffold(
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             topBar = { TopChrome(state, expanded, menuRuntime) },
-            bottomBar = { BottomTools(state, menuRuntime) },
+            bottomBar = { Box(Modifier.navigationBarsPadding()) { BottomTools(state, menuRuntime) } },
         ) { padding ->
             Row(Modifier.fillMaxSize().padding(padding)) {
                 if (expanded && state.leftExpanded) {
