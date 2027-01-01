@@ -196,7 +196,10 @@ class ZeroEditorMultiCursorControllerTest {
             assertFalse(controller.setCursorPosition(second.id, 2))
             assertFalse(controller.setCursorPosition(second.id, 6))
 
-            assertTrue(controller.selectionRanges(content)!!.isEmpty())
+            assertEquals(
+                listOf(ZeroEditorSelectionRange(null, 1, 3)),
+                controller.selectionRanges(content),
+            )
             assertEquals(listOf(6, 10), controller.snapshot().map { it.index })
         } finally {
             controller.close()
@@ -346,6 +349,7 @@ class ZeroEditorMultiCursorControllerTest {
             assertTrue(controller.setCursorPosition(movedToSelectionEnd!!.id, 7))
             assertEquals(
                 listOf(
+                    ZeroEditorSelectionRange(null, 1, 3),
                     ZeroEditorSelectionRange(selection!!.id, 5, 7),
                 ),
                 controller.selectionRanges(content),
