@@ -17,8 +17,7 @@ dependencies {
     api(project(":flow-event:flow-event-editor"))
     api(libs.androidx.compose.foundation)
     api(libs.androidx.compose.material3)
-
-    implementation(libs.common.kotlin.coroutines.android)
+    api(libs.common.kotlin.coroutines.android)
 
     testImplementation(libs.tests.junit)
     testImplementation(libs.tests.robolectric)
