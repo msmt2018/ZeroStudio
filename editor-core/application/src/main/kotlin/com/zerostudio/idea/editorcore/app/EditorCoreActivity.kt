@@ -305,8 +305,7 @@ private fun IdeEditorAdaptiveScreen(state: IdeState, menuRuntime: EditorAppMenuR
 
 private suspend fun saveActiveDocument(context: android.content.Context, state: IdeState) {
     val file = state.current
-    val text = state.currentEditor?.takeIf { state.textFor(file) != it.text.toString() }?.text?.toString()
-        ?: state.textFor(file)
+    val text = state.editorFor(file)?.text?.toString() ?: state.textFor(file)
     val uri = file.sourceUri
     if (uri == null) {
         state.statusMessage = "该示例文件没有可写入的文件 URI"
@@ -329,7 +328,7 @@ private suspend fun saveActiveDocument(context: android.content.Context, state: 
 
 @Composable
 private fun TopChrome(state: IdeState, expanded: Boolean, menuRuntime: EditorAppMenuRuntime) {
-    val editor = state.currentEditor
+    val editor = state.editorFor(state.current)
     val settings = remember { ZeroEditorSettings() }
     Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 1.dp) {
         Column {
@@ -413,6 +412,7 @@ private fun EditorTabs(state: IdeState) {
 @Composable
 private fun EditorCanvas(state: IdeState, modifier: Modifier = Modifier) {
     val file = state.current
+    val editorRevision = state.editorRevision
     val selectionColors = LocalTextSelectionColors.current
     val colorScheme = MaterialTheme.colorScheme
     Column(modifier.background(MaterialTheme.colorScheme.surface)) {
@@ -438,7 +438,7 @@ private fun EditorCanvas(state: IdeState, modifier: Modifier = Modifier) {
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 update = { editor ->
                     state.attachEditor(file, editor)
-                            editor.setThemeColors(
+                    editor.setThemeColors(
                         isDarkMode = colorScheme.surface.luminance() < 0.5f,
                         selectionColors = selectionColors,
                         colorScheme = colorScheme,
