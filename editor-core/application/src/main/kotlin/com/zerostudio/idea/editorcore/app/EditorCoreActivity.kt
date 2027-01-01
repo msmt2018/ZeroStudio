@@ -1,5 +1,6 @@
 package com.zerostudio.idea.editorcore.app
 
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -118,6 +119,7 @@ internal class IdeState : Closeable {
     var currentEditor by mutableStateOf<ZeroEditor?>(null)
         private set
     private var activeEditorKey by mutableStateOf<String?>(null)
+    private val editorUnsubscribers = HashMap<ZeroEditor, () -> Unit>()
 
     val staged = mutableStateMapOf("EditorCoreActivity.kt" to false, "build.gradle.kts" to false)
     val current: IdeFile get() = files.firstOrNull { it.key == selectedKey } ?: files.first()
@@ -128,6 +130,12 @@ internal class IdeState : Closeable {
     fun attachEditor(file: IdeFile, editor: ZeroEditor) {
         currentEditor = editor
         activeEditorKey = file.key
+        if (editor !in editorUnsubscribers) {
+            val subscription = editor.subscribeEvent<ContentChangeEvent> { _, _ ->
+                captureEditorText(file, editor)
+            }
+            editorUnsubscribers[editor] = { subscription.unsubscribe() }
+        }
     }
 
     fun captureEditorText(file: IdeFile, editor: ZeroEditor) {
@@ -141,6 +149,12 @@ internal class IdeState : Closeable {
             currentEditor = null
             activeEditorKey = null
         }
+    }
+
+    fun releaseEditor(editor: ZeroEditor) {
+        editorUnsubscribers.remove(editor)?.invoke()
+        detachEditor(editor)
+        editor.release()
     }
 
     fun addOpenedFile(uri: Uri, name: String, text: String) {
@@ -168,7 +182,9 @@ internal class IdeState : Closeable {
     }
 
     override fun close() {
-        currentEditor?.let { runCatching { it.release() } }
+        currentEditor?.let { editor -> runCatching { releaseEditor(editor) } }
+        editorUnsubscribers.values.forEach { unsubscribe -> runCatching { unsubscribe() } }
+        editorUnsubscribers.clear()
         currentEditor = null
         activeEditorKey = null
     }
@@ -208,6 +224,11 @@ private fun IdeEditorAdaptiveScreen(state: IdeState, menuRuntime: EditorAppMenuR
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val openLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
+        val persistableFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        runCatching { context.contentResolver.takePersistableUriPermission(uri, persistableFlags) }
+            .recoverCatching {
+                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
         scope.launch {
             state.statusMessage = "正在打开文件…"
             try {
@@ -401,20 +422,8 @@ private fun EditorCanvas(state: IdeState, modifier: Modifier = Modifier) {
                         colorScheme = colorScheme,
                     )
                 },
+                onRelease = state::releaseEditor,
             )
-        }
-        val editor = state.currentEditor
-        DisposableEffect(editor, file.key) {
-            if (editor == null) {
-                onDispose { }
-            } else {
-                val subscription = editor.subscribeEvent<ContentChangeEvent> { _, _ -> state.captureEditorText(file, editor) }
-                onDispose {
-                    subscription.unsubscribe()
-                    state.detachEditor(editor)
-                    editor.release()
-                }
-            }
         }
         Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 10.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically) {
