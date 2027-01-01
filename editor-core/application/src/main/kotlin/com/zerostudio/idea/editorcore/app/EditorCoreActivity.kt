@@ -201,12 +201,14 @@ internal class IdeState : Closeable {
 
     fun addOpenedFile(uri: Uri, name: String, text: String) {
         val existing = files.firstOrNull { it.sourceUri == uri }
-        val key = "uri:$uri:${UUID.randomUUID()}"
+        if (existing != null && isDirty(existing)) {
+            statusMessage = "文件已有未保存修改，未覆盖当前标签：${existing.name}"
+            return
+        }
+        val key = existing?.key ?: "uri:$uri:${UUID.randomUUID()}"
         if (existing != null) {
-            files.remove(existing)
-            texts.remove(existing.key)
-            dirtyKeys.remove(existing.key)
-            documentRevisions.remove(existing.key)
+            val index = files.indexOf(existing)
+            files[index] = existing.copy(name = name, path = uri.toString(), initialText = text)
         }
         val file = IdeFile(
             key = key,
@@ -216,10 +218,31 @@ internal class IdeState : Closeable {
             initialText = text,
             sourceUri = uri,
         )
-        files.add(file)
+        if (existing == null) files.add(file) else files[files.indexOfFirst { it.key == key }] = file
         texts[key] = text
         documentRevisions[key] = 0L
         selectedKey = key
+    }
+
+    fun closeFile(file: IdeFile): Boolean {
+        if (files.size <= 1) {
+            statusMessage = "至少保留一个编辑器标签"
+            return false
+        }
+        if (isDirty(file)) {
+            statusMessage = "请先保存 ${file.name}，再关闭标签"
+            return false
+        }
+        val index = files.indexOfFirst { it.key == file.key }
+        if (index < 0) return false
+        files.removeAt(index)
+        texts.remove(file.key)
+        dirtyKeys.remove(file.key)
+        documentRevisions.remove(file.key)
+        if (selectedKey == file.key) {
+            selectedKey = files[index.coerceAtMost(files.lastIndex)].key
+        }
+        return true
     }
 
     fun attachSourceUri(fileKey: String, uri: Uri): IdeFile? {
@@ -562,11 +585,18 @@ private fun EditorTabs(state: IdeState) {
             val dirty = state.isDirty(file)
             Column(
                 Modifier.widthIn(min = 112.dp)
-                    .background(if (selected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer)
-                    .clickable { state.selectedKey = file.key },
+                    .background(if (selected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer),
             ) {
-                Text(if (dirty) "${file.name} *" else file.name, Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
-                    style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        if (dirty) "${file.name} *" else file.name,
+                        Modifier.weight(1f).clickable { state.selectedKey = file.key }.padding(start = 10.dp, top = 9.dp, bottom = 9.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    ToolButton("×", "关闭 ${file.name}") { state.closeFile(file) }
+                }
                 Box(Modifier.fillMaxWidth().height(2.dp).background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainer))
             }
         }
@@ -710,7 +740,7 @@ private fun EditorPanel(state: IdeState) {
             style = MaterialTheme.typography.bodySmall,
         )
         Text(
-            "Cursor: ${(editor?.cursor?.leftLine ?: 0) + 1}:${(editor?.cursor?.leftColumn ?: 0) + 1}",
+            "Cursor: ${(editor?.cursor?.leftLine ?: 0) + 1}:${(editor?.cursor?.left()?.column ?: 0) + 1}",
             style = MaterialTheme.typography.bodySmall,
         )
         Text("Bookmarks: ${editor?.bookmarks?.size ?: 0} · Diagnostics: ${editor?.diagnosticController?.diagnostics()?.size ?: 0}", style = MaterialTheme.typography.bodySmall)
