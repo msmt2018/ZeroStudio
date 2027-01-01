@@ -199,11 +199,11 @@ internal class IdeState : Closeable {
         editor.release()
     }
 
-    fun addOpenedFile(uri: Uri, name: String, text: String) {
+    fun addOpenedFile(uri: Uri, name: String, text: String): Boolean {
         val existing = files.firstOrNull { it.sourceUri == uri }
         if (existing != null && isDirty(existing)) {
             statusMessage = "文件已有未保存修改，未覆盖当前标签：${existing.name}"
-            return
+            return false
         }
         val key = existing?.key ?: "uri:$uri:${UUID.randomUUID()}"
         if (existing != null) {
@@ -221,7 +221,11 @@ internal class IdeState : Closeable {
         if (existing == null) files.add(file) else files[files.indexOfFirst { it.key == key }] = file
         texts[key] = text
         documentRevisions[key] = 0L
+        if (activeEditorKey == key) currentEditor?.setText(text)
+        dirtyKeys.remove(key)
+        documentRevisions[key] = 0L
         selectedKey = key
+        return true
     }
 
     fun closeFile(file: IdeFile): Boolean {
@@ -345,12 +349,13 @@ private fun IdeEditorAdaptiveScreen(state: IdeState, menuRuntime: EditorAppMenuR
             state.statusMessage = "正在打开文件…"
             try {
                 val loaded = withContext(Dispatchers.IO) {
-                    context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                    context.contentResolver.openInputStream(uri)?.use(::readBoundedUtf8)
                         ?: error("无法读取所选文件")
                 }
                 val name = uri.lastPathSegment?.substringAfterLast('/')?.takeIf(String::isNotBlank) ?: "untitled.txt"
-                state.addOpenedFile(uri, name, loaded)
-                state.statusMessage = "已打开 $name"
+                if (state.addOpenedFile(uri, name, loaded)) {
+                    state.statusMessage = "已打开 $name"
+                }
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (failure: Throwable) {
@@ -413,6 +418,23 @@ private fun IdeEditorAdaptiveScreen(state: IdeState, menuRuntime: EditorAppMenuR
             }
         }
     }
+}
+
+private fun readBoundedUtf8(input: java.io.InputStream): String {
+    val maximumBytes = 16 * 1024 * 1024
+    val output = java.io.ByteArrayOutputStream()
+    val buffer = ByteArray(32 * 1024)
+    var total = 0
+    while (true) {
+        val count = input.read(buffer)
+        if (count < 0) break
+        total += count
+        require(total <= maximumBytes) {
+            "文件超过当前编辑器的 16 MiB 安全打开上限"
+        }
+        output.write(buffer, 0, count)
+    }
+    return output.toString(Charsets.UTF_8.name())
 }
 
 private suspend fun saveActiveDocument(context: android.content.Context, state: IdeState) {
