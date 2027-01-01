@@ -128,3 +128,12 @@ These APIs do not introduce a TextMate or LSP dependency. Language-specific beha
 ## Feature coverage
 
 See [EDITOR_FEATURE_COVERAGE.md](docs/EDITOR_FEATURE_COVERAGE.md) for the implementation matrix, existing extension points and pending work. Check it before adding features to avoid duplicating Sora-native or already implemented behavior.
+
+
+## Sora Cursor inheritance and multi-cursor contract
+
+- `ZeroEditor` remains a direct `CodeEditor` subclass. Its owned text is created as `ZeroEditorContent`, whose cursor factory returns `ZeroEditorCursor`.
+- `ZeroEditorCursor` directly extends Sora `Cursor` and intentionally adds no replacement cursor methods or duplicated position logic. Existing cursor behavior remains inherited from Sora.
+- Sora `Cursor` is no longer final, and `Content.createCursor()` / `CodeEditor.createContent()` are protected extension points. Ordinary Sora `Content` and `CodeEditor` continue to use their original cursor/content implementations.
+- `ZeroEditorMultiCursorSettings` is a host-persisted contract only. Multi-cursor editing remains disabled until secondary cursor tracking, edit transactions, rendering, IME, clipboard and accessibility are implemented. Do not infer functional support from the setting model.
+- Cursor UI actions will be registered through the shared `:core:actions` runtime; this editor API will not create a parallel action registry or own application-wide persistence.
