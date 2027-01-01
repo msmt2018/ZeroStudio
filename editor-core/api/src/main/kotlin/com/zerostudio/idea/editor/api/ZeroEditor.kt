@@ -1,6 +1,7 @@
 package com.zerostudio.idea.editor.api
 
 import android.content.Context
+import android.os.Looper
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
@@ -212,7 +213,14 @@ class ZeroEditor : CodeEditor {
                 )
                 else -> false
             }
-            if (changed || !model.isEmpty) post { if (!released.get()) refreshFoldingLayout() }
+            if (changed || !model.isEmpty) {
+                val refresh = { if (!released.get()) refreshFoldingLayout() }
+                if (Looper.myLooper() == Looper.getMainLooper()) {
+                    refresh()
+                } else {
+                    post(refresh)
+                }
+            }
         }
         disposeFoldingSubscription = { foldingSubscription.unsubscribe() }
         setEditorLanguage(createConfiguredLanguage(editorLanguage))
