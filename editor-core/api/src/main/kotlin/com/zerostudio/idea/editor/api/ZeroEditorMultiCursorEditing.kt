@@ -14,8 +14,9 @@ object ZeroEditorMultiCursorEditing {
     /**
      * Inserts [text] at the primary and all secondary cursors.
      *
-     * Returns false when cursors are selected, overlap, or the controller is closed. Empty text is
-     * rejected because it would create a meaningless undo transaction.
+     * Returns false when cursors are selected, overlap, the controller is bound to another Content,
+     * or multi-cursor settings are disabled. Empty text is rejected because it would create a
+     * meaningless undo transaction.
      */
     fun insertAtAllCursors(
         content: Content,
@@ -24,7 +25,7 @@ object ZeroEditorMultiCursorEditing {
     ): Boolean {
         require(text.isNotEmpty()) { "Inserted text must not be empty" }
 
-        val offsets = controller.allCursorIndices() ?: return false
+        val offsets = controller.allCursorIndices(content) ?: return false
         if (offsets.isEmpty()) return false
         if (offsets.any { it !in 0..content.length }) return false
 
