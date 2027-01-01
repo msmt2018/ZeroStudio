@@ -25,10 +25,10 @@ class ZeroEditorSafetyRegressionTest {
 
             assertFalse(inserted)
             assertEquals("selected text", editor.text.toString())
-            assertEquals("selected text", editor.text.substring(
-                editor.cursor.left.index,
-                editor.cursor.right.index,
-            ))
+            assertEquals(
+                "selected text",
+                editor.text.substring(editor.cursor.left().index, editor.cursor.right().index),
+            )
         } finally {
             editor.release()
         }
@@ -41,7 +41,6 @@ class ZeroEditorSafetyRegressionTest {
         try {
             editor.setText("abc")
             val analysisVersion = controller.currentDocumentVersion
-
             editor.text.insert(0, 0, "x")
 
             val diagnostic = ZeroEditorDiagnostic(
@@ -63,6 +62,7 @@ class ZeroEditorSafetyRegressionTest {
             editor.release()
         }
     }
+
     @Test
     fun zeroEditorReleaseIsIdempotentAndSettingsAreInstanceLocal() {
         val first = ZeroEditor(RuntimeEnvironment.getApplication())
@@ -120,19 +120,13 @@ class ZeroEditorSafetyRegressionTest {
         val editor = ZeroEditor(RuntimeEnvironment.getApplication())
         try {
             editor.applyEditorConfig(
-                ZeroEditorConfig(
-                    indentStyle = ZeroEditorIndentStyle.TABS,
-                    indentSize = 2,
-                ),
+                ZeroEditorConfig(indentStyle = ZeroEditorIndentStyle.TABS, indentSize = 2),
             )
             assertTrue(editor.editorLanguage.useTab())
             assertEquals(2, editor.tabWidth)
 
             editor.applyEditorConfig(
-                ZeroEditorConfig(
-                    indentStyle = ZeroEditorIndentStyle.SPACES,
-                    indentSize = 3,
-                ),
+                ZeroEditorConfig(indentStyle = ZeroEditorIndentStyle.SPACES, indentSize = 3),
             )
             assertFalse(editor.editorLanguage.useTab())
             assertEquals(3, editor.tabWidth)
@@ -159,5 +153,4 @@ class ZeroEditorSafetyRegressionTest {
             editor.release()
         }
     }
-
 }
