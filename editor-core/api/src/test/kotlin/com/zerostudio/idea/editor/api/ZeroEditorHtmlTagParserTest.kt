@@ -37,6 +37,7 @@ class ZeroEditorHtmlTagParserTest {
     @Test
     fun ignoresMalformedAndOversizedPrefixes() {
         assertNull(ZeroEditorHtmlTagParser.openingTagName("<bad =tag"))
+        assertNull(ZeroEditorHtmlTagParser.openingTagName("<div class= =value"))
         assertNull(ZeroEditorHtmlTagParser.openingTagName("<div".padEnd(8_193, 'x')))
     }
 }
