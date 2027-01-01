@@ -558,16 +558,16 @@ private fun normalizeEditorBeforeSave(editor: ZeroEditor, settings: ZeroEditorSe
 
 private suspend fun saveActiveDocument(context: android.content.Context, state: IdeState) {
     val file = state.current
-    state.editorFor(file)?.let { editor ->
-        normalizeEditorBeforeSave(editor, state.editorSettings)
-    }
-    val text = state.editorFor(file)?.text?.toString() ?: state.textFor(file)
-    val savedRevision = state.revisionFor(file)
     val uri = file.sourceUri
     if (uri == null) {
         state.statusMessage = "该示例文件没有可写入的文件 URI"
         return
     }
+    state.editorFor(file)?.let { editor ->
+        normalizeEditorBeforeSave(editor, state.editorSettings)
+    }
+    val text = state.editorFor(file)?.text?.toString() ?: state.textFor(file)
+    val savedRevision = state.revisionFor(file)
     state.statusMessage = "正在保存 ${file.name}…"
     try {
         withContext(Dispatchers.IO) {
