@@ -64,6 +64,35 @@ class ZeroEditorSafetyRegressionTest {
     }
 
     @Test
+    fun pointerInputListenerObservesEventsAfterSoraHandling() {
+        val editor = ZeroEditor(RuntimeEnvironment.getApplication())
+        val observedAction = java.util.concurrent.atomic.AtomicReference<Int?>(null)
+        editor.setPointerInputListener { _, event ->
+            observedAction.set(event.actionMasked)
+        }
+        val event = android.view.MotionEvent.obtain(
+            0L,
+            0L,
+            android.view.MotionEvent.ACTION_CANCEL,
+            0f,
+            0f,
+            0,
+        )
+
+        try {
+            editor.onTouchEvent(event)
+            assertEquals(android.view.MotionEvent.ACTION_CANCEL, observedAction.get())
+            editor.release()
+            observedAction.set(null)
+            editor.onTouchEvent(event)
+            assertEquals(null, observedAction.get())
+        } finally {
+            event.recycle()
+            editor.release()
+        }
+    }
+
+    @Test
     fun zeroEditorReleaseIsIdempotentAndSettingsAreInstanceLocal() {
         val first = ZeroEditor(RuntimeEnvironment.getApplication())
         val second = ZeroEditor(RuntimeEnvironment.getApplication())
