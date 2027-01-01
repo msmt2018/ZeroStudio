@@ -177,11 +177,13 @@ internal object ZeroEditorLineContentOperations {
         val movedStartLine = startLine + direction
         val movedEndLine = endLine + direction
         val safeStartColumn = startColumn.coerceIn(0, content.getColumnCount(movedStartLine))
-        val safeEndLine = if (endColumnIsNextLineStart) movedEndLine + 1 else movedEndLine
-        val safeEndColumn = if (endColumnIsNextLineStart) {
-            0
-        } else {
-            endColumn.coerceIn(0, content.getColumnCount(safeEndLine))
+        val requestedEndLine = if (endColumnIsNextLineStart) movedEndLine + 1 else movedEndLine
+        val safeEndLine = requestedEndLine.coerceAtMost(content.lineCount - 1)
+        val safeEndColumn = when {
+            endColumnIsNextLineStart && requestedEndLine >= content.lineCount ->
+                content.getColumnCount(safeEndLine)
+            endColumnIsNextLineStart -> 0
+            else -> endColumn.coerceIn(0, content.getColumnCount(safeEndLine))
         }
         return SelectionTarget(movedStartLine, safeStartColumn, safeEndLine, safeEndColumn)
     }
