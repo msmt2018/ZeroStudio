@@ -40,9 +40,16 @@ class ZeroEditorFoldingLayoutSoftWrapTest {
             // Force a fresh WordwrapLayout after the viewport has a stable non-zero width.
             editor.setWordwrap(true, false, true)
             assertTrue("Wordwrap must be enabled for the fixture", editor.isWordwrap)
-            awaitCondition("WordwrapLayout did not wrap the fixture") {
-                editor.layout.getRowCountForLine(1) > 1
+            // The row table is installed only after the asynchronous layout task posts
+            // its lifecycle callback. Wait for that completion signal first so a failed
+            // worker/callback is distinguishable from a valid one-row result.
+            awaitCondition("WordwrapLayout analysis did not complete") {
+                editor.isEditable
             }
+            assertTrue(
+                "WordwrapLayout completed without producing wrapped rows",
+                editor.layout.getRowCountForLine(1) > 1,
+            )
 
             val initialLayout = editor.layout
             val hiddenLineRows = initialLayout.getRowCountForLine(1)
