@@ -352,6 +352,37 @@ class ZeroEditorMultiCursorControllerTest {
         }
     }
 
+    @Test
+    fun contentRebindingClearsSecondaryCursorsAndNotifiesHost() {
+        var content = Content("abcdef")
+        var changeCount = 0
+        val controller = ZeroEditorMultiCursorController(
+            contentProvider = { content },
+            settingsProvider = {
+                ZeroEditorMultiCursorSettings(enabled = true, maximumCursorCount = 8)
+            },
+            onCursorsChanged = { changeCount++ },
+        )
+        try {
+            assertNotNull(controller.addCursorAt(4))
+            assertEquals(1, changeCount)
+
+            val previousContent = content
+            content = Content("uvwxyz")
+
+            assertTrue(controller.snapshot().isEmpty())
+            assertEquals(2, changeCount)
+
+            previousContent.insert(0, 0, "old")
+            assertEquals(2, changeCount)
+            assertNotNull(controller.addCursorAt(2))
+            assertEquals(3, changeCount)
+            assertEquals(2, controller.snapshot().single().index)
+        } finally {
+            controller.close()
+        }
+    }
+
     private fun controller(content: Content) = ZeroEditorMultiCursorController(
         contentProvider = { content },
         settingsProvider = { ZeroEditorMultiCursorSettings(enabled = true, maximumCursorCount = 8) },
