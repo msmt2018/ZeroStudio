@@ -20,7 +20,12 @@ import kotlin.math.min
  */
 class ZeroEditorTextActionWindow(editor: CodeEditor) : EditorTextActionWindow(editor) {
 
+    private var initialized = false
     private val actions = mutableListOf<ZeroEditorTextActionItem>()
+
+    init {
+        initialized = true
+    }
 
     private val rootRow: ViewGroup by lazy {
         val content = getView()
@@ -87,7 +92,7 @@ class ZeroEditorTextActionWindow(editor: CodeEditor) : EditorTextActionWindow(ed
 
     override fun applyColorScheme() {
         super.applyColorScheme()
-        if (actions.isEmpty()) return
+        if (!initialized || actions.isEmpty()) return
         actions.forEach { item -> item.actionButton?.let(::applyActionIconColor) }
     }
 
