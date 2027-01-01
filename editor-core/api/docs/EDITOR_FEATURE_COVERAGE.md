@@ -1,0 +1,91 @@
+# ZeroEditor Feature Coverage and Non-Duplication Matrix
+
+This matrix is the implementation baseline for the ZeroEditor feature work. Before adding a feature, inspect the listed implementation and extend it in place. Do not create a second controller or move the capability into an unrelated package merely because a requirement uses a different name.
+
+Status meanings:
+
+- **Implemented**: a usable implementation exists in this branch.
+- **Sora-native**: the checked-in Sora engine provides the behavior; ZeroEditor exposes/configures it rather than reimplementing it.
+- **Partial**: only the stated subset is implemented.
+- **Pending**: no complete implementation exists yet.
+
+## Smart editing engine
+
+| Requirement | Status | Existing implementation / boundary |
+|---|---|---|
+| HTML/XML opening-tag auto-close | Implemented | `ZeroEditorHtmlTagAutoCloser.kt`; bounded parser, void/self-closing/declaration exclusions, lifecycle-managed subscription |
+| Markdown list continuation | Partial | `ZeroEditorMarkdownEditing.kt`; ordered/unordered lists, task markers and blockquotes; does not yet cover every Markdown list dialect or editor-specific indentation policy |
+| Bracket pairing | Sora-native | Sora `SymbolPairMatch` and `symbolPairAutoCompletion` setting; do not add a competing bracket engine |
+| Quote handling | Sora-native | Sora symbol-pair auto-completion; language-specific quote rules should be supplied through the generic Sora `Language` contract |
+| Automatic indentation | Sora-native | Sora `autoIndent`, `indentLines` and `unindentSelection`; ZeroEditor settings configure the behavior |
+
+## P0 editing operations
+
+| Requirement | Status | Existing implementation / extension point |
+|---|---|---|
+| Copy current/selected lines | Implemented | `ZeroEditorEditingActions.copyCurrentOrSelectedLines()`; Android clipboard |
+| Delete current/selected lines | Implemented | `deleteCurrentOrSelectedLines()`; line-range transaction over Sora `Content` |
+| Duplicate current/selected lines | Implemented | `duplicateCurrentOrSelectedLines()`; line-range transaction over Sora `Content` |
+| Move current line up/down | Implemented | `ZeroEditorLineActions.moveCurrentLineUp/Down()`; multi-line selection is intentionally rejected |
+| Move selected line ranges | Pending | Extend `ZeroEditorLineActions`; do not create another line-action service |
+| Upper/lower/toggle case and reverse selected text | Implemented | `ZeroEditorTextTransforms` and `transformSelectedText()` |
+| Sort current/selected lines | Implemented | `ZeroEditorLineSorting` and `sortCurrentOrSelectedLines()` |
+| Go to line/column | Implemented | `goToLine()`; line is one-based and column zero-based |
+
+## Search and replace
+
+| Requirement | Status | Existing implementation / boundary |
+|---|---|---|
+| Current-document search | Implemented | `ZeroEditorSearchController` over Sora `EditorSearcher` |
+| Next/previous match | Implemented | Sora asynchronous search navigation |
+| Case-insensitive search | Implemented | `SearchOptions` |
+| Whole-word search | Implemented | Sora whole-word mode |
+| Regular-expression search | Implemented | Sora regular-expression mode |
+| Replace current match | Implemented | Sora `replaceCurrentMatch` |
+| Replace all | Implemented | Sora asynchronous `replaceAll`; custom UI/progress remains a host responsibility |
+
+## Commands, shortcuts and snippets
+
+| Requirement | Status | Existing implementation / boundary |
+|---|---|---|
+| Editor-local command registration | Implemented | `ZeroEditorCommandRegistry` |
+| Availability/visibility checks | Implemented | `ZeroEditorCommandAvailability` |
+| Shortcut conflict detection | Implemented | Delegated to `:core:shortcuts`; no second keymap implementation |
+| Scoped shortcut resolution | Implemented | Shared `ShortcutRegistry` and `ShortcutSequenceResolver` |
+| Snippet insertion and variables | Sora-native / Partial facade | `ZeroEditorSnippetController` delegates `CodeSnippet` parsing and tab-stop tracking to Sora |
+| Placeholder navigation | Sora-native | Next/previous tab-stop via Sora `SnippetController` |
+| Multi-cursor snippet placeholders | Pending | Sora's current cursor model is single-cursor; do not claim multi-cursor support |
+
+## Editor visuals
+
+| Requirement | Status | Existing implementation / boundary |
+|---|---|---|
+| Git line marks | Pending | Git colors alone are not line-mark rendering; implement a dedicated editor decoration adapter when the Git model contract is defined |
+| Diagnostics | Implemented | `ZeroEditorDiagnosticsController` and Sora `DiagnosticProvider` |
+| Inline decorations | Partial | Color previews, inlay hints and Sora `ExtraStylesProvider` extension points exist |
+| Bookmarks/gutter marks | Implemented | `ZeroEditorBookmarkController` with Sora `LineSideIcon` |
+| Code-block visuals | Sora-native | Sora code-block styling and renderer |
+| Bracket-pair visuals | Sora-native | Sora bracket-pair highlighting setting |
+
+## Multi-cursor editing
+
+**Pending.** The current Sora cursor/selection model is single-cursor. A real implementation must define multiple selections, primary-cursor semantics, overlap normalization, edits applied from descending offsets in one undo transaction, cursor remapping, IME behavior, clipboard behavior, accessibility and rendering. Do not emulate this by sequentially moving the single cursor and do not expose it as supported before those contracts are implemented.
+
+## P2 advanced editing and performance
+
+| Requirement | Status | Existing implementation / boundary |
+|---|---|---|
+| Diff display | Pending | Must be a read-only/change-decoration layer over document snapshots; do not mutate the live document to represent a diff |
+| Visual code folding | Pending | `ZeroEditorFoldingModel` stores ranges only. Sora now has protected `wrapLayout`/`unwrapLayout` hooks; the complete row/geometry decorator is still required |
+| Quick-fix actions | Pending | Diagnostics are rendered, but diagnostic code actions and edit application are not implemented |
+| Editing history/undo/redo | Sora-native | Sora `Content` undo manager; durable cross-session history/recovery belongs to the document/session layer |
+| Large-file/long-line benchmarks | Pending | No benchmark suite currently validates memory, latency or rendering limits |
+| Frequent edits/complex selection/rendering benchmarks | Pending | Add reproducible macro/JVM benchmarks after multi-cursor and visual folding contracts stabilize |
+
+## Development constraints
+
+1. Extend the existing files and public contracts above; do not add parallel implementations for already-covered capabilities.
+2. Keep editor-local behavior in `editor-core/api`; project persistence, Git model ownership, global command routing and document recovery remain host/service responsibilities.
+3. Perform document mutations through Sora `Content` so undo and content listeners remain authoritative.
+4. A feature is not complete merely because its model exists. Rendering, cursor/selection mapping, accessibility, IME and lifecycle behavior are part of completion.
+5. Sora-native capabilities should be configured or adapted, not reimplemented unless a verified engine limitation requires an explicit extension.
