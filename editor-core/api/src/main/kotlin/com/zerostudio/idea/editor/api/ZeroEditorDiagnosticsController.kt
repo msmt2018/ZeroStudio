@@ -9,6 +9,7 @@ import io.github.rosemoe.sora.lang.diagnostic.DiagnosticsContainer
 import io.github.rosemoe.sora.widget.CodeEditor
 import io.github.rosemoe.sora.widget.subscribeEvent
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 
 enum class ZeroEditorDiagnosticSeverity(val soraValue: Short) {
     NONE(DiagnosticRegion.SEVERITY_NONE),
@@ -42,12 +43,9 @@ data class ZeroEditorDiagnostic(
 /**
  * Lifecycle-owned adapter for Sora's native diagnostic provider and renderer.
  *
- * Diagnostic snapshots may be submitted from analysis worker threads. These APIs never read
- * CodeEditor or Content from the caller thread. The provider is invoked by Sora on its editor
- * thread and filters offsets against the then-current document length.
- *
- * Text mutations clear the snapshot because the controller cannot infer the source document
- * version of an analysis result. The analysis owner must publish a fresh snapshot.
+ * Each analysis result must carry the document version captured when analysis started. A result
+ * is rejected if the editor has changed since that version was captured, preventing late analysis
+ * responses from reintroducing stale ranges after a newer edit.
  */
 class ZeroEditorDiagnosticsController(
     private val editor: CodeEditor,
@@ -55,11 +53,18 @@ class ZeroEditorDiagnosticsController(
 
     private val lock = Any()
     private val closed = AtomicBoolean(false)
+    private val documentVersion = AtomicLong(0L)
 
     @Volatile
     private var snapshot: List<ZeroEditorDiagnostic> = emptyList()
 
-    private val provider = DiagnosticProvider { container ->
+    /**
+     * Version to capture when starting an analysis request. Submit its result with this same value.
+     */
+    val currentDocumentVersion: Long
+        get() = documentVersion.get()
+
+    private val provider = DiagnosticProvider { container: DiagnosticsContainer ->
         val documentLength = editor.text.length
         val current = snapshot
         val valid = current.asSequence()
@@ -73,11 +78,13 @@ class ZeroEditorDiagnosticsController(
 
     private val subscription = editor.subscribeEvent<ContentChangeEvent> { _, _ ->
         val changed = synchronized(lock) {
-            if (closed.get() || snapshot.isEmpty()) {
+            if (closed.get()) {
                 false
             } else {
+                documentVersion.incrementAndGet()
+                val hadDiagnostics = snapshot.isNotEmpty()
                 snapshot = emptyList()
-                true
+                hadDiagnostics
             }
         }
         if (changed) invalidateOnEditorThread()
@@ -90,11 +97,14 @@ class ZeroEditorDiagnosticsController(
     fun diagnostics(): List<ZeroEditorDiagnostic> = snapshot.toList()
 
     /**
-     * Replace the complete diagnostic snapshot. Safe to call from a background analysis thread.
-     * Ranges are checked for internal consistency here; the editor-thread provider additionally
-     * checks their upper bound against the current document length before publishing to Sora.
+     * Replace the complete diagnostic snapshot only if it belongs to the current document version.
+     *
+     * @return false when the result is stale and was not published.
      */
-    fun setDiagnostics(diagnostics: Collection<ZeroEditorDiagnostic>) {
+    fun setDiagnostics(
+        expectedDocumentVersion: Long,
+        diagnostics: Collection<ZeroEditorDiagnostic>,
+    ): Boolean {
         checkOpen()
         val validated = diagnostics.map { diagnostic ->
             validateRangeShape(diagnostic)
@@ -109,17 +119,23 @@ class ZeroEditorDiagnosticsController(
         }
         synchronized(lock) {
             checkOpen()
+            if (documentVersion.get() != expectedDocumentVersion) return false
             snapshot = validated
         }
         invalidateOnEditorThread()
+        return true
     }
 
-    fun addDiagnostic(diagnostic: ZeroEditorDiagnostic) {
+    fun addDiagnostic(
+        expectedDocumentVersion: Long,
+        diagnostic: ZeroEditorDiagnostic,
+    ): Boolean {
         checkOpen()
         validateRangeShape(diagnostic)
         val immutable = diagnostic.immutableCopy()
         synchronized(lock) {
             checkOpen()
+            if (documentVersion.get() != expectedDocumentVersion) return false
             snapshot = (snapshot.filterNot { it.id == immutable.id } + immutable)
                 .sortedWith(
                     compareBy<ZeroEditorDiagnostic> { it.startIndex }
@@ -128,11 +144,13 @@ class ZeroEditorDiagnosticsController(
                 )
         }
         invalidateOnEditorThread()
+        return true
     }
 
-    fun removeDiagnostic(id: Long): Boolean {
+    fun removeDiagnostic(expectedDocumentVersion: Long, id: Long): Boolean {
         checkOpen()
         val changed = synchronized(lock) {
+            if (documentVersion.get() != expectedDocumentVersion) return false
             val updated = snapshot.filterNot { it.id == id }
             if (updated.size == snapshot.size) {
                 false
