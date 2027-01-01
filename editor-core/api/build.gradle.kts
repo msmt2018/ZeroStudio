@@ -5,6 +5,10 @@ plugins {
 
 android {
     namespace = "com.zerostudio.idea.editor.api"
+
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
 }
 
 dependencies {
@@ -15,4 +19,5 @@ dependencies {
     implementation(libs.common.kotlin.coroutines.android)
 
     testImplementation(libs.tests.junit)
+    testImplementation(libs.tests.robolectric)
 }
