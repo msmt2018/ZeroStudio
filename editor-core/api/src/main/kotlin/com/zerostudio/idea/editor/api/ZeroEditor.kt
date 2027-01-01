@@ -190,8 +190,17 @@ class ZeroEditor : CodeEditor {
     val foldingModel: ZeroEditorFoldingModel
         get() = checkNotNull(foldingModelValue) { "ZeroEditor folding model is not initialized" }
 
+    private val foldingGutterDelegate = lazy(LazyThreadSafetyMode.NONE) {
+        ZeroEditorFoldingGutterController(this, foldingModel)
+    }
+
+    /** Native Sora gutter projection for collapsed fold headers. */
+    val foldingGutter: ZeroEditorFoldingGutterController
+        get() = foldingGutterDelegate.value
+
     init {
         foldingModelValue = ZeroEditorFoldingModel()
+        foldingGutter
         val foldingSubscription = subscribeEvent<io.github.rosemoe.sora.event.ContentChangeEvent> { event, _ ->
             val model = foldingModelValue ?: return@subscribeEvent
             val start = event.changeStart
@@ -350,6 +359,7 @@ class ZeroEditor : CodeEditor {
 
     private fun refreshFoldingLayout() {
         if (released.get()) return
+        if (foldingGutterDelegate.isInitialized()) foldingGutterDelegate.value.refresh()
         createLayout(true)
         invalidate()
         requestLayout()
@@ -870,6 +880,7 @@ class ZeroEditor : CodeEditor {
         lifecycleScope.cancel()
         disposeFoldingSubscription?.invoke()
         disposeFoldingSubscription = null
+        if (foldingGutterDelegate.isInitialized()) foldingGutterDelegate.value.close()
         pointerInputListener = null
         zeroTextActionWindow?.clearActions()
         zeroTextActionWindow = null
