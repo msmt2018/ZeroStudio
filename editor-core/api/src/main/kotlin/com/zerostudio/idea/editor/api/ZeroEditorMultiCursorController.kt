@@ -357,10 +357,12 @@ class ZeroEditorMultiCursorController(
         val current = contentProvider()
         if (current !== boundContent) {
             boundContent?.removeContentListener(this)
+            val hadCursors = cursors.isNotEmpty()
             cursors.clear()
             pendingMutation = null
             boundContent = current
             current.addContentListener(this)
+            if (hadCursors) onCursorsChanged()
         }
         return current
     }
