@@ -430,6 +430,62 @@ class ZeroEditorMultiCursorControllerTest {
         }
     }
 
+    @Test
+    fun concurrentOldContentMutationDuringRebindingDoesNotCorruptListenerIteration() {
+        val original = Content("abcdef")
+        val replacement = Content("uvwxyz")
+        val active = AtomicReference(original)
+        val controller = ZeroEditorMultiCursorController(
+            contentProvider = { active.get() },
+            settingsProvider = {
+                ZeroEditorMultiCursorSettings(enabled = true, maximumCursorCount = 8)
+            },
+        )
+        val start = CountDownLatch(1)
+        val failure = AtomicReference<Throwable?>(null)
+        val writer = Thread {
+            try {
+                start.await()
+                repeat(500) {
+                    original.insert(0, 0, "x")
+                    original.delete(0, 1)
+                }
+            } catch (throwable: Throwable) {
+                failure.compareAndSet(null, throwable)
+            }
+        }.apply { isDaemon = true }
+        val rebinder = Thread {
+            try {
+                start.await()
+                active.set(replacement)
+                repeat(250) {
+                    controller.snapshot()
+                    controller.addCursorAt(1)
+                    controller.clearSecondaryCursors()
+                }
+            } catch (throwable: Throwable) {
+                failure.compareAndSet(null, throwable)
+            }
+        }.apply { isDaemon = true }
+
+        try {
+            controller.snapshot()
+            assertNotNull(controller.addCursorAt(2))
+            writer.start()
+            rebinder.start()
+            start.countDown()
+            writer.join(5_000)
+            rebinder.join(5_000)
+
+            assertFalse("Old Content writer deadlocked", writer.isAlive)
+            assertFalse("Content rebinding deadlocked", rebinder.isAlive)
+            failure.get()?.let { throw AssertionError("Concurrent rebinding failed", it) }
+            assertTrue(controller.snapshot().all { it.index in 0..replacement.length })
+        } finally {
+            controller.close()
+        }
+    }
+
     private fun controller(content: Content) = ZeroEditorMultiCursorController(
         contentProvider = { content },
         settingsProvider = { ZeroEditorMultiCursorSettings(enabled = true, maximumCursorCount = 8) },
