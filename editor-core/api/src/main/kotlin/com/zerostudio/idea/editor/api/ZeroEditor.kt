@@ -25,6 +25,7 @@ import io.github.rosemoe.sora.text.CharPosition
 import io.github.rosemoe.sora.text.Content
 import io.github.rosemoe.sora.text.LineSeparator
 import io.github.rosemoe.sora.text.TextRange
+import io.github.rosemoe.sora.util.IntPair
 import io.github.rosemoe.sora.widget.CodeEditor
 import io.github.rosemoe.sora.widget.component.EditorAutoCompletion
 import io.github.rosemoe.sora.widget.component.EditorTextActionWindow
@@ -262,6 +263,30 @@ class ZeroEditor : CodeEditor {
     /** Secondary cursor positions tracked by this editor. */
     val secondaryCursors: List<ZeroEditorCursorSnapshot>
         get() = multiCursorController.snapshot()
+
+    /**
+     * Resolves a screen-space point through Sora's active Layout and requests a secondary cursor
+     * at that document position. Sora owns soft-wrap, bidi, sticky-line and scroll coordinate
+     * conversion; this method deliberately does not reproduce any of those calculations.
+     *
+     * The point must be inside the editor's text region. Gutter and viewport chrome taps are
+     * rejected so host gesture handlers can continue to use those areas independently.
+     */
+    fun addSecondaryCursorAtScreenPosition(x: Float, y: Float): ZeroEditorCursorSnapshot? {
+        check(!released.get()) { "ZeroEditor has already been released" }
+        if (!multiCursorSettings.enabled || !isMultiCursorAvailable) return null
+        if (!x.isFinite() || !y.isFinite()) return null
+        if (x < 0f || y < 0f || x >= width.toFloat() || y >= height.toFloat()) return null
+        if (!isScreenPointOnText(x, y)) return null
+
+        val packedPosition = getPointPositionOnScreen(x, y)
+        val line = IntPair.getFirst(packedPosition)
+        val column = IntPair.getSecond(packedPosition)
+        if (line !in 0 until text.lineCount) return null
+        if (column !in 0..text.getColumnCount(line)) return null
+
+        return multiCursorController.addCursorAt(line, column)
+    }
 
     /** Updates the host-persisted multi-cursor preference without claiming runtime support. */
     fun setMultiCursorSettings(settings: ZeroEditorMultiCursorSettings) {
