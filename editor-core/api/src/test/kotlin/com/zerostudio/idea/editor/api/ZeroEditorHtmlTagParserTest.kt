@@ -30,6 +30,11 @@ class ZeroEditorHtmlTagParserTest {
     }
 
     @Test
+    fun ignoresAngleBracketsInsideQuotedAttributeValues() {
+        assertNull(ZeroEditorHtmlTagParser.openingTagName("""<div title="value <section"""))
+    }
+
+    @Test
     fun ignoresMalformedAndOversizedPrefixes() {
         assertNull(ZeroEditorHtmlTagParser.openingTagName("<bad tag"))
         assertNull(ZeroEditorHtmlTagParser.openingTagName("<div".padEnd(8_193, 'x')))
