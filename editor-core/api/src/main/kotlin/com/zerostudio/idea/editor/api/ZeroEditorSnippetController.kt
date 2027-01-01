@@ -30,8 +30,8 @@ class ZeroEditorSnippetController(
         if (!snippet.checkContent() || snippet.items.isEmpty()) return false
 
         val cursor = editor.cursor
-        val start = cursor.left.index
-        val end = cursor.right.index
+        val start = cursor.left().index
+        val end = cursor.right().index
         if (start < 0 || end < start || end > editor.text.length) return false
 
         val selectedText = if (start < end) editor.text.substring(start, end) else ""
