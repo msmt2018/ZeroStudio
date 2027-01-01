@@ -1,6 +1,8 @@
 package com.zerostudio.idea.editor.api
 
+import android.os.Looper
 import io.github.rosemoe.sora.event.ContentChangeEvent
+import io.github.rosemoe.sora.event.ScrollEvent
 import io.github.rosemoe.sora.lang.styling.color.ConstColor
 import io.github.rosemoe.sora.lang.styling.inlayHint.ColorInlayHint
 import io.github.rosemoe.sora.lang.styling.inlayHint.InlayHintProvider
@@ -8,6 +10,7 @@ import io.github.rosemoe.sora.lang.styling.inlayHint.InlayHintsContainer
 import io.github.rosemoe.sora.text.CharPosition
 import io.github.rosemoe.sora.text.TextRange
 import io.github.rosemoe.sora.widget.CodeEditor
+import io.github.rosemoe.sora.widget.subscribeEvent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -21,11 +24,11 @@ import java.util.concurrent.atomic.AtomicLong
 import java.util.regex.Pattern
 
 /**
- * Generates color swatch inlays for hexadecimal color literals.
+ * Generates color swatch inlays for hexadecimal color literals near the viewport.
  *
- * Document snapshots are bounded and taken on the UI thread; parsing immutable strings happens on
- * a worker dispatcher. Only the latest generation is published. The scan limits prevent this
- * optional decoration from turning a large document edit into an unbounded full-file scan.
+ * Sora Content and Layout are read only on the editor thread. The snapshot is restricted to the
+ * visible line range plus a bounded prefetch window, then immutable strings are parsed on a worker.
+ * Scroll and content events are debounced; a new request immediately invalidates old hints.
  */
 class ZeroEditorColorPreviewProvider(
     private val editor: CodeEditor,
@@ -37,16 +40,26 @@ class ZeroEditorColorPreviewProvider(
     private val maxHints: Int = DEFAULT_MAX_HINTS,
 ) : InlayHintProvider {
 
+    private data class LineSnapshot(
+        val documentLine: Int,
+        val text: String,
+    )
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val generation = AtomicLong(0L)
     private val disposed = AtomicBoolean(false)
+
+    @Volatile
     private var updateJob: Job? = null
 
     @Volatile
     private var cachedHints: InlayHintsContainer? = null
 
     private val contentSubscription =
-        editor.subscribeAlways(ContentChangeEvent::class.java) { requestUpdate() }
+        editor.subscribeEvent<ContentChangeEvent> { _, _ -> requestUpdate() }
+
+    private val scrollSubscription =
+        editor.subscribeEvent<ScrollEvent> { _, _ -> requestUpdate() }
 
     init {
         require(debounceMillis >= 0L) { "debounceMillis must not be negative" }
@@ -61,6 +74,9 @@ class ZeroEditorColorPreviewProvider(
         if (disposed.get()) return
         val requestGeneration = generation.incrementAndGet()
         updateJob?.cancel()
+        cachedHints = null
+        invalidateOnEditorThread()
+
         updateJob = scope.launch {
             if (debounceMillis > 0L) delay(debounceMillis)
 
@@ -68,7 +84,7 @@ class ZeroEditorColorPreviewProvider(
                 if (disposed.get() || !isEnabled() || hasNativeColorHints()) {
                     emptyList()
                 } else {
-                    snapshotBoundedLines()
+                    snapshotViewportLines()
                 }
             }
 
@@ -95,60 +111,87 @@ class ZeroEditorColorPreviewProvider(
         if (!disposed.compareAndSet(false, true)) return
         generation.incrementAndGet()
         contentSubscription.unsubscribe()
+        scrollSubscription.unsubscribe()
         updateJob?.cancel()
         scope.cancel()
         cachedHints = null
         editor.unregisterInlayHintProvider(this)
     }
 
-    private fun snapshotBoundedLines(): List<String> {
+    private fun snapshotViewportLines(): List<LineSnapshot> {
         val content = editor.text
-        val lineLimit = minOf(content.lineCount, maxScanLines)
-        val result = ArrayList<String>(lineLimit.coerceAtMost(256))
-        var remainingCharacters = maxScanCharacters
+        val lineCount = content.lineCount
+        if (lineCount <= 0) return emptyList()
 
-        for (lineIndex in 0 until lineLimit) {
+        val visibleStart = editor.firstVisibleLine.coerceIn(0, lineCount - 1)
+        val visibleEnd = editor.lastVisibleLine.coerceIn(visibleStart, lineCount - 1)
+        val lineBudget = minOf(maxScanLines, DEFAULT_MAX_SCAN_LINES)
+        val prefetch = minOf(DEFAULT_PREFETCH_LINES, (lineBudget - 1).coerceAtLeast(0) / 2)
+        val startLine = (visibleStart - prefetch).coerceAtLeast(0)
+        val endLine = minOf(
+            lineCount - 1,
+            visibleEnd + prefetch,
+            startLine + lineBudget - 1,
+        )
+
+        val result = ArrayList<LineSnapshot>((endLine - startLine + 1).coerceAtMost(256))
+        var remainingCharacters = minOf(maxScanCharacters, DEFAULT_MAX_SCAN_CHARACTERS)
+        for (lineIndex in startLine..endLine) {
             if (remainingCharacters <= 0) break
             val line = content.getLineString(lineIndex)
-            val boundedLine =
-                if (line.length <= remainingCharacters) line
-                else line.substring(0, remainingCharacters)
-            result += boundedLine
+            val boundedLine = if (line.length <= remainingCharacters) {
+                line
+            } else {
+                line.substring(0, remainingCharacters)
+            }
+            result += LineSnapshot(lineIndex, boundedLine)
             remainingCharacters -= boundedLine.length
         }
         return result
     }
 
-    private fun parseLines(lines: List<String>): InlayHintsContainer? {
+    private fun parseLines(lines: List<LineSnapshot>): InlayHintsContainer? {
         val result = InlayHintsContainer()
         var hintCount = 0
 
-        for ((lineIndex, line) in lines.withIndex()) {
-            val matcher = COLOR_PATTERN.matcher(line)
+        for (lineSnapshot in lines) {
+            val matcher = COLOR_PATTERN.matcher(lineSnapshot.text)
             while (matcher.find()) {
                 val color = ZeroEditorHexColorParser.parse(matcher.group()) ?: continue
                 result.add(
                     ColorInlayHint(
-                        lineIndex,
+                        lineSnapshot.documentLine,
                         matcher.start(),
                         ConstColor(color),
                         TextRange(
-                            CharPosition(lineIndex, matcher.start()),
-                            CharPosition(lineIndex, matcher.end()),
+                            CharPosition(lineSnapshot.documentLine, matcher.start()),
+                            CharPosition(lineSnapshot.documentLine, matcher.end()),
                         ),
                     ),
                 )
                 hintCount++
-                if (hintCount >= maxHints) return result
+                if (hintCount >= maxHints.coerceAtMost(DEFAULT_MAX_HINTS)) return result
             }
         }
         return result.takeUnless { it.isEmpty() }
     }
 
+    private fun invalidateOnEditorThread() {
+        if (disposed.get()) return
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            if (!disposed.get()) editor.invalidateInlayHints()
+        } else {
+            editor.post {
+                if (!disposed.get()) editor.invalidateInlayHints()
+            }
+        }
+    }
+
     private companion object {
-        const val DEFAULT_MAX_SCAN_LINES = 4096
-        const val DEFAULT_MAX_SCAN_CHARACTERS = 512 * 1024
-        const val DEFAULT_MAX_HINTS = 2048
+        const val DEFAULT_MAX_SCAN_LINES = 256
+        const val DEFAULT_MAX_SCAN_CHARACTERS = 64 * 1024
+        const val DEFAULT_MAX_HINTS = 512
+        const val DEFAULT_PREFETCH_LINES = 64
 
         val COLOR_PATTERN: Pattern =
             Pattern.compile(
