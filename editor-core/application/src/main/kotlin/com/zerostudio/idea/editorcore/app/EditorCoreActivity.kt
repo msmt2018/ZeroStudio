@@ -3,6 +3,15 @@ package com.zerostudio.idea.editorcore.app
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import com.zerostudio.idea.shortcuts.core.ShortcutStroke
+import com.zerostudio.idea.shortcuts.core.ShortcutScope
+import com.zerostudio.idea.shortcuts.core.ShortcutModifier
+import com.zerostudio.idea.shortcuts.core.ShortcutKey
+import com.zerostudio.idea.shortcuts.core.Shortcut
+import io.github.rosemoe.sora.lang.completion.snippet.parser.CodeSnippetParser
+import com.zerostudio.idea.editor.api.ZeroEditorTextTransform
+import com.zerostudio.idea.editor.api.ZeroEditorCommand
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -172,6 +181,7 @@ internal class IdeState : Closeable {
                 captureEditorText(file, editor)
             }
             editorUnsubscribers[editor] = { subscription.unsubscribe() }
+            registerEditorCommands(file, editor)
         }
     }
 
@@ -181,6 +191,38 @@ internal class IdeState : Closeable {
         documentRevisions[file.key] = Math.incrementExact(revisionFor(file))
         activeLineCount = editor.text.lineCount
         activeCharacterCount = editor.text.length
+    }
+
+    private fun registerEditorCommands(file: IdeFile, editor: ZeroEditor) {
+        val applicationScope = ShortcutScope.application("com.zerostudio.editorcore")
+        val projectScope = ShortcutScope.project(applicationScope, "activity")
+        val editorScope = ShortcutScope.editor(projectScope, file.key)
+        editor.commandRegistry.register(
+            ZeroEditorCommand(
+                id = "editor.save",
+                execute = { saveFileRequest += 1 },
+            ),
+        )
+        editor.commandRegistry.register(
+            ZeroEditorCommand(
+                id = "editor.search",
+                execute = { searchVisible = !searchVisible },
+            ),
+        )
+        editor.commandRegistry.registerShortcut(
+            "editor.save",
+            Shortcut(
+                listOf(ShortcutStroke(ShortcutKey.S, setOf(ShortcutModifier.CTRL))),
+                editorScope,
+            ),
+        )
+        editor.commandRegistry.registerShortcut(
+            "editor.search",
+            Shortcut(
+                listOf(ShortcutStroke(ShortcutKey.F, setOf(ShortcutModifier.CTRL))),
+                editorScope,
+            ),
+        )
     }
 
     fun detachEditor(editor: ZeroEditor) {
@@ -308,6 +350,19 @@ class EditorCoreActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+            val activeEditor = if (::ideState.isInitialized) ideState.currentEditor else null
+            if (activeEditor != null) {
+                val applicationScope = ShortcutScope.application("com.zerostudio.editorcore")
+                val projectScope = ShortcutScope.project(applicationScope, "activity")
+                val editorScope = ShortcutScope.editor(projectScope, ideState.current.key)
+                if (activeEditor.commandRegistry.dispatch(event, editorScope)) return true
+            }
+        }
+        return super.dispatchKeyEvent(event)
     }
 
     override fun onDestroy() {
@@ -819,6 +874,27 @@ private fun EditorPanel(state: IdeState) {
             }
         }
         Text("Language: ${editor?.editorLanguage?.javaClass?.simpleName ?: "未初始化"} · Formatter: ${editor?.hasFormatter() == true}", style = MaterialTheme.typography.labelSmall)
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("fun", "插入 Kotlin 函数模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("fun ${1:name}() {\\n    ${0}\\n}"))
+            }
+            ToolButton("if", "插入条件语句模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("if (${1:condition}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("for", "插入循环模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("for (${1:item} in ${2:items}) {\\n    ${0}\\n}"))
+            }
+            ToolButton("try", "插入异常处理模板") {
+                editor?.snippets?.insert(CodeSnippetParser.parse("try {\\n    ${0}\\n} catch (e: Exception) {\\n}"))
+            }
+            ToolButton("Tab→", "下一个代码片段占位符") { editor?.snippets?.nextTabStop() }
+            ToolButton("Tab←", "上一个代码片段占位符") { editor?.snippets?.previousTabStop() }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton("大写", "将选中文本转换为大写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.UPPERCASE) }
+            ToolButton("小写", "将选中文本转换为小写") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.LOWERCASE) }
+            ToolButton("反转", "反转选中文本") { editor?.editingActions?.transformSelectedText(ZeroEditorTextTransform.REVERSE) }
+        }
         Text("Buffer: Sora Content · Host: ZeroEditor", style = MaterialTheme.typography.labelSmall)
         Text(state.editorReport, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
