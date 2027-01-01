@@ -3,7 +3,6 @@ using System;
 using System.Collections.Generic;
 
 namespace SweetEditor {
-
     public enum FoldState {
         NONE = 0,
         EXPANDED = 1,

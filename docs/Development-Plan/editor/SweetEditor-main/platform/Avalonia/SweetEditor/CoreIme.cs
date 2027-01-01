@@ -3,7 +3,6 @@ using System;
 using System.Collections.Generic;
 
 namespace SweetEditor {
-
     public enum ImeCommandKind {
         SET_SELECTION = 0,
         BEGIN_COMPOSITION = 1,

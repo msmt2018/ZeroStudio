@@ -1154,8 +1154,7 @@ internal sealed class DemoDecorationProvider : IDecorationProvider
                 AddSpan(syntax, lineIndex, match.Index, match.Length, (int)EditorTheme.STYLE_CLASS);
         }
 
-        if (line.TrimStart().StartsWith("#", StringComparison.Ordinal))
+        if (line.TrimStart().StartsWith('#'))
             AddSpan(syntax, lineIndex, 0, scanLimit, (int)EditorTheme.STYLE_PREPROCESSOR);
     }
-
 }

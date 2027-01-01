@@ -96,7 +96,7 @@ void main() async {
   // built-in constant
   bool flag = true;
   bool off = false;
-  var empty = null;
+  var empty;
 
   // string
   String single = 'single quotes';

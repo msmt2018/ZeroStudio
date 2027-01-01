@@ -189,13 +189,13 @@ internal sealed class DemoNewLineActionProvider : INewLineActionProvider
             ? new string(' ', context.LanguageConfiguration?.TabSize ?? 4)
             : "\t";
 
-        if (trimmed.EndsWith("{", StringComparison.Ordinal))
+        if (trimmed.EndsWith('{'))
             return new NewLineAction(Environment.NewLine + indent + unit + Environment.NewLine + indent);
 
-        if (trimmed.EndsWith("(", StringComparison.Ordinal) || trimmed.EndsWith("[", StringComparison.Ordinal))
+        if (trimmed.EndsWith('(') || trimmed.EndsWith('['))
             return new NewLineAction(Environment.NewLine + indent + unit);
 
-        if (trimmed.EndsWith(":", StringComparison.Ordinal) &&
+        if (trimmed.EndsWith(':') &&
             (context.LanguageConfiguration?.LanguageId?.Contains("lua", StringComparison.OrdinalIgnoreCase) ?? false))
         {
             return new NewLineAction(Environment.NewLine + indent + unit);

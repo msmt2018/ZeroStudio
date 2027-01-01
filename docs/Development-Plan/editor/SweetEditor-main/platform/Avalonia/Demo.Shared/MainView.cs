@@ -948,10 +948,10 @@ internal sealed class MainView : UserControl
         if (rootWidth <= 0 || rootHeight <= 0)
             return;
 
-        double maxWidth = Math.Max(160, rootWidth - margin * 2);
+        double maxWidth = Math.Max(160, rootWidth - (margin * 2));
         double width = Math.Clamp(Math.Max(buttonBounds.Width, 220), 160, maxWidth);
         samplePickerPopup.Width = width;
-        samplePickerPopup.MaxHeight = Math.Max(120, Math.Min(SamplePickerPopupMaxHeight, rootHeight - buttonBounds.Bottom - margin * 2));
+        samplePickerPopup.MaxHeight = Math.Max(120, Math.Min(SamplePickerPopupMaxHeight, rootHeight - buttonBounds.Bottom - (margin * 2)));
         samplePickerPopup.Measure(new AvaloniaSize(width, double.PositiveInfinity));
 
         double x = Math.Clamp(buttonBounds.X, margin, Math.Max(margin, rootWidth - width - margin));
@@ -973,7 +973,7 @@ internal sealed class MainView : UserControl
         if (rootWidth <= 0 || rootHeight <= 0)
             return;
 
-        double width = Math.Min(ToolbarMenuPopupWidth, Math.Max(120, rootWidth - margin * 2));
+        double width = Math.Min(ToolbarMenuPopupWidth, Math.Max(120, rootWidth - (margin * 2)));
         toolbarMenuPopup.Width = width;
         toolbarMenuPopup.Measure(new AvaloniaSize(width, double.PositiveInfinity));
         double height = toolbarMenuPopup.DesiredSize.Height;

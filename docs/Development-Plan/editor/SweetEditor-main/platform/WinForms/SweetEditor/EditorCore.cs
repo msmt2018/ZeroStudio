@@ -11,7 +11,6 @@ using System.Threading.Tasks;
 using static SweetEditor.EditorCore;
 
 namespace SweetEditor {
-
 	/// <summary>
 	/// Document object that wraps the native document handle from the C++ side.
 	/// </summary>
@@ -839,7 +838,6 @@ namespace SweetEditor {
 			}
 			return map;
 		}
-
 
 		#region Lifecycle
 

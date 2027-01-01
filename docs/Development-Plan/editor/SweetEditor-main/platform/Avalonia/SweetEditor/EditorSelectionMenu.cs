@@ -418,7 +418,7 @@ namespace SweetEditor {
 			double above = topY - menuHeight - VerticalOffset;
 			double below = bottomY + VerticalOffset;
 			double anchorYSelection = above >= minY ? above : below;
-			double anchorXSelection = anchorXCenter - menuWidth * 0.5;
+			double anchorXSelection = anchorXCenter - (menuWidth * 0.5);
 
 			anchorXSelection = Math.Clamp(anchorXSelection, minX, maxX);
 			anchorYSelection = Math.Clamp(anchorYSelection, minY, maxY);

@@ -1183,7 +1183,7 @@ namespace Demo {
 				for (int i = 0; i < text.Length; i++) {
 					if (text[i] == '\n') {
 						string line = text.Substring(start, i - start);
-						if (line.EndsWith("\r", StringComparison.Ordinal)) {
+						if (line.EndsWith('\r')) {
 							line = line[..^1];
 						}
 						lines.Add(line);
@@ -1191,7 +1191,7 @@ namespace Demo {
 					}
 				}
 				string tail = text[start..];
-				if (tail.EndsWith("\r", StringComparison.Ordinal)) {
+				if (tail.EndsWith('\r')) {
 					tail = tail[..^1];
 				}
 				lines.Add(tail);

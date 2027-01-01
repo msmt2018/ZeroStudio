@@ -3,7 +3,6 @@ using System;
 using System.Collections.Generic;
 
 namespace SweetEditor {
-
     public enum EditorBuiltinCommand {
         NONE = 0,
         CURSOR_LEFT = 1,

@@ -196,11 +196,11 @@ namespace SweetEditor {
 			}
 
 			CursorRect cursor = editor.GetCursorRect();
-			double width = Math.Min(PopupWidth, Math.Max(PopupMinWidth, viewport.Width - PopupMargin * 2));
+			double width = Math.Min(PopupWidth, Math.Max(PopupMinWidth, viewport.Width - (PopupMargin * 2)));
 			width = Math.Max(1, Math.Min(width, viewport.Width));
 
 			double visibleCount = Math.Min(Math.Max(items.Count, 1), MaxVisibleItems);
-			double popupHeight = Math.Min(ItemHeight * visibleCount + 12, Math.Max(ItemHeight + 12, viewport.Height - PopupMargin * 2));
+			double popupHeight = Math.Min((ItemHeight * visibleCount) + 12, Math.Max(ItemHeight + 12, viewport.Height - (PopupMargin * 2)));
 			double maxX = Math.Max(viewport.X, viewport.Right - width);
 			double maxY = Math.Max(viewport.Y, viewport.Bottom - popupHeight);
 			double x = Math.Clamp(cursor.X, viewport.X, maxX);

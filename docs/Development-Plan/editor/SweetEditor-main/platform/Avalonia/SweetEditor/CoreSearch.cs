@@ -3,7 +3,6 @@ using System;
 using System.Collections.Generic;
 
 namespace SweetEditor {
-
     public enum SearchStatus {
         INACTIVE = 0,
         SEARCHING = 1,
