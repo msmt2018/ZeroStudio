@@ -22,6 +22,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -133,6 +134,27 @@ class EditorAppMenuIntegrationTest {
 
         assertTrue(menuRuntime.runtime.isClosed)
         assertTrue(menuRuntime.registry.menus.value.isEmpty())
+    }
+
+    @Test
+    fun closingCleanEditorTabSelectsTheNextDocument() {
+        val state = IdeState()
+        val first = state.current
+
+        assertTrue(state.closeFile(first))
+        assertEquals(2, state.files.size)
+        assertEquals("build.gradle.kts", state.current.name)
+        state.close()
+    }
+
+    @Test
+    fun editorKeepsAtLeastOneTabOpen() {
+        val state = IdeState()
+        assertTrue(state.closeFile(state.files[0]))
+        assertTrue(state.closeFile(state.files[0]))
+        assertFalse(state.closeFile(state.files.single()))
+        assertEquals(1, state.files.size)
+        state.close()
     }
 
     private fun collectActions(
