@@ -110,6 +110,8 @@ internal class IdeState : Closeable {
     }
     private val dirtyKeys = mutableStateSetOf<String>()
     private val documentRevisions = mutableStateMapOf<String, Long>()
+    private val bookmarkLinesByFile = mutableStateMapOf<String, List<Int>>()
+    private val foldRangesByFile = mutableStateMapOf<String, List<Pair<Int, Int>>>()
     private val editorUnsubscribers = HashMap<ZeroEditor, () -> Unit>()
 
     var selectedKey by mutableStateOf(files.first().key)
@@ -174,6 +176,14 @@ internal class IdeState : Closeable {
             activeEditorKey = file.key
             activeLineCount = editor.text.lineCount
             activeCharacterCount = editor.text.length
+            bookmarkLinesByFile[file.key].orEmpty().forEach { line ->
+                if (line in 0 until editor.text.lineCount) editor.bookmarks.add(line)
+            }
+            foldRangesByFile[file.key].orEmpty().forEach { (startLine, endLine) ->
+                if (startLine >= 0 && endLine > startLine && endLine < editor.text.lineCount) {
+                    editor.foldLines(startLine, endLine)
+                }
+            }
         }
         if (editor !in editorUnsubscribers) {
             val subscription = editor.subscribeEvent<ContentChangeEvent> { _, _ ->
@@ -234,6 +244,8 @@ internal class IdeState : Closeable {
         val key = activeEditorKey
         if (key != null && files.any { it.key == key }) {
             texts[key] = editor.text.toString()
+            bookmarkLinesByFile[key] = editor.bookmarks.lines
+            foldRangesByFile[key] = editor.foldingModel.ranges().map { it.startLine to it.endLine }
         }
         currentEditor = null
         activeEditorKey = null
@@ -257,6 +269,8 @@ internal class IdeState : Closeable {
         if (existing != null) {
             val index = files.indexOf(existing)
             files[index] = existing.copy(name = name, path = uri.toString(), initialText = text)
+            bookmarkLinesByFile.remove(existing.key)
+            foldRangesByFile.remove(existing.key)
         }
         val file = IdeFile(
             key = key,
@@ -291,6 +305,8 @@ internal class IdeState : Closeable {
         texts.remove(file.key)
         dirtyKeys.remove(file.key)
         documentRevisions.remove(file.key)
+        bookmarkLinesByFile.remove(file.key)
+        foldRangesByFile.remove(file.key)
         if (selectedKey == file.key) {
             selectedKey = files[index.coerceAtMost(files.lastIndex)].key
         }
