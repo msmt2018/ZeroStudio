@@ -63,4 +63,54 @@ class ZeroEditorSafetyRegressionTest {
             editor.release()
         }
     }
+    @Test
+    fun zeroEditorReleaseIsIdempotentAndSettingsAreInstanceLocal() {
+        val first = ZeroEditor(RuntimeEnvironment.getApplication())
+        val second = ZeroEditor(RuntimeEnvironment.getApplication())
+        try {
+            val compact = ZeroEditorSettings(tabSize = 2, textSizeSp = 16f)
+            first.applySettings(compact)
+            first.applySettings(compact)
+            second.applySettings(ZeroEditorSettings())
+
+            assertEquals(2, first.tabWidth)
+            assertEquals(4, second.tabWidth)
+            assertEquals(16f, first.textSizeSp)
+            assertEquals(14f, second.textSizeSp)
+        } finally {
+            first.release()
+            first.release()
+            second.release()
+        }
+    }
+
+    @Test
+    fun cachedDiagnosticRegionsRemainStableAcrossProviderInvalidations() {
+        val editor = CodeEditor(RuntimeEnvironment.getApplication())
+        val controller = ZeroEditorDiagnosticsController(editor)
+        try {
+            editor.setText("abc")
+            val version = controller.currentDocumentVersion
+            val diagnostic = ZeroEditorDiagnostic(
+                id = 9L,
+                startIndex = 0,
+                endIndex = 2,
+                severity = ZeroEditorDiagnosticSeverity.WARNING,
+                briefMessage = "cached",
+            )
+            assertTrue(controller.setDiagnostics(version, listOf(diagnostic)))
+
+            editor.invalidateDiagnostics()
+            editor.invalidateDiagnostics()
+
+            val regions = editor.diagnostics?.regions.orEmpty()
+            assertEquals(1, regions.size)
+            assertEquals(0, regions.single().startIndex)
+            assertEquals(2, regions.single().endIndex)
+        } finally {
+            controller.close()
+            editor.release()
+        }
+    }
+
 }
