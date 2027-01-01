@@ -396,6 +396,34 @@ class ZeroEditorMultiCursorControllerTest {
     }
 
     @Test
+    fun contentRebindingClearsActiveCursorIdentityAndNotifiesHost() {
+        var content = Content("abcdef")
+        val callbackCount = AtomicReference(0)
+        val controller = ZeroEditorMultiCursorController(
+            contentProvider = { content },
+            settingsProvider = {
+                ZeroEditorMultiCursorSettings(enabled = true, maximumCursorCount = 8)
+            },
+            onCursorsChanged = { callbackCount.updateAndGet { it + 1 } },
+        )
+
+        try {
+            val secondary = controller.addCursorAt(4)!!
+            assertTrue(controller.activateCursor(secondary.id))
+            controller.clearSecondaryCursors()
+            val beforeRebind = callbackCount.get()
+            assertEquals(secondary.id, controller.activeCursorId)
+
+            content = Content("uvwxyz")
+            assertNull(controller.activeCursorId)
+            assertTrue(callbackCount.get() > beforeRebind)
+            assertTrue(controller.snapshot().isEmpty())
+        } finally {
+            controller.close()
+        }
+    }
+
+    @Test
     fun closingControllerDoesNotNotifyHostAfterLifecycleEnd() {
         val content = Content("abcdef")
         val callbackCount = AtomicReference(0)
