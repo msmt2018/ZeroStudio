@@ -59,6 +59,7 @@ class ZeroEditor : CodeEditor {
     private val released = AtomicBoolean(false)
     private var zeroTextActionWindow: ZeroEditorTextActionWindow? = null
     private var colorPreviewProvider: ZeroEditorColorPreviewProvider? = null
+    private var appliedSettings: ZeroEditorSettings? = null
 
     /** Editor-scoped commands; application-wide command ownership stays in the IDE host. */
     val commandRegistry: ZeroEditorCommandRegistry = ZeroEditorCommandRegistry()
@@ -243,6 +244,8 @@ class ZeroEditor : CodeEditor {
             require(it.isFinite() && it >= 0f) { "dividerMarginRightPx must be finite and non-negative" }
         }
 
+        if (appliedSettings == settings) return
+
         props.deleteMultiSpaces = settings.tabSize
         props.deleteEmptyLineFast = settings.fastDeletion
         props.stickyScroll = settings.stickyScroll
@@ -309,6 +312,7 @@ class ZeroEditor : CodeEditor {
                 settings.dividerMarginRightPx ?: dividerMarginRight,
             )
         }
+        appliedSettings = settings
         invalidate()
     }
 
@@ -318,6 +322,7 @@ class ZeroEditor : CodeEditor {
      */
     fun applyEditorConfig(config: ZeroEditorConfig) {
         check(!released.get()) { "ZeroEditor has already been released" }
+        if (config != ZeroEditorConfig()) appliedSettings = null
 
         val actualTabSize = config.indentSize ?: config.tabWidth
         if (actualTabSize != null) {
