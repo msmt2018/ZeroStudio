@@ -6,10 +6,20 @@ Sora's `CodeEditor`. It does not wrap or delegate to another editor instance.
 ## Scope
 
 - Product settings and per-instance Material 3 color-scheme mapping.
+- Native Sora editing capabilities remain available through inheritance:
+  text editing, cursor and selection, undo/redo, search, formatting,
+  completion, snippets, bracket matching, indentation, folding, diagnostics,
+  inlay hints, minimap, soft wrapping, scrolling and rendering controls.
+- ZeroEditor settings expose common Sora rendering and interaction controls,
+  including ligatures, font features, current-line/block highlighting,
+  bracket-pair highlighting, sticky selection, scrollbar visibility,
+  line-number panel, cursor blink timing and viewport extra space.
 - Optional Sora `Language` installation supplied by the host.
 - Selection-toolbar extension using Sora's native popup component.
-- Local hexadecimal color-literal inlay previews.
-- URI-aware word selection, font application, and explicit lifecycle cleanup.
+- Local CSS-style hexadecimal color-literal inlay previews, with bounded
+  document scanning and correct RGBA-to-ARGB conversion.
+- Asynchronous, bounded-cache font loading from application assets or local
+  files, plus URI-aware word selection and explicit lifecycle cleanup.
 
 ## Language integration boundary
 
@@ -19,8 +29,20 @@ adapters. A host may provide any Sora `Language` instance through
 optional language-specific indentation is exposed only through the small
 `ZeroEditorConfigurableLanguage` contract.
 
+## Responsibility boundary
+
+`ZeroEditor` owns the editor View and editor-local interaction behavior.
+Project-wide file operations, document persistence, command palette,
+application-wide keybinding dispatch, Git actions, terminal/runner actions,
+extension marketplace and AI workflows belong to their respective IDE
+application/service layers. They may target a `ZeroEditor` instance through
+stable editor commands or action contracts; they should not become View-owned
+global services.
+
 ## Lifecycle
 
 Call `release()` when the View is permanently discarded. This cancels
 ZeroEditor-owned coroutine work, unregisters its local color-preview provider,
 clears custom selection actions, and then delegates resource release to Sora.
+Font cache entries are process-wide and bounded; they do not retain editor
+instances or Views.
