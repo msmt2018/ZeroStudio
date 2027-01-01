@@ -209,6 +209,19 @@ abstract class ComposeBaseActivity : AppCompatActivity() {
     permissionCoordinatorDelegate.value.refresh()
     specialAccessCoordinatorDelegate.value.refresh()
     onComposeHostCreated(savedInstanceState)
+    lifecycle.addObserver(
+      LifecycleEventObserver { _, event ->
+        if (event == Lifecycle.Event.ON_RESUME) {
+          if (permissionCoordinatorDelegate.isInitialized()) {
+            permissionCoordinatorDelegate.value.refresh()
+          }
+          if (specialAccessCoordinatorDelegate.isInitialized()) {
+            specialAccessCoordinatorDelegate.value.refresh()
+          }
+          onActivityResumed()
+        }
+      },
+    )
     windowController.startObserving()
     eventCoordinator.start()
     observeStartedEvents()
@@ -224,17 +237,6 @@ abstract class ComposeBaseActivity : AppCompatActivity() {
     }
     diagnostics.markHostReady()
     diagnostics.observeFirstFrame(window.decorView)
-  }
-
-  final override fun onResume() {
-    super.onResume()
-    if (permissionCoordinatorDelegate.isInitialized()) {
-      permissionCoordinatorDelegate.value.refresh()
-    }
-    if (specialAccessCoordinatorDelegate.isInitialized()) {
-      specialAccessCoordinatorDelegate.value.refresh()
-    }
-    onActivityResumed()
   }
 
   override fun onDestroy() {
