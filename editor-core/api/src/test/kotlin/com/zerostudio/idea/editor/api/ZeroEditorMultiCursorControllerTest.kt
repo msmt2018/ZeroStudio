@@ -1,0 +1,106 @@
+package com.zerostudio.idea.editor.api
+
+import io.github.rosemoe.sora.text.Content
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ZeroEditorMultiCursorControllerTest {
+
+    @Test
+    fun insertionAtOrBeforeSecondaryCursorMovesItAfterInsertedText() {
+        val content = Content("abcdef")
+        val controller = controller(content)
+        try {
+            val cursor = controller.addCursorAt(4)!!
+            content.insert(0, 0, "XX")
+            assertEquals(6, controller.snapshot().single().index)
+            assertEquals(6, controller.cursor(cursor.id)!!.right)
+
+            content.insert(0, 6, "Y")
+            assertEquals(7, controller.snapshot().single().index)
+        } finally {
+            controller.close()
+        }
+    }
+
+    @Test
+    fun deletionBeforeCursorShiftsAndDeletionAcrossCursorClampsToStart() {
+        val content = Content("0123456789")
+        val controller = controller(content)
+        try {
+            val after = controller.addCursorAt(8)!!
+            val inside = controller.addCursorAt(4)!!
+
+            content.delete(0, 1, 0, 3)
+            assertEquals(6, controller.cursor(after.id)!!.right)
+            assertEquals(2, controller.cursor(inside.id)!!.right)
+
+            content.delete(0, 1, 0, 4)
+            assertEquals(1, controller.cursor(after.id)!!.right)
+            assertEquals(1, controller.cursor(inside.id)!!.right)
+        } finally {
+            controller.close()
+        }
+    }
+
+    @Test
+    fun lineBreakInsertionMapsCursorAcrossLines() {
+        val content = Content("abcd\nef")
+        val controller = controller(content)
+        try {
+            val cursor = controller.addCursorAt(1, 1)!!
+            content.insert(0, 2, "X\nY")
+            val mapped = controller.snapshot().single()
+            assertEquals(1, mapped.line)
+            assertEquals(2, mapped.column)
+            assertEquals(5, mapped.index)
+            assertEquals(cursor.id, mapped.id)
+        } finally {
+            controller.close()
+        }
+    }
+
+    @Test
+    fun cursorManagementDeduplicatesAndEnforcesConfiguredLimit() {
+        val content = Content("abcdef")
+        val controller = ZeroEditorMultiCursorController(
+            contentProvider = { content },
+            settingsProvider = { ZeroEditorMultiCursorSettings(enabled = true, maximumCursorCount = 2) },
+        )
+        try {
+            assertNotNull(controller.addCursorAt(2))
+            assertNull(controller.addCursorAt(2))
+            assertNull(controller.addCursorAt(3))
+            assertEquals(1, controller.snapshot().size)
+            val id = controller.snapshot().single().id
+            assertTrue(controller.removeCursor(id))
+            assertFalse(controller.removeCursor(id))
+            assertTrue(controller.snapshot().isEmpty())
+        } finally {
+            controller.close()
+        }
+    }
+
+    @Test
+    fun disabledSettingRejectsAddingSecondaryCursors() {
+        val content = Content("abc")
+        val controller = ZeroEditorMultiCursorController(
+            contentProvider = { content },
+            settingsProvider = { ZeroEditorMultiCursorSettings() },
+        )
+        try {
+            assertNull(controller.addCursorAt(1))
+        } finally {
+            controller.close()
+        }
+    }
+
+    private fun controller(content: Content) = ZeroEditorMultiCursorController(
+        contentProvider = { content },
+        settingsProvider = { ZeroEditorMultiCursorSettings(enabled = true, maximumCursorCount = 8) },
+    )
+}
