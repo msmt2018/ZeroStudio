@@ -571,7 +571,12 @@ class ZeroEditor : CodeEditor {
         if (!multiCursorSettings.enabled || !cursor.isSelected) return false
         val selected = getSelectedText()?.takeIf(String::isNotEmpty) ?: return false
         val content = text.toString()
-        val from = cursorRange.endIndex.coerceIn(0, content.length)
+        val lastSecondarySelectionEnd = multiCursorController.selectionRanges(text)
+            ?.asSequence()
+            ?.filter { it.cursorId != null }
+            ?.maxOfOrNull { it.endIndex }
+        val from = maxOf(cursorRange.endIndex, lastSecondarySelectionEnd ?: cursorRange.endIndex)
+            .coerceIn(0, content.length)
         val primaryStart = cursorRange.startIndex
         fun addFirstAvailable(start: Int, limit: Int): Boolean {
             var candidate = content.indexOf(selected, start)
