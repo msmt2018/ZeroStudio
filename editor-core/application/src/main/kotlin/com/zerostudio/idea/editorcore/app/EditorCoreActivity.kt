@@ -96,6 +96,7 @@ internal class IdeState : Closeable {
         files.forEach { put(it.key, it.initialText) }
     }
     private val dirtyKeys = mutableStateSetOf<String>()
+    private val documentRevisions = mutableStateMapOf<String, Long>()
     private val editorUnsubscribers = HashMap<ZeroEditor, () -> Unit>()
 
     var selectedKey by mutableStateOf(files.first().key)
@@ -145,6 +146,8 @@ internal class IdeState : Closeable {
 
     fun isDirty(file: IdeFile): Boolean = file.key in dirtyKeys
 
+    fun revisionFor(file: IdeFile): Long = documentRevisions[file.key] ?: 0L
+
     fun attachEditor(file: IdeFile, editor: ZeroEditor) {
         currentEditor = editor
         activeEditorKey = file.key
@@ -161,6 +164,7 @@ internal class IdeState : Closeable {
     fun captureEditorText(file: IdeFile, editor: ZeroEditor) {
         if (currentEditor !== editor || activeEditorKey != file.key) return
         dirtyKeys.add(file.key)
+        documentRevisions[file.key] = Math.incrementExact(revisionFor(file))
         activeLineCount = editor.text.lineCount
         activeCharacterCount = editor.text.length
     }
@@ -190,6 +194,7 @@ internal class IdeState : Closeable {
             files.remove(existing)
             texts.remove(existing.key)
             dirtyKeys.remove(existing.key)
+            documentRevisions.remove(existing.key)
         }
         val file = IdeFile(
             key = key,
@@ -201,6 +206,7 @@ internal class IdeState : Closeable {
         )
         files.add(file)
         texts[key] = text
+        documentRevisions[key] = 0L
         selectedKey = key
     }
 
@@ -213,13 +219,17 @@ internal class IdeState : Closeable {
         return updated
     }
 
-    fun markSaved(file: IdeFile, text: String) {
-        val activeEditor = editorFor(file)
-        if (activeEditor == null) {
-            texts[file.key] = text
-            dirtyKeys.remove(file.key)
-        } else if (activeEditor.text.toString() == text) {
-            dirtyKeys.remove(file.key)
+    fun markSaved(file: IdeFile, text: String, savedRevision: Long) {
+        if (revisionFor(file) == savedRevision) {
+            val activeEditor = editorFor(file)
+            if (activeEditor == null) {
+                texts[file.key] = text
+                dirtyKeys.remove(file.key)
+            } else if (activeEditor.text.toString() == text) {
+                dirtyKeys.remove(file.key)
+            } else {
+                dirtyKeys.add(file.key)
+            }
         } else {
             dirtyKeys.add(file.key)
         }
@@ -369,6 +379,7 @@ private fun IdeEditorAdaptiveScreen(state: IdeState, menuRuntime: EditorAppMenuR
 private suspend fun saveActiveDocument(context: android.content.Context, state: IdeState) {
     val file = state.current
     val text = state.editorFor(file)?.text?.toString() ?: state.textFor(file)
+    val savedRevision = state.revisionFor(file)
     val uri = file.sourceUri
     if (uri == null) {
         state.statusMessage = "该示例文件没有可写入的文件 URI"
@@ -381,7 +392,7 @@ private suspend fun saveActiveDocument(context: android.content.Context, state: 
                 output.write(text.toByteArray(Charsets.UTF_8))
             } ?: error("无法写入目标文件")
         }
-        state.markSaved(file, text)
+        state.markSaved(file, text, savedRevision)
     } catch (cancelled: kotlinx.coroutines.CancellationException) {
         throw cancelled
     } catch (failure: Throwable) {
