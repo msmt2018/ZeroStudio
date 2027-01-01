@@ -420,6 +420,18 @@ private suspend fun saveActiveDocument(context: android.content.Context, state: 
 private fun TopChrome(state: IdeState, expanded: Boolean, menuRuntime: EditorAppMenuRuntime) {
     val editor = state.editorFor(state.current)
     val settings = state.editorSettings
+    LaunchedEffect(editor, state.search, state.searchWholeWord, state.searchRegex) {
+        if (state.search.isNotBlank()) {
+            runCatching {
+                editor?.searchController?.search(
+                    state.search,
+                    caseInsensitive = true,
+                    wholeWord = state.searchWholeWord,
+                    regularExpression = state.searchRegex,
+                )
+            }.onFailure { state.searchStatus = "搜索表达式错误：${it.message}" }
+        }
+    }
     Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 1.dp) {
         Column {
             Row(
@@ -452,8 +464,10 @@ private fun TopChrome(state: IdeState, expanded: Boolean, menuRuntime: EditorApp
                 }
                 ToolButton("⚙", "编辑器设置") { state.showSettings = true }
                 ToolButton("★", "切换当前行书签") {
-                    editor?.bookmarks?.toggle(editor.cursor.leftLine)
-                    state.statusMessage = "书签：${editor?.bookmarks?.size ?: 0}"
+                    editor?.let { active ->
+                        active.bookmarks.toggle(active.cursor.leftLine)
+                        state.statusMessage = "书签：${active.bookmarks.size}"
+                    }
                 }
                 ToolButton("⌄", "下一个书签") {
                     state.statusMessage = if (editor?.bookmarks?.goToNext() == true) "已跳转到下一个书签" else "没有下一个书签"
@@ -693,6 +707,10 @@ private fun EditorPanel(state: IdeState) {
         )
         Text(
             "Undo: ${editor?.canUndo() == true} · Redo: ${editor?.canRedo() == true}",
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Text(
+            "Cursor: ${(editor?.cursor?.leftLine ?: 0) + 1}:${(editor?.cursor?.leftColumn ?: 0) + 1}",
             style = MaterialTheme.typography.bodySmall,
         )
         Text("Bookmarks: ${editor?.bookmarks?.size ?: 0} · Diagnostics: ${editor?.diagnosticController?.diagnostics()?.size ?: 0}", style = MaterialTheme.typography.bodySmall)
