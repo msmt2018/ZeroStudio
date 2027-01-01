@@ -13,6 +13,7 @@ android {
 
 dependencies {
     api(project(":editor-core:sora-editor"))
+    api(project(":core:shortcuts:android"))
     api(libs.androidx.compose.foundation)
     api(libs.androidx.compose.material3)
 
