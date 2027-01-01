@@ -406,8 +406,9 @@ public class CachedIndexer implements Indexer, ContentListener {
 
     @Override
     @UnsupportedUserUsage
-    public void beforeReplace(@NonNull Content content) {
-        //Do nothing
+    public synchronized void beforeReplace(@NonNull Content content) {
+        cachedPositions.clear();
+        updateEnd();
     }
 
     @Override
