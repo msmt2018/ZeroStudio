@@ -8,6 +8,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
 class ZeroEditorMultiCursorControllerTest {
@@ -380,6 +381,36 @@ class ZeroEditorMultiCursorControllerTest {
             assertNotNull(controller.addCursorAt(2))
             assertEquals(3, changeCount)
             assertEquals(2, controller.snapshot().single().index)
+        } finally {
+            controller.close()
+        }
+    }
+
+    @Test
+    fun hostNotificationRunsAfterDocumentWriteLockIsReleased() {
+        val content = Content("abcdef")
+        val acquired = AtomicReference(false)
+        val controller = ZeroEditorMultiCursorController(
+            contentProvider = { content },
+            settingsProvider = {
+                ZeroEditorMultiCursorSettings(enabled = true, maximumCursorCount = 8)
+            },
+            onCursorsChanged = {
+                val worker = Thread {
+                    content.runWithWriteLock(java.util.function.Supplier {
+                        acquired.set(true)
+                        true
+                    })
+                }.apply { isDaemon = true }
+                worker.start()
+                worker.join(TimeUnit.SECONDS.toMillis(2))
+                assertFalse("Host callback ran while Content write lock was held", worker.isAlive)
+            },
+        )
+
+        try {
+            assertNotNull(controller.addCursorAt(2))
+            assertTrue(acquired.get())
         } finally {
             controller.close()
         }
