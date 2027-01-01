@@ -25,6 +25,11 @@ class ZeroEditorHtmlTagParserTest {
     }
 
     @Test
+    fun ignoresAnUnfinishedQuotedAttributeValue() {
+        assertNull(ZeroEditorHtmlTagParser.openingTagName("<div title=\\"unfinished"))
+    }
+
+    @Test
     fun ignoresMalformedAndOversizedPrefixes() {
         assertNull(ZeroEditorHtmlTagParser.openingTagName("<bad tag"))
         assertNull(ZeroEditorHtmlTagParser.openingTagName("<div".padEnd(8_193, 'x')))
