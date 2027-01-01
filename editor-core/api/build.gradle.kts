@@ -14,6 +14,7 @@ android {
 dependencies {
     api(project(":editor-core:sora-editor"))
     api(project(":core:shortcuts:android"))
+    api(project(":core:actions:core"))
     api(project(":flow-event:flow-event-editor"))
     api(libs.androidx.compose.foundation)
     api(libs.androidx.compose.material3)
