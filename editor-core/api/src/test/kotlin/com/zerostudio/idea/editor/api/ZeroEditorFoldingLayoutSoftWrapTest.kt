@@ -1,13 +1,13 @@
 package com.zerostudio.idea.editor.api
 
-import android.os.Looper
+import android.app.Activity
 import android.view.View
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 
 @RunWith(RobolectricTestRunner::class)
@@ -15,8 +15,10 @@ class ZeroEditorFoldingLayoutSoftWrapTest {
 
     @Test
     fun foldingRemovesWrappedRowsAndKeepsBidiHitTestingOnVisibleLines() {
-        val editor = ZeroEditor(RuntimeEnvironment.getApplication())
+        val activityController = Robolectric.buildActivity(Activity::class.java).setup()
+        val editor = ZeroEditor(activityController.get())
         try {
+            activityController.get().setContentView(editor)
             editor.setText(
                 listOf(
                     "fold header",
@@ -64,16 +66,17 @@ class ZeroEditorFoldingLayoutSoftWrapTest {
             assertTrue(hit.column in 0..editor.text.getColumnCount(2))
         } finally {
             editor.release()
+            activityController.pause().stop().destroy()
         }
     }
 
     private fun awaitCondition(message: String, condition: () -> Boolean) {
         val deadline = System.nanoTime() + 5_000_000_000L
         while (!condition() && System.nanoTime() < deadline) {
-            shadowOf(Looper.getMainLooper()).idle()
+            shadowOf(org.robolectric.RuntimeEnvironment.getApplication().mainLooper).idle()
             Thread.sleep(10)
         }
-        shadowOf(Looper.getMainLooper()).idle()
+        shadowOf(org.robolectric.RuntimeEnvironment.getApplication().mainLooper).idle()
         assertTrue(message, condition())
     }
 }
