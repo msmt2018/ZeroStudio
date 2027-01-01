@@ -610,7 +610,7 @@ private fun TopChrome(state: IdeState, expanded: Boolean, menuRuntime: EditorApp
                 ToolButton("☰", "协作工具窗") { if (expanded) state.rightExpanded = !state.rightExpanded else state.rightOpen = true }
             }
             HorizontalDivider()
-            Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                 ToolButton("📂", "打开文件") { state.openFileRequest++ }
                 ToolButton("↶", "撤销") { editor?.undo() }
                 ToolButton("↷", "重做") { editor?.redo() }
