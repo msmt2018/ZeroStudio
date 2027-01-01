@@ -40,11 +40,6 @@ internal fun EditorAppMenuCommand.reduceInto(
         EditorAppMenuCommand.TOGGLE_BOTTOM_TOOL_WINDOW -> {
             state.bottomExpanded = !state.bottomExpanded
         }
-        EditorAppMenuCommand.RUN_PIECE_TREE_BENCHMARK -> {
-            state.bottomTool = BottomTool.ENGINE
-            state.bottomExpanded = true
-            state.engineRunRequest = Math.incrementExact(state.engineRunRequest)
-        }
         EditorAppMenuCommand.SHOW_ACTION_RUNTIME_STATUS -> {
             state.bottomTool = BottomTool.ACTIONS
             state.bottomExpanded = true

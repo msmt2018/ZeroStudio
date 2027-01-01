@@ -64,6 +64,12 @@ object GeneralPreferences {
       prefManager.putString(SELECTED_THEME, value)
     }
 
+  var selectedLocale: String?
+    get() = prefManager.getString(SELECTED_LOCALE, null)
+    set(value) {
+      prefManager.putString(SELECTED_LOCALE, value)
+    }
+
   var isFirstBuild: Boolean
     get() = prefManager.getBoolean(IS_FIRST_PROJECT_BUILD, true)
     set(value) {

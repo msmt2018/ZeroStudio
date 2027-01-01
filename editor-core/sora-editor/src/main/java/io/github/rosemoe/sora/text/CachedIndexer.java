@@ -407,7 +407,15 @@ public class CachedIndexer implements Indexer, ContentListener {
     @Override
     @UnsupportedUserUsage
     public void beforeReplace(@NonNull Content content) {
-        //Do nothing
+        int endIndex = content.length();
+        int endLine = content.getLineCount() - 1;
+        int endColumn = content.getColumnCount(endLine);
+        synchronized (this) {
+            cachedPositions.clear();
+            endPosition.index = endIndex;
+            endPosition.line = endLine;
+            endPosition.column = endColumn;
+        }
     }
 
     @Override

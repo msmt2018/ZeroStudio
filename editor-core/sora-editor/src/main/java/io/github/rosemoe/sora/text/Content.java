@@ -27,10 +27,12 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Supplier;
 import java.util.concurrent.locks.ReadWriteLock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 
@@ -65,6 +67,7 @@ public class Content implements CharSequence {
     private int textLength;
     private int nestedBatchEdit;
     private final AtomicLong documentVersion = new AtomicLong(1L);
+    private boolean pendingAfterModification;
     private final Indexer indexer;
     private final ContentBidi bidi;
     private UndoManager undoManager;
@@ -104,7 +107,7 @@ public class Content implements CharSequence {
         nestedBatchEdit = 0;
         lines = new ArrayList<>(getInitialLineCapacity());
         lines.add(new ContentLine());
-        contentListeners = new ArrayList<>();
+        contentListeners = new CopyOnWriteArrayList<>();
         bidi = new ContentBidi(this);
         undoManager = new UndoManager();
         setMaxUndoStackSize(Content.DEFAULT_MAX_UNDO_STACK_SIZE);
@@ -177,6 +180,23 @@ public class Content implements CharSequence {
             return;
         }
         (write ? lock.writeLock() : lock.readLock()).unlock();
+    }
+
+    /**
+     * Execute an action while holding this document's write lock.
+     *
+     * This is intended for integrations that must acquire the document lock before their own
+     * state lock, matching the lock order used by synchronous ContentListener callbacks.
+     */
+    public <T> T runWithWriteLock(@NonNull Supplier<T> action) {
+        Objects.requireNonNull(action, "action");
+        lock(true);
+        try {
+            return action.get();
+        } finally {
+            unlock(true);
+            dispatchPendingAfterModification();
+        }
     }
 
     @Override
@@ -372,12 +392,17 @@ public class Content implements CharSequence {
      * @param text   The text you want to insert at the position
      */
     public void insert(int line, int column, CharSequence text) {
+        boolean completed = false;
         lock(true);
-        documentVersion.getAndIncrement();
         try {
+            documentVersion.getAndIncrement();
             insertInternal(line, column, text);
+            completed = true;
         } finally {
             unlock(true);
+        }
+        if (completed) {
+            dispatchAfterModification();
         }
     }
 
@@ -446,18 +471,23 @@ public class Content implements CharSequence {
      * @param end   End position in content
      */
     public void delete(int start, int end) {
+        boolean completed = false;
         lock(true);
-        checkIndex(start, CHECK_TYPE_CURSOR);
-        checkIndex(end, CHECK_TYPE_CURSOR);
-        documentVersion.getAndIncrement();
         try {
+            checkIndex(start, CHECK_TYPE_CURSOR);
+            checkIndex(end, CHECK_TYPE_CURSOR);
+            documentVersion.getAndIncrement();
             CharPosition startPos = getIndexer().getCharPosition(start);
             CharPosition endPos = getIndexer().getCharPosition(end);
             if (start != end) {
                 deleteInternal(startPos.line, startPos.column, endPos.line, endPos.column);
             }
+            completed = true;
         } finally {
             unlock(true);
+        }
+        if (completed) {
+            dispatchAfterModification();
         }
     }
 
@@ -470,12 +500,17 @@ public class Content implements CharSequence {
      * @param columnOnEndLine   The end column position
      */
     public void delete(int startLine, int columnOnStartLine, int endLine, int columnOnEndLine) {
+        boolean completed = false;
         lock(true);
-        documentVersion.getAndIncrement();
         try {
+            documentVersion.getAndIncrement();
             deleteInternal(startLine, columnOnStartLine, endLine, columnOnEndLine);
+            completed = true;
         } finally {
             unlock(true);
+        }
+        if (completed) {
+            dispatchAfterModification();
         }
     }
 
@@ -579,14 +614,19 @@ public class Content implements CharSequence {
         if (text == null) {
             throw new IllegalArgumentException("text can not be null");
         }
+        boolean completed = false;
         lock(true);
-        documentVersion.getAndIncrement();
         try {
+            documentVersion.getAndIncrement();
             this.dispatchBeforeReplace();
             deleteInternal(startLine, columnOnStartLine, endLine, columnOnEndLine);
             insertInternal(startLine, columnOnStartLine, text);
+            completed = true;
         } finally {
             unlock(true);
+        }
+        if (completed) {
+            dispatchAfterModification();
         }
     }
 
@@ -1007,6 +1047,10 @@ public class Content implements CharSequence {
         }
     }
 
+    protected Cursor createCursor() {
+        return new Cursor(this);
+    }
+
     /**
      * Get Cursor for editor (Create if there is not)
      *
@@ -1014,7 +1058,7 @@ public class Content implements CharSequence {
      */
     public Cursor getCursor() {
         if (cursor == null) {
-            cursor = new Cursor(this);
+            cursor = createCursor();
         }
         return cursor;
     }
@@ -1066,6 +1110,36 @@ public class Content implements CharSequence {
         undoManager.beforeModification(this);
         for (ContentListener lis : contentListeners) {
             lis.beforeModification(this);
+        }
+    }
+
+    private boolean isWriteLockedByCurrentThread() {
+        return lock instanceof ReentrantReadWriteLock
+                && ((ReentrantReadWriteLock) lock).isWriteLockedByCurrentThread();
+    }
+
+    private void dispatchAfterModification() {
+        if (isWriteLockedByCurrentThread()) {
+            pendingAfterModification = true;
+            return;
+        }
+        dispatchAfterModificationListeners();
+    }
+
+    private void dispatchPendingAfterModification() {
+        if (isWriteLockedByCurrentThread()) {
+            return;
+        }
+        if (!pendingAfterModification) {
+            return;
+        }
+        pendingAfterModification = false;
+        dispatchAfterModificationListeners();
+    }
+
+    private void dispatchAfterModificationListeners() {
+        for (ContentListener lis : contentListeners) {
+            lis.afterModification(this);
         }
     }
 

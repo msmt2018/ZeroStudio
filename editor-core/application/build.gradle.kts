@@ -18,9 +18,14 @@ android {
   buildFeatures {
     compose = true
   }
+
+  testOptions {
+    unitTests.isIncludeAndroidResources = true
+  }
 }
 
 dependencies {
+  implementation(project(":editor-core:api"))
 
   // Editor App menu contributions reuse the shared Actions Core runtime and Compose host.
   implementation(project(":core:actions:core"))
@@ -33,4 +38,5 @@ dependencies {
   implementation(libs.androidx.lifecycle.runtime.ktx)
 
   testImplementation(libs.tests.junit)
+  testImplementation(libs.tests.robolectric)
 }

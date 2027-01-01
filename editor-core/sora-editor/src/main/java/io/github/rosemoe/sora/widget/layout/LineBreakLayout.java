@@ -160,10 +160,15 @@ public class LineBreakLayout extends AbstractLayout {
 
     @Override
     public void invalidateLines(StyleUpdateRange range) {
-        var itr = range.lineIndexIterator(text.getLineCount() - 1);
-        while (itr.hasNext()) {
-            var line = itr.nextInt();
-            widthMaintainer.set(line, measureLineAndUpdateInlineWidths(line));
+        widthMaintainer.lock.lock();
+        try {
+            var itr = range.lineIndexIterator(text.getLineCount() - 1);
+            while (itr.hasNext()) {
+                var line = itr.nextInt();
+                widthMaintainer.set(line, measureLineAndUpdateInlineWidths(line));
+            }
+        } finally {
+            widthMaintainer.lock.unlock();
         }
     }
 
@@ -180,38 +185,48 @@ public class LineBreakLayout extends AbstractLayout {
     @Override
     public void afterInsert(@NonNull Content content, int startLine, int startColumn, int endLine, int endColumn, @NonNull CharSequence insertedContent) {
         super.afterInsert(content, startLine, startColumn, endLine, endColumn, insertedContent);
-        for (int i = startLine; i <= endLine; i++) {
-            if (i == startLine) {
-                if (endLine == startLine) {
-                    var oldInlayWidths = inlineElementsWidths.get(i);
-                    var newInlayWidths = measureInlayHints(getInlayHints(i), editor.getTextPaint());
-                    inlineElementsWidths.set(i, newInlayWidths);
-                    widthMaintainer.set(i, widthMaintainer.get(i) + measureTextRegion(i, startColumn, endColumn) + (newInlayWidths - oldInlayWidths));
+        widthMaintainer.lock.lock();
+        try {
+            for (int i = startLine; i <= endLine; i++) {
+                if (i == startLine) {
+                    if (endLine == startLine) {
+                        var oldInlayWidths = inlineElementsWidths.get(i);
+                        var newInlayWidths = measureInlayHints(getInlayHints(i), editor.getTextPaint());
+                        inlineElementsWidths.set(i, newInlayWidths);
+                        widthMaintainer.set(i, widthMaintainer.get(i) + measureTextRegion(i, startColumn, endColumn) + (newInlayWidths - oldInlayWidths));
+                    } else {
+                        widthMaintainer.set(i, measureLineAndUpdateInlineWidths(i));
+                    }
                 } else {
-                    widthMaintainer.set(i, measureLineAndUpdateInlineWidths(i));
+                    widthMaintainer.add(i, measureLineAndUpdateInlineWidths(i, true));
                 }
-            } else {
-                widthMaintainer.add(i, measureLineAndUpdateInlineWidths(i, true));
             }
+        } finally {
+            widthMaintainer.lock.unlock();
         }
     }
 
     @Override
     public void afterDelete(@NonNull Content content, int startLine, int startColumn, int endLine, int endColumn, @NonNull CharSequence deletedContent) {
         super.afterDelete(content, startLine, startColumn, endLine, endColumn, deletedContent);
-        if (startLine < endLine) {
-            widthMaintainer.removeRange(startLine + 1, endLine + 1);
-            inlineElementsWidths.removeRange(startLine + 1, endLine + 1);
-        }
-        if (startLine == endLine) {
-            var oldInlayWidths = inlineElementsWidths.get(startLine);
-            var newInlayWidths = measureInlayHints(getInlayHints(startLine), editor.getTextPaint());
-            inlineElementsWidths.set(startLine, newInlayWidths);
-            widthMaintainer.set(startLine, widthMaintainer.get(startLine)
-                    - (int) measurer.measureText(deletedContent, 0, endColumn - startColumn, editor.getTextPaint())
-                    + (newInlayWidths - oldInlayWidths));
-        } else {
-            widthMaintainer.set(startLine, measureLineAndUpdateInlineWidths(startLine));
+        widthMaintainer.lock.lock();
+        try {
+            if (startLine < endLine) {
+                widthMaintainer.removeRange(startLine + 1, endLine + 1);
+                inlineElementsWidths.removeRange(startLine + 1, endLine + 1);
+            }
+            if (startLine == endLine) {
+                var oldInlayWidths = inlineElementsWidths.get(startLine);
+                var newInlayWidths = measureInlayHints(getInlayHints(startLine), editor.getTextPaint());
+                inlineElementsWidths.set(startLine, newInlayWidths);
+                widthMaintainer.set(startLine, widthMaintainer.get(startLine)
+                        - (int) measurer.measureText(deletedContent, 0, endColumn - startColumn, editor.getTextPaint())
+                        + (newInlayWidths - oldInlayWidths));
+            } else {
+                widthMaintainer.set(startLine, measureLineAndUpdateInlineWidths(startLine));
+            }
+        } finally {
+            widthMaintainer.lock.unlock();
         }
     }
 

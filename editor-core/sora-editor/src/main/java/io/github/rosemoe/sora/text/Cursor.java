@@ -32,7 +32,7 @@ import io.github.rosemoe.sora.util.IntPair;
  *
  * @author Rosemoe
  */
-public final class Cursor {
+public class Cursor {
 
     public final static int DIRECTION_NONE = 0;
     public final static int DIRECTION_LTR = 1;
@@ -320,6 +320,11 @@ public final class Cursor {
      * Internal call back before replace
      */
     void beforeReplace() {
+        indexer.beforeReplace(content);
+    }
+
+    /** Refresh this cursor indexer after mutations it did not receive as Content callbacks. */
+    protected void refreshIndexer() {
         indexer.beforeReplace(content);
     }
 

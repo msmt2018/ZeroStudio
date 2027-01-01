@@ -77,4 +77,13 @@ public interface ContentListener {
 
     }
 
+    /**
+     * Called after a completed public content mutation has released the document write lock.
+     * Implementations may notify host components or acquire unrelated locks from this callback.
+     */
+    @UnsupportedUserUsage
+    default void afterModification(@NonNull Content content) {
+
+    }
+
 }

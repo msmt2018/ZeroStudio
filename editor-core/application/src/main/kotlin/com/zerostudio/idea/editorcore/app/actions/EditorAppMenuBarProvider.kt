@@ -66,25 +66,6 @@ object EditorAppMenuBarProvider : ActionMenuBarMenuProvider {
             },
         ),
         ActionMenuBarMenuDefinition(
-            id = ActionMenuBarMenuId("ide.editor.app.menu.run"),
-            title = "Run",
-            order = 50,
-            accessibilityLabel = "Run menu",
-            tree = actionMenuBarTree(ActionTreeId("ide.editor.app.menu.run.tree")) {
-                group(
-                    nodeId = ActionNodeId("ide.editor.app.menu.run.validation"),
-                    title = "Editor Core Validation",
-                    order = 10,
-                ) {
-                    action(
-                        nodeId = ActionNodeId("ide.editor.app.menu.run.piece-tree"),
-                        actionId = EditorAppActionIds.RUN_PIECE_TREE_BENCHMARK,
-                        order = 10,
-                    )
-                }
-            },
-        ),
-        ActionMenuBarMenuDefinition(
             id = ActionMenuBarMenuId("ide.editor.app.menu.help"),
             title = "Help",
             order = 90,

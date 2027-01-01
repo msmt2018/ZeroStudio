@@ -68,6 +68,14 @@ jobs:
           "$sdkmanager" --install "platforms;android-37.1"
           test -f "$ANDROID_HOME/platforms/android-37.1/android.jar"
 
+      - name: Set up Python and Zig cross-compiler
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Zig Python package
+        run: python -m pip install --disable-pip-version-check "ziglang==0.13.0"
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:

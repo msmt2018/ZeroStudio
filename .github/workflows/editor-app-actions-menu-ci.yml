@@ -1,11 +1,14 @@
-name: Editor App Actions Menu CI
+name: ZeroEditor Actions Integration CI
 
 on:
   push:
     branches:
       - feat/actions-desktop-menubar
+      - feat/zero-editor-codeeditor-subclass
     paths:
-      - "editor-core/editor-app/**"
+      - "editor-core/api/**"
+      - "editor-core/application/**"
+      - "editor-core/sora-editor/**"
       - "core/actions/**"
       - "gradle/**"
       - "composite-builds/build-logic/**"
@@ -16,7 +19,9 @@ on:
     branches:
       - main
     paths:
-      - "editor-core/editor-app/**"
+      - "editor-core/api/**"
+      - "editor-core/application/**"
+      - "editor-core/sora-editor/**"
       - "core/actions/**"
       - "gradle/**"
       - "composite-builds/build-logic/**"
@@ -26,15 +31,15 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: editor-app-actions-menu-${{ github.ref }}
+  group: zero-editor-actions-integration-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
-  editor-app:
-    name: Editor App Actions menu build and tests
+  zero-editor-api:
+    name: ZeroEditor API Actions integration build and tests
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
@@ -67,10 +72,12 @@ jobs:
           yes | "$SDKMANAGER" --licenses
           "$SDKMANAGER" "platforms;android-37.1" "build-tools;37.0.0"
 
-      - name: Run Editor App action integration tests and assemble APK
+      - name: Run ZeroEditor API and Activity application integration builds
         run: |
           chmod +x ./gradlew
           ./gradlew \
-            :editor-core:editor-app:testDebugUnitTest \
-            :editor-core:editor-app:assembleDebug \
+            :editor-core:api:testDebugUnitTest \
+            :editor-core:api:assembleDebug \
+            :editor-core:application:testDebugUnitTest \
+            :editor-core:application:assembleDebug \
             --no-daemon --stacktrace
