@@ -86,6 +86,20 @@ class ZeroEditorMultiCursorControllerTest {
     }
 
     @Test
+    fun secondaryCursorCannotOverlapPrimarySelection() {
+        val content = Content("abcdef")
+        content.cursor.setLeft(0, 1)
+        content.cursor.setRight(0, 4)
+        val controller = controller(content)
+        try {
+            assertNull(controller.addCursorAt(2))
+            assertNotNull(controller.addCursorAt(5))
+        } finally {
+            controller.close()
+        }
+    }
+
+    @Test
     fun disabledSettingRejectsAddingSecondaryCursors() {
         val content = Content("abc")
         val controller = ZeroEditorMultiCursorController(
