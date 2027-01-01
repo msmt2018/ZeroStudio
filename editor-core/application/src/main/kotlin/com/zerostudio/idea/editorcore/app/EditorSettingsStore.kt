@@ -1,0 +1,65 @@
+package com.zerostudio.idea.editorcore.app
+
+import android.content.Context
+import com.zerostudio.idea.editor.api.ZeroEditorSettings
+
+/**
+ * Persists the Activity's editor-wide preferences.
+ *
+ * Document-specific EditorConfig values are intentionally not written here; they are applied
+ * separately when a document is opened and must not overwrite global user preferences.
+ */
+internal class EditorSettingsStore(context: Context) {
+    private val preferences = context.applicationContext.getSharedPreferences(
+        PREFERENCES_NAME,
+        Context.MODE_PRIVATE,
+    )
+
+    fun load(): ZeroEditorSettings = ZeroEditorSettings(
+        tabSize = preferences.getInt(KEY_TAB_SIZE, 4).coerceIn(1, 32),
+        showLineNumbers = preferences.getBoolean(KEY_LINE_NUMBERS, true),
+        showMinimap = preferences.getBoolean(KEY_MINIMAP, false),
+        stickyScroll = preferences.getBoolean(KEY_STICKY_SCROLL, false),
+        wordWrap = preferences.getBoolean(KEY_WORD_WRAP, false),
+        autoIndent = preferences.getBoolean(KEY_AUTO_INDENT, true),
+        autoClosingBrackets = preferences.getBoolean(KEY_AUTO_CLOSE, true),
+        renderWhitespace = preferences.getBoolean(KEY_WHITESPACE, false),
+        textSizeSp = preferences.getFloat(KEY_TEXT_SIZE, 14f).coerceIn(6f, 100f),
+        highlightCurrentLine = preferences.getBoolean(KEY_CURRENT_LINE, true),
+        highlightBracketPairs = preferences.getBoolean(KEY_BRACKET_PAIRS, true),
+        cursorAnimation = preferences.getBoolean(KEY_CURSOR_ANIMATION, true),
+    )
+
+    fun save(settings: ZeroEditorSettings) {
+        preferences.edit()
+            .putInt(KEY_TAB_SIZE, settings.tabSize)
+            .putBoolean(KEY_LINE_NUMBERS, settings.showLineNumbers)
+            .putBoolean(KEY_MINIMAP, settings.showMinimap)
+            .putBoolean(KEY_STICKY_SCROLL, settings.stickyScroll)
+            .putBoolean(KEY_WORD_WRAP, settings.wordWrap)
+            .putBoolean(KEY_AUTO_INDENT, settings.autoIndent)
+            .putBoolean(KEY_AUTO_CLOSE, settings.autoClosingBrackets)
+            .putBoolean(KEY_WHITESPACE, settings.renderWhitespace)
+            .putFloat(KEY_TEXT_SIZE, settings.textSizeSp)
+            .putBoolean(KEY_CURRENT_LINE, settings.highlightCurrentLine ?: true)
+            .putBoolean(KEY_BRACKET_PAIRS, settings.highlightBracketPairs ?: true)
+            .putBoolean(KEY_CURSOR_ANIMATION, settings.cursorAnimation)
+            .apply()
+    }
+
+    private companion object {
+        const val PREFERENCES_NAME = "zero_editor_preferences"
+        const val KEY_TAB_SIZE = "tab_size"
+        const val KEY_LINE_NUMBERS = "line_numbers"
+        const val KEY_MINIMAP = "minimap"
+        const val KEY_STICKY_SCROLL = "sticky_scroll"
+        const val KEY_WORD_WRAP = "word_wrap"
+        const val KEY_AUTO_INDENT = "auto_indent"
+        const val KEY_AUTO_CLOSE = "auto_close"
+        const val KEY_WHITESPACE = "whitespace"
+        const val KEY_TEXT_SIZE = "text_size"
+        const val KEY_CURRENT_LINE = "current_line"
+        const val KEY_BRACKET_PAIRS = "bracket_pairs"
+        const val KEY_CURSOR_ANIMATION = "cursor_animation"
+    }
+}
