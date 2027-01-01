@@ -22,7 +22,7 @@ class ZeroEditorEditingActions(
         val column = content.getColumnCount(line)
         content.beginBatchEdit()
         try {
-            content.insert(line, column, "\n$value")
+            content.insert(line, column, editor.lineSeparator.content + value)
         } finally {
             content.endBatchEdit()
         }
@@ -57,6 +57,57 @@ class ZeroEditorEditingActions(
             .coerceIn(0, content.lineCount - 1)
         editor.setSelection(targetLine, 0)
         return true
+    }
+
+    /**
+     * Sorts the current line or all lines touched by the current selection.
+     *
+     * A selection ending at column zero does not include the following line, matching the usual
+     * editor convention for line-wise actions.
+     */
+    fun sortCurrentOrSelectedLines(
+        ascending: Boolean = true,
+        caseSensitive: Boolean = true,
+    ): Boolean {
+        if (!editor.isEditable) return false
+        val content = editor.text
+        val range = selectedLineRange() ?: return false
+        if (range.first !in 0 until content.lineCount || range.last !in range.first until content.lineCount) {
+            return false
+        }
+        if (range.first == range.last) return false
+
+        val lines = (range.first..range.last).map(content::getLineString)
+        val sorted = ZeroEditorLineSorting.sort(lines, ascending, caseSensitive)
+        if (sorted == lines) return false
+
+        val start = content.getCharIndex(range.first, 0)
+        val end = content.getCharIndex(range.last, content.getColumnCount(range.last))
+        content.replace(start, end, sorted.joinToString(editor.lineSeparator.content))
+        return true
+    }
+
+    /** Moves the caret to a one-based line number and a zero-based column. */
+    fun goToLine(lineNumber: Int, column: Int = 0): Boolean {
+        if (lineNumber !in 1..editor.text.lineCount || column < 0) return false
+        val line = lineNumber - 1
+        editor.setSelection(line, column.coerceAtMost(editor.text.getColumnCount(line)))
+        return true
+    }
+
+    private fun selectedLineRange(): IntRange? {
+        val content = editor.text
+        if (!editor.isTextSelected) {
+            val line = editor.cursor.leftLine
+            return if (line in 0 until content.lineCount) line..line else null
+        }
+
+        val range = editor.cursorRange
+        val start = content.indexer.getCharPosition(range.startIndex)
+        val end = content.indexer.getCharPosition(range.endIndex)
+        val lastLine = if (end.line > start.line && end.column == 0) end.line - 1 else end.line
+        if (lastLine < start.line) return null
+        return start.line..lastLine
     }
 
     fun indentCurrentOrSelectedLines(): Boolean {
@@ -118,4 +169,22 @@ internal object ZeroEditorTextTransforms {
             }.joinToString(separator = "")
             ZeroEditorTextTransform.REVERSE -> value.reversed()
         }
+}
+
+
+/** Stable, locale-independent line sorting shared by the editor action and JVM tests. */
+internal object ZeroEditorLineSorting {
+
+    fun sort(
+        lines: List<String>,
+        ascending: Boolean = true,
+        caseSensitive: Boolean = true,
+    ): List<String> {
+        val comparator = if (caseSensitive) {
+            Comparator.naturalOrder<String>()
+        } else {
+            String.CASE_INSENSITIVE_ORDER
+        }
+        return lines.sortedWith(if (ascending) comparator else comparator.reversed())
+    }
 }
