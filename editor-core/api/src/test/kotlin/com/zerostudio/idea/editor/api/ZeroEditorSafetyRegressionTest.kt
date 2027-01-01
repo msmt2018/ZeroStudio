@@ -115,4 +115,30 @@ class ZeroEditorSafetyRegressionTest {
         }
     }
 
+    @Test
+    fun editorConfigIndentStyleAppliesToGenericSoraLanguage() {
+        val editor = ZeroEditor(RuntimeEnvironment.getApplication())
+        try {
+            editor.applyEditorConfig(
+                ZeroEditorConfig(
+                    indentStyle = ZeroEditorIndentStyle.TABS,
+                    indentSize = 2,
+                ),
+            )
+            assertTrue(editor.editorLanguage.useTab())
+            assertEquals(2, editor.tabWidth)
+
+            editor.applyEditorConfig(
+                ZeroEditorConfig(
+                    indentStyle = ZeroEditorIndentStyle.SPACES,
+                    indentSize = 3,
+                ),
+            )
+            assertFalse(editor.editorLanguage.useTab())
+            assertEquals(3, editor.tabWidth)
+        } finally {
+            editor.release()
+        }
+    }
+
 }
