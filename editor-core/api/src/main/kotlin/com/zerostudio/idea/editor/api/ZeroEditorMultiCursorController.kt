@@ -19,6 +19,17 @@ data class ZeroEditorSelectionRange(
     val endIndex: Int,
 )
 
+/** A normalized, half-open selection range resolved from editor coordinates. */
+data class ZeroEditorResolvedSelectionRange(
+    val startIndex: Int,
+    val endIndexExclusive: Int,
+) {
+    init {
+        require(startIndex >= 0) { "Selection start must not be negative" }
+        require(endIndexExclusive > startIndex) { "Selection range must be non-empty" }
+    }
+}
+
 /**
  * Tracks secondary Sora cursors against Content mutations.
  *
