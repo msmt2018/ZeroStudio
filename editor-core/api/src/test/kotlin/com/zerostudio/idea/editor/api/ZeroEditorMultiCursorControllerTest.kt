@@ -319,6 +319,36 @@ class ZeroEditorMultiCursorControllerTest {
         }
     }
 
+    @Test
+    fun halfOpenSelectionBoundariesAllowAdjacentCursorsButRejectInteriorCollisions() {
+        val content = Content("0123456789")
+        content.cursor.setLeft(0, 1)
+        content.cursor.setRight(0, 3)
+        val controller = controller(content)
+        try {
+            val atPrimaryEnd = controller.addCursorAt(3)
+            assertNotNull(atPrimaryEnd)
+            assertNull(controller.addCursorAt(1))
+            assertNull(controller.addCursorAt(2))
+
+            val selection = controller.addSelectionAt(5, 7)
+            assertNotNull(selection)
+            val atSelectionEnd = controller.addCursorAt(7)
+            assertNotNull(atSelectionEnd)
+            assertNull(controller.addCursorAt(6))
+
+            assertTrue(controller.setCursorPosition(atSelectionEnd!!.id, 7))
+            assertEquals(
+                listOf(
+                    ZeroEditorSelectionRange(selection!!.id, 5, 7),
+                ),
+                controller.selectionRanges(content),
+            )
+        } finally {
+            controller.close()
+        }
+    }
+
     private fun controller(content: Content) = ZeroEditorMultiCursorController(
         contentProvider = { content },
         settingsProvider = { ZeroEditorMultiCursorSettings(enabled = true, maximumCursorCount = 8) },
