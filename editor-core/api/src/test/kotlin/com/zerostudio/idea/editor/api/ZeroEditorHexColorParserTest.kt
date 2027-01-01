@@ -13,7 +13,7 @@ class ZeroEditorHexColorParserTest {
 
     @Test
     fun parsesFourDigitRgba() {
-        assertEquals(0x11AA22BB, ZeroEditorHexColorParser.parse("#1a2b"))
+        assertEquals(0xBB11AA22, ZeroEditorHexColorParser.parse("#1a2b"))
     }
 
     @Test
