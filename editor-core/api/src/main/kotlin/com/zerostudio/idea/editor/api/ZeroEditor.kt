@@ -473,9 +473,7 @@ class ZeroEditor : CodeEditor {
         if (markdownEditingDelegate.isInitialized()) {
             markdownEditingDelegate.value.close()
         }
-        if (this::snippetController.isInitialized) {
-            snippetController.cancel()
-        }
+        snippetController.cancel()
         super.release()
     }
 
