@@ -1,9 +1,10 @@
 package com.zerostudio.idea.editor.api
 
 /**
- * Persistable multi-cursor preferences. This contract does not enable multi-cursor editing yet.
- * The feature remains unavailable until the Sora input, rendering and edit pipelines support the
- * complete secondary-cursor lifecycle.
+ * Persistable settings for ZeroEditor multi-cursor editing.
+ *
+ * ZeroEditor owns secondary cursor rendering and synchronizes IME commits and backspace edits
+ * through Sora Content. Cursor count includes the primary cursor.
  */
 data class ZeroEditorMultiCursorSettings(
     val enabled: Boolean = false,
