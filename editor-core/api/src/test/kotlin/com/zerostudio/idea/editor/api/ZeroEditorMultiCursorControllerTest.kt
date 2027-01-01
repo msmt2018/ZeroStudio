@@ -146,6 +146,35 @@ class ZeroEditorMultiCursorControllerTest {
     }
 
     @Test
+    fun secondarySelectionTracksInsertionsBeforeBothEndpoints() {
+        val content = Content("abcdefgh")
+        val controller = controller(content)
+        try {
+            val selection = controller.addSelectionAt(4, 6)!!
+            content.insert(0, 1, "ZZ")
+
+            val mapped = controller.selectionRanges(content)!!.single()
+            assertEquals(selection.id, mapped.cursorId)
+            assertEquals(6, mapped.startIndex)
+            assertEquals(8, mapped.endIndex)
+        } finally {
+            controller.close()
+        }
+    }
+
+    @Test
+    fun secondarySelectionCannotCoverAnExistingCollapsedCursor() {
+        val content = Content("abcdefgh")
+        val controller = controller(content)
+        try {
+            assertNotNull(controller.addCursorAt(4))
+            assertNull(controller.addSelectionAt(3, 5))
+        } finally {
+            controller.close()
+        }
+    }
+
+    @Test
     fun selectedPrimaryAndSecondaryRangesAreReplacedAndUndoAsOneBatch() {
         val content = Content("0123456789")
         content.cursor.setLeft(0, 1)
