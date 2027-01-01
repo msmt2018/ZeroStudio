@@ -26,8 +26,7 @@ class ZeroEditorFoldingLayoutSoftWrapTest {
                 ).joinToString("\n"),
             )
 
-            // WordwrapLayout captures the measured viewport width when it is created. Measure
-            // the View first so the layout is not initialized with a zero-width viewport.
+            // WordwrapLayout captures the measured viewport width when it is created.
             val width = 220
             val height = 900
             editor.measure(
@@ -37,15 +36,18 @@ class ZeroEditorFoldingLayoutSoftWrapTest {
             editor.layout(0, 0, width, height)
 
             editor.setWordwrap(true, false, true)
-            awaitLayout(editor)
+            awaitCondition("WordwrapLayout did not wrap the fixture") {
+                editor.layout.getRowCountForLine(1) > 1
+            }
 
             val initialLayout = editor.layout
             val hiddenLineRows = initialLayout.getRowCountForLine(1)
-            assertTrue("The fixture must wrap the hidden line", hiddenLineRows > 1)
             val initialRowCount = initialLayout.rowCount
 
             assertTrue(editor.foldLines(0, 1))
-            awaitLayout(editor)
+            awaitCondition("Folding layout did not hide the selected line") {
+                editor.layout.getRowCountForLine(1) == 0
+            }
 
             val foldedLayout = editor.layout
             assertEquals(initialRowCount - hiddenLineRows, foldedLayout.rowCount)
@@ -64,13 +66,13 @@ class ZeroEditorFoldingLayoutSoftWrapTest {
         }
     }
 
-    private fun awaitLayout(editor: ZeroEditor) {
+    private fun awaitCondition(message: String, condition: () -> Boolean) {
         val deadline = System.nanoTime() + 5_000_000_000L
-        while (editor.isLayoutBusy && System.nanoTime() < deadline) {
+        while (!condition() && System.nanoTime() < deadline) {
             shadowOf(Looper.getMainLooper()).idle()
             Thread.sleep(10)
         }
         shadowOf(Looper.getMainLooper()).idle()
-        assertTrue("Editor layout did not finish", !editor.isLayoutBusy)
+        assertTrue(message, condition())
     }
 }
