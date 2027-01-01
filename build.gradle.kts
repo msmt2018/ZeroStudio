@@ -87,9 +87,6 @@ buildscript {
     // AboutLibraries 15.3.0 resolves Maven parent POMs with Plexus XML pull APIs.
     // Keep the parser visible to its plugin classloader when resolving library metadata.
     classpath("org.codehaus.plexus:plexus-utils:3.6.1")
-    // Keep the Commons Compress runtime used by AGP CMake extraction paired with a compatible IO API.
-    classpath("commons-io:commons-io:2.22.0")
-    classpath("org.apache.commons:commons-compress:1.28.0")
     classpath(libs.nav.safe.args.gradle.plugin)
     classpath("io.realm:realm-gradle-plugin:${libs.versions.iorealm.get()}")
   }
