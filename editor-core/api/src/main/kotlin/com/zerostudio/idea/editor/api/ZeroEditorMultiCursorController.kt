@@ -315,8 +315,9 @@ class ZeroEditorMultiCursorController(
         synchronized(lock) {
             if (content !== boundContent) return
             pendingMutation = null
+            val hadLogicalCursors = cursors.isNotEmpty() || activeCursorIdValue != null
             activeCursorIdValue = null
-            if (cursors.isNotEmpty()) {
+            if (hadLogicalCursors) {
                 cursors.clear()
                 markCursorsChanged()
             }
@@ -404,13 +405,13 @@ class ZeroEditorMultiCursorController(
         val current = contentProvider()
         if (current !== boundContent) {
             boundContent?.removeContentListener(this)
-            val hadCursors = cursors.isNotEmpty()
+            val hadLogicalCursors = cursors.isNotEmpty() || activeCursorIdValue != null
             cursors.clear()
             activeCursorIdValue = null
             pendingMutation = null
             boundContent = current
             current.addContentListener(this)
-            if (hadCursors) markCursorsChanged()
+            if (hadLogicalCursors) markCursorsChanged()
         }
         return current
     }
