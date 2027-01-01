@@ -93,11 +93,18 @@ All edits use `Content.beginBatchEdit()/endBatchEdit()`, preserve Sora's Content
 | Requirement | Status | Existing implementation / boundary |
 |---|---|---|
 | Diff display | Pending | Must be a read-only/change-decoration layer over document snapshots; do not mutate the live document to represent a diff |
-| Visual code folding | Pending | `ZeroEditorFoldingModel` stores ranges only. Sora now has protected `wrapLayout`/`unwrapLayout` hooks; the complete row/geometry decorator is still required |
+| Visual code folding | Partial | `ZeroEditorFoldingModel` plus `ZeroEditorFoldingLayout` filters hidden Sora rows and translates row iteration, row lookup, character geometry, hit-testing, vertical navigation and layout height. `ZeroEditor.foldLines()`, `unfoldLine()` and `clearFolds()` own layout refresh; edits map or invalidate affected fold ranges. Fold gutter affordances and broader soft-wrap/Bidi instrumentation remain pending |
 | Quick-fix actions | Pending | Diagnostics are rendered, but diagnostic code actions and edit application are not implemented |
 | Editing history/undo/redo | Partial / Sora-native | Sora `Content` undo manager; multi-selection replacement now has a one-step Undo/Redo regression test; durable cross-session history/recovery belongs to the document/session layer |
 | Large-file/long-line benchmarks | Pending | No benchmark suite currently validates memory, latency or rendering limits |
 | Frequent edits/complex selection/rendering benchmarks | Pending | Add reproducible macro/JVM benchmarks after multi-cursor and visual folding contracts stabilize |
+
+
+## Application host integration
+
+| Requirement | Status | Existing implementation / boundary |
+|---|---|---|
+| Use ZeroEditor in the editor-core application Activity | Pending | `editor-core/application` still contains the legacy `ZeroCodeEditor` Compose call and does not explicitly depend on `:editor-core:api`. After the API/runtime contract is validated, migrate the editor canvas to `AndroidView` hosting the actual `ZeroEditor` View, preserve document open/save and theme behavior, and bind/unbind editor state with the Activity/Compose lifecycle. |
 
 ## Development constraints
 
