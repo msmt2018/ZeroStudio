@@ -457,6 +457,33 @@ class ZeroEditorMultiCursorControllerTest {
     }
 
     @Test
+    fun nestedWriteLockDefersHostNotificationUntilOutermostUnlock() {
+        val content = Content("abcdef")
+        val callbackCount = AtomicReference(0)
+        val controller = ZeroEditorMultiCursorController(
+            contentProvider = { content },
+            settingsProvider = {
+                ZeroEditorMultiCursorSettings(enabled = true, maximumCursorCount = 8)
+            },
+            onCursorsChanged = { callbackCount.updateAndGet { it + 1 } },
+        )
+
+        try {
+            assertNotNull(controller.addCursorAt(3))
+            assertEquals(1, callbackCount.get())
+            content.runWithWriteLock(java.util.function.Supplier {
+                content.insert(0, 0, "x")
+                assertEquals("Host callback ran before the outer write lock was released", 1, callbackCount.get())
+                true
+            })
+            assertEquals(2, callbackCount.get())
+            assertEquals(4, controller.snapshot().single().index)
+        } finally {
+            controller.close()
+        }
+    }
+
+    @Test
     fun invalidContentDeleteReleasesDocumentWriteLock() {
         val content = Content("abc")
         try {
