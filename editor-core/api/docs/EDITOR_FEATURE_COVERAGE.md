@@ -52,7 +52,7 @@ Status meanings:
 | Availability/visibility checks | Implemented | `ZeroEditorCommandAvailability` |
 | Shortcut conflict detection | Implemented | Delegated to `:core:shortcuts`; no second keymap implementation |
 | Scoped shortcut resolution | Implemented | Shared `ShortcutRegistry` and `ShortcutSequenceResolver` |
-| Snippet insertion and variables | Sora-native / Partial facade | `ZeroEditorSnippetController` delegates `CodeSnippet` parsing and tab-stop tracking to Sora |
+| Snippet insertion and variables | Sora-native / Partial facade | `ZeroEditorSnippetController` validates before mutation and groups selection replacement plus insertion into one Sora Content batch; Sora owns variables and tab-stop tracking |
 | Placeholder navigation | Sora-native | Next/previous tab-stop via Sora `SnippetController` |
 | Multi-cursor snippet placeholders | Pending | Sora's current cursor model is single-cursor; do not claim multi-cursor support |
 
@@ -61,8 +61,8 @@ Status meanings:
 | Requirement | Status | Existing implementation / boundary |
 |---|---|---|
 | Git line marks | Pending | Git colors alone are not line-mark rendering; implement a dedicated editor decoration adapter when the Git model contract is defined |
-| Diagnostics | Implemented | `ZeroEditorDiagnosticsController` and Sora `DiagnosticProvider` |
-| Inline decorations | Partial | Color previews, inlay hints and Sora `ExtraStylesProvider` extension points exist |
+| Diagnostics | Implemented | `ZeroEditorDiagnosticsController` and Sora `DiagnosticProvider`; snapshots are version-gated and capped at 5,000 entries |
+| Inline decorations | Partial | Color previews scan a bounded viewport-plus-prefetch window, refresh on scroll/layout, and invalidate after document edits; Sora `ExtraStylesProvider` remains available |
 | Bookmarks/gutter marks | Implemented | `ZeroEditorBookmarkController` with Sora `LineSideIcon` |
 | Code-block visuals | Sora-native | Sora code-block styling and renderer |
 | Bracket-pair visuals | Sora-native | Sora bracket-pair highlighting setting |
