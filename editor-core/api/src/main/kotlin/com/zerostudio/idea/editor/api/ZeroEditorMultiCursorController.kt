@@ -102,6 +102,26 @@ class ZeroEditorMultiCursorController(
         cursors.map(::snapshotOf).sortedBy(ZeroEditorCursorSnapshot::index)
     }
 
+    /**
+     * Returns the primary and secondary collapsed cursor offsets in ascending document order.
+     * A null result means the primary cursor is selected or two cursors overlap.
+     */
+    fun allCursorIndices(): List<Int>? = synchronized(lock) {
+        checkOpen()
+        val content = ensureBound()
+        val primary = content.cursor
+        if (primary.isSelected()) return null
+
+        val indices = ArrayList<Int>(cursors.size + 1)
+        indices += primary.right
+        cursors.forEach { tracked ->
+            if (tracked.cursor.isSelected()) return null
+            indices += tracked.cursor.right
+        }
+        if (indices.toSet().size != indices.size) return null
+        indices.sorted()
+    }
+
     fun cursor(id: Long): ZeroEditorCursor? = synchronized(lock) {
         checkOpen()
         ensureBound()
