@@ -77,7 +77,7 @@ Status meanings:
 
 ## Multi-cursor editing
 
-**Pending.** The current Sora cursor/selection model is single-cursor. A real implementation must define multiple selections, primary-cursor semantics, overlap normalization, edits applied from descending offsets in one undo transaction, cursor remapping, IME behavior, clipboard behavior, accessibility and rendering. Do not emulate this by sequentially moving the single cursor and do not expose it as supported before those contracts are implemented.
+**Foundation only / Pending.** `ZeroEditorCursor` directly subclasses Sora `Cursor` without replacing its existing methods, and `ZeroEditorContent` installs that subtype through Sora's protected cursor factory. `ZeroEditorMultiCursorSettings` is a host-persisted, disabled-by-default contract. This is not multi-cursor editing: secondary cursor tracking, primary-cursor semantics, overlap normalization, descending-offset batch edits, cursor remapping, IME, clipboard, accessibility and rendering remain pending. UI actions must use the shared `:core:actions` runtime; do not create a second action system or expose enabled multi-cursor operations before the complete editing pipeline exists.
 
 ## P2 advanced editing and performance
 
