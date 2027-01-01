@@ -165,3 +165,22 @@ multiCursorRegistrations.forEach(AutoCloseable::close)
 The current provider publishes the action identities and contextual disabled reasons. It does not
 mutate the document or create extra cursors. The host should close the returned registrations when
 its editor-action scope ends.
+
+
+### Secondary cursor tracking foundation
+
+```kotlin
+val controller = editor.multiCursorController
+val added = controller.addCursorAt(index = 24)
+val allSecondaryCursors: List<ZeroEditorCursorSnapshot> = editor.secondaryCursors
+if (added != null) controller.removeCursor(added.id)
+controller.clearSecondaryCursors()
+```
+
+The controller owns secondary `ZeroEditorCursor` instances and maps their UTF-16 offsets through
+Sora `ContentListener` insertion/deletion callbacks. Insertions at a cursor move it after inserted
+text; deletions before it shift it left; deletions spanning it clamp it to the deletion start.
+Replacing the editor's Content causes the controller to rebind on its next operation and discard
+cursors belonging to the old document. The primary cursor remains Sora's canonical cursor.
+Secondary cursors are not yet painted, exposed to IME, used for clipboard operations, or included in
+multi-cursor edits. Keep the feature unavailable until those integrations and their tests land.
