@@ -156,7 +156,10 @@ val canUseMultiCursor = editor.multiCursorSettings.enabled && editor.isMultiCurs
 
 // The host owns the shared registry and lifecycle of the action provider.
 val multiCursorActions = ZeroEditorMultiCursorActionProvider()
-actionRegistry.registerAll(multiCursorActions.actions())
+val multiCursorRegistrations = actionRegistry.registerAll(multiCursorActions.actions())
+
+// Close these handles when the host editor-action scope is disposed.
+multiCursorRegistrations.forEach(AutoCloseable::close)
 ```
 
 The current provider publishes the action identities and contextual disabled reasons. It does not
