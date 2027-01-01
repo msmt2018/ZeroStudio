@@ -59,7 +59,7 @@ class ZeroEditorHtmlTagAutoCloser(
 /** Pure bounded parser used by the HTML tag auto-closer and its JVM tests. */
 internal object ZeroEditorHtmlTagParser {
 
-    private val openingTag = Regex("^([A-Za-z][A-Za-z0-9:_-]*)(?:\\s+[^<>]*)?$")
+    private val openingTag = Regex("""^([A-Za-z][A-Za-z0-9:_-]*)(?:\s+[A-Za-z_:][A-Za-z0-9:._-]*(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>]+))?)*$""")
 
     private val voidElements = setOf(
         "area", "base", "br", "col", "embed", "hr", "img", "input", "link",
@@ -98,7 +98,7 @@ internal object ZeroEditorHtmlTagParser {
         if (candidate.trimEnd().endsWith("/")) return null
         val match = openingTag.matchEntire(candidate) ?: return null
         val name = match.groupValues[1]
-        if (name.lowercase() in voidElements) return null
+        if (name.length > 256 || name.lowercase() in voidElements) return null
         return name
     }
 }
