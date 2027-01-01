@@ -113,6 +113,38 @@ class ZeroEditorMultiCursorControllerTest {
         }
     }
 
+    @Test
+    fun batchInsertionAppliesToPrimaryAndSecondaryCursorsInOneDescendingPass() {
+        val content = Content("abcd")
+        val controller = controller(content)
+        try {
+            assertNotNull(controller.addCursorAt(2))
+            assertNotNull(controller.addCursorAt(4))
+
+            assertTrue(ZeroEditorMultiCursorEditing.insertAtAllCursors(content, controller, "X"))
+
+            assertEquals("XabXcdX", content.toString())
+            assertEquals(1, content.cursor.right)
+            assertEquals(listOf(4, 7), controller.snapshot().map { it.index })
+        } finally {
+            controller.close()
+        }
+    }
+
+    @Test
+    fun batchInsertionRejectsPrimarySelectionWithoutMutatingContent() {
+        val content = Content("abcdef")
+        content.cursor.setLeft(0, 1)
+        content.cursor.setRight(0, 3)
+        val controller = controller(content)
+        try {
+            assertFalse(ZeroEditorMultiCursorEditing.insertAtAllCursors(content, controller, "X"))
+            assertEquals("abcdef", content.toString())
+        } finally {
+            controller.close()
+        }
+    }
+
     private fun controller(content: Content) = ZeroEditorMultiCursorController(
         contentProvider = { content },
         settingsProvider = { ZeroEditorMultiCursorSettings(enabled = true, maximumCursorCount = 8) },
