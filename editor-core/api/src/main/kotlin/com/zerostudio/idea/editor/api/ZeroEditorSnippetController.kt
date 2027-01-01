@@ -37,12 +37,17 @@ class ZeroEditorSnippetController(
         val selectedText = if (start < end) editor.text.substring(start, end) else ""
         if (start < end && !replaceSelection) return false
 
-        if (start < end) {
-            editor.text.delete(start, end)
+        val text = editor.text
+        text.beginBatchEdit()
+        try {
+            if (start < end) {
+                text.delete(start, end)
+            }
+            editor.snippetController.startSnippet(start, snippet, selectedText)
+        } finally {
+            text.endBatchEdit()
         }
-
-        editor.snippetController.startSnippet(start, snippet, selectedText)
-        return editor.snippetController.isInSnippet()
+        return true
     }
 
     fun nextTabStop(): Boolean {
