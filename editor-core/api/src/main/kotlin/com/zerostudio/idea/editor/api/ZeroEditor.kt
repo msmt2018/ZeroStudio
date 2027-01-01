@@ -77,6 +77,17 @@ class ZeroEditor : CodeEditor {
         ZeroEditorSearchController(this)
     }
 
+    /** Tracks secondary Sora Cursor instances and their Content position mappings. */
+    private val multiCursorControllerDelegate = lazy(LazyThreadSafetyMode.NONE) {
+        ZeroEditorMultiCursorController(
+            contentProvider = { text },
+            settingsProvider = { multiCursorSettings },
+        )
+    }
+
+    val multiCursorController: ZeroEditorMultiCursorController
+        get() = multiCursorControllerDelegate.value
+
     val searchController: ZeroEditorSearchController
         get() = searchControllerDelegate.value
 
@@ -240,6 +251,10 @@ class ZeroEditor : CodeEditor {
      */
     val isMultiCursorAvailable: Boolean
         get() = false
+
+    /** Secondary cursors currently tracked by this editor. They are not rendered or IME-active yet. */
+    val secondaryCursors: List<ZeroEditorCursorSnapshot>
+        get() = multiCursorController.snapshot()
 
     /** Updates the host-persisted multi-cursor preference without claiming runtime support. */
     fun setMultiCursorSettings(settings: ZeroEditorMultiCursorSettings) {
@@ -603,6 +618,7 @@ class ZeroEditor : CodeEditor {
         if (gitLineMarkersDelegate.isInitialized()) gitLineMarkersDelegate.value.close()
         if (diagnosticsDelegate.isInitialized()) diagnosticsDelegate.value.close()
         commandRegistry.close()
+        if (multiCursorControllerDelegate.isInitialized()) multiCursorControllerDelegate.value.close()
         if (intelligentFeaturesDelegate.isInitialized()) {
             intelligentFeaturesDelegate.value.close()
         }
