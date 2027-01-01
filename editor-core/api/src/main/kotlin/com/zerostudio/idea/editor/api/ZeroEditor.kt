@@ -405,7 +405,11 @@ class ZeroEditor : CodeEditor {
         content.beginBatchEdit()
         try {
             ranges.asReversed().forEach { range ->
-                content.replace(range.startIndex, range.endIndex, text)
+                val position = content.indexer.getCharPosition(range.startIndex)
+                if (range.endIndex > range.startIndex) {
+                    content.delete(range.startIndex, range.endIndex)
+                }
+                content.insert(position.line, position.column, text)
             }
         } finally {
             content.endBatchEdit()
