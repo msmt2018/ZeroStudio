@@ -46,6 +46,12 @@ application/service layers. They may target a `ZeroEditor` instance through
 stable editor commands or action contracts; they should not become View-owned
 global services.
 
+## Settings application
+
+- `applySettings` validates every supplied value before comparing it with the last successfully applied immutable snapshot.
+- An identical snapshot returns without re-running Sora setters, layout creation, or invalidation. A changed `.editorconfig` snapshot invalidates this cache because it may directly override tab width, line separator, or final-newline behavior.
+- Nullable advanced settings retain their existing Sora value when omitted; callers should pass an explicit value to change a previously configured option.
+
 ## Lifecycle
 
 Call `release()` when the View is permanently discarded. This cancels
@@ -103,6 +109,7 @@ These APIs do not introduce a TextMate or LSP dependency. Language-specific beha
 - Snapshots can be submitted from background analysis. Provider invalidation is marshalled to the editor thread.
 - Every text mutation increments `currentDocumentVersion` and clears the current snapshot. Analysis owners capture that version before analysis and must pass it to `setDiagnostics(expectedDocumentVersion, diagnostics)`; late results from older versions are rejected. Incremental add/remove operations also require the captured version.
 - The controller unregisters its provider and event subscription during `ZeroEditor.release()`.
+- Converted Sora `DiagnosticRegion` objects are cached per immutable snapshot. This is safe because the current Sora `CodeEditor.invalidateDiagnostics()` merges into a `DiagnosticsContainer(false)`, so published regions are not position-shifted; the cache is replaced whenever the source snapshot changes.
 
 ## Folding model groundwork
 
