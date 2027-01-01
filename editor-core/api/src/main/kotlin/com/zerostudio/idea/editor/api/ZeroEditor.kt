@@ -20,6 +20,7 @@ import com.zerostudio.idea.flow.event.editor.model.DocumentChange
 import io.github.rosemoe.sora.lang.EmptyLanguage
 import io.github.rosemoe.sora.lang.Language
 import io.github.rosemoe.sora.text.CharPosition
+import io.github.rosemoe.sora.text.Content
 import io.github.rosemoe.sora.text.LineSeparator
 import io.github.rosemoe.sora.text.TextRange
 import io.github.rosemoe.sora.widget.CodeEditor
@@ -47,6 +48,9 @@ import java.util.regex.Matcher
  */
 @Suppress("NOTHING_TO_INLINE")
 class ZeroEditor : CodeEditor {
+
+    protected override fun createContent(source: CharSequence): Content =
+        ZeroEditorContent(source)
 
     constructor(context: Context) : super(context)
 
@@ -743,6 +747,7 @@ enum class ZeroEditorIndentStyle {
     val dividerMarginLeftPx: Float? = null,
     val dividerMarginRightPx: Float? = null,
     val inputBehavior: ZeroEditorInputBehavior = ZeroEditorInputBehavior.SUGGESTIONS,
+    val multiCursor: ZeroEditorMultiCursorSettings = ZeroEditorMultiCursorSettings(),
 )
 
 data class ZeroEditorConfig(
