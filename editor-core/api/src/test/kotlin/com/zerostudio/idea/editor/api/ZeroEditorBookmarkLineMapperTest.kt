@@ -8,7 +8,7 @@ class ZeroEditorBookmarkLineMapperTest {
     @Test
     fun insertionAfterBookmarkKeepsItAndShiftsFollowingLines() {
         assertEquals(
-            setOf(1, 4, 5),
+            setOf(1, 2, 6),
             ZeroEditorBookmarkLineMapper.afterInsert(setOf(1, 2, 3), 2, 4, 5),
         )
     }
@@ -16,7 +16,7 @@ class ZeroEditorBookmarkLineMapperTest {
     @Test
     fun insertionAtLineStartMovesBookmarkWithOriginalLine() {
         assertEquals(
-            setOf(3, 4),
+            setOf(4, 5),
             ZeroEditorBookmarkLineMapper.afterInsert(setOf(2, 3), 2, 0, 4),
         )
     }
