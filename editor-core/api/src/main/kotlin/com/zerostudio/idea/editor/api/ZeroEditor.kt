@@ -397,6 +397,27 @@ class ZeroEditor : CodeEditor {
      * The point must be inside the editor's text region. Gutter and viewport chrome taps are
      * rejected so host gesture handlers can continue to use those areas independently.
      */
+    /**
+     * Resolves a viewport point to a document position using Sora's active Layout.
+     *
+     * Unlike text-editing hit tests, this method intentionally accepts gutter coordinates so the
+     * Host can map its own gutter gestures (for example, fold-marker taps) without duplicating
+     * scroll, sticky-line, soft-wrap or bidi calculations. It does not consume pointer events or
+     * prescribe any gesture policy.
+     */
+    fun resolveDocumentPositionAtScreenPoint(x: Float, y: Float): CharPosition? {
+        check(!released.get()) { "ZeroEditor has already been released" }
+        if (!x.isFinite() || !y.isFinite()) return null
+        if (x < 0f || y < 0f || x >= width.toFloat() || y >= height.toFloat()) return null
+
+        val packedPosition = getPointPositionOnScreen(x, y)
+        val line = IntPair.getFirst(packedPosition)
+        val column = IntPair.getSecond(packedPosition)
+        if (line !in 0 until text.lineCount) return null
+        if (column !in 0..text.getColumnCount(line)) return null
+        return CharPosition(line, column)
+    }
+
     fun resolveSecondaryCursorPositionAtScreenPoint(x: Float, y: Float): CharPosition? {
         check(!released.get()) { "ZeroEditor has already been released" }
         if (!multiCursorSettings.enabled) return null
