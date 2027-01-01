@@ -29,6 +29,7 @@ import io.github.rosemoe.sora.text.TextRange
 import io.github.rosemoe.sora.util.IntPair
 import io.github.rosemoe.sora.widget.CodeEditor
 import io.github.rosemoe.sora.widget.EditorRenderer
+import io.github.rosemoe.sora.widget.layout.Layout
 import io.github.rosemoe.sora.widget.component.EditorAutoCompletion
 import io.github.rosemoe.sora.widget.component.EditorTextActionWindow
 import io.github.rosemoe.sora.widget.schemes.EditorColorScheme
@@ -59,6 +60,14 @@ class ZeroEditor : CodeEditor {
 
     override fun onCreateRenderer(): EditorRenderer = ZeroEditorRenderer(this)
 
+    override fun wrapLayout(baseLayout: Layout): Layout {
+        val model = foldingModelValue ?: return baseLayout
+        return ZeroEditorFoldingLayout(baseLayout, text, model, rowHeight)
+    }
+
+    override fun unwrapLayout(decoratedLayout: Layout): Layout =
+        (decoratedLayout as? ZeroEditorFoldingLayout)?.delegateLayout() ?: decoratedLayout
+
     constructor(context: Context) : super(context)
 
     constructor(context: Context, attrs: AttributeSet?) : super(context, attrs)
@@ -72,6 +81,8 @@ class ZeroEditor : CodeEditor {
         strokeCap = Paint.Cap.ROUND
     }
     private val released = AtomicBoolean(false)
+    private var foldingModelValue: ZeroEditorFoldingModel? = null
+    private var disposeFoldingSubscription: (() -> Unit)? = null
     private var zeroTextActionWindow: ZeroEditorTextActionWindow? = null
     private var pointerInputListener: ZeroEditorPointerInputListener? = null
     private var colorPreviewProvider: ZeroEditorColorPreviewProvider? = null
@@ -171,7 +182,37 @@ class ZeroEditor : CodeEditor {
     var gitColors: ZeroEditorGitColors = ZeroEditorGitColors()
         private set
 
+    /** Per-editor folding state; visual rows are supplied by the Sora Layout decorator. */
+    val foldingModel: ZeroEditorFoldingModel
+        get() = checkNotNull(foldingModelValue) { "ZeroEditor folding model is not initialized" }
+
     init {
+        foldingModelValue = ZeroEditorFoldingModel()
+        val foldingSubscription = subscribeEvent<io.github.rosemoe.sora.event.ContentChangeEvent> { _, event ->
+            val model = foldingModelValue ?: return@subscribeEvent
+            val start = event.changeStart
+            val changedLines = event.changedText.count { it == '\\n' }
+            val changed = when (event.action) {
+                io.github.rosemoe.sora.event.ContentChangeEvent.ACTION_SET_NEW_TEXT -> model.clear()
+                io.github.rosemoe.sora.event.ContentChangeEvent.ACTION_INSERT -> model.onLinesChanged(
+                    startLine = start.line,
+                    endLine = start.line,
+                    startColumn = start.column,
+                    insertedLineCount = changedLines,
+                    deletedLineCount = 0,
+                )
+                io.github.rosemoe.sora.event.ContentChangeEvent.ACTION_DELETE -> model.onLinesChanged(
+                    startLine = start.line,
+                    endLine = event.changeEnd.line,
+                    startColumn = start.column,
+                    insertedLineCount = 0,
+                    deletedLineCount = changedLines,
+                )
+                else -> false
+            }
+            if (changed) post { if (!released.get()) refreshFoldingLayout() }
+        }
+        disposeFoldingSubscription = { foldingSubscription.unsubscribe() }
         setEditorLanguage(createConfiguredLanguage(editorLanguage))
         getComponent(EditorAutoCompletion::class.java).setEnabledAnimation(true)
         ZeroEditorTextActionWindow(this).also { window ->
@@ -185,6 +226,7 @@ class ZeroEditor : CodeEditor {
         setColorScheme(ZeroEditorColorScheme(isDark = false))
         applySettings(ZeroEditorSettings())
         intelligentFeatures
+        createLayout(true)
     }
 
     /**
@@ -251,6 +293,39 @@ class ZeroEditor : CodeEditor {
         gitColors = theme.git
         setColorScheme(scheme)
         invalidate()
+    }
+
+
+    /** Collapses the requested inclusive line range and rebuilds Sora's decorated layout. */
+    fun foldLines(startLine: Int, endLine: Int): Boolean {
+        check(!released.get()) { "ZeroEditor has already been released" }
+        require(endLine < text.lineCount) { "Fold end line is outside the document" }
+        val changed = foldingModel.fold(ZeroEditorFoldingRange(startLine, endLine))
+        if (changed) refreshFoldingLayout()
+        return changed
+    }
+
+    /** Expands the fold whose visible header is [startLine]. */
+    fun unfoldLine(startLine: Int): Boolean {
+        check(!released.get()) { "ZeroEditor has already been released" }
+        val changed = foldingModel.unfold(startLine)
+        if (changed) refreshFoldingLayout()
+        return changed
+    }
+
+    /** Expands all folds. */
+    fun clearFolds(): Boolean {
+        check(!released.get()) { "ZeroEditor has already been released" }
+        val changed = foldingModel.clear()
+        if (changed) refreshFoldingLayout()
+        return changed
+    }
+
+    private fun refreshFoldingLayout() {
+        if (released.get()) return
+        createLayout(true)
+        invalidate()
+        requestLayout()
     }
 
     /** Current persisted multi-cursor preference snapshot. */
@@ -766,6 +841,8 @@ class ZeroEditor : CodeEditor {
     override fun release() {
         if (!released.compareAndSet(false, true)) return
         lifecycleScope.cancel()
+        disposeFoldingSubscription?.invoke()
+        disposeFoldingSubscription = null
         pointerInputListener = null
         zeroTextActionWindow?.clearActions()
         zeroTextActionWindow = null
