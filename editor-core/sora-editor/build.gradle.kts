@@ -27,6 +27,8 @@ plugins {
     alias(libs.plugins.maven.publish)
 }
 
+description = "Sora code editor library for ZeroStudio."
+
 android {
     namespace = "io.github.rosemoe.sora"
 
