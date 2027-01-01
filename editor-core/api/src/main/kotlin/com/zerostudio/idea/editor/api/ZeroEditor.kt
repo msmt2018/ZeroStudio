@@ -376,11 +376,7 @@ class ZeroEditor : CodeEditor {
     val multiCursorSettings: ZeroEditorMultiCursorSettings
         get() = appliedSettings?.multiCursor ?: ZeroEditorMultiCursorSettings()
 
-    /**
-     * Whether the complete multi-cursor engine is currently available. The setting contract is
-     * intentionally retained while this remains false; a preference must never imply that the
-     * editor can already render, edit or expose secondary cursors.
-     */
+    /** Whether this live ZeroEditor instance can render and edit secondary cursors. */
     val isMultiCursorAvailable: Boolean
         get() = !released.get()
 
@@ -522,8 +518,8 @@ class ZeroEditor : CodeEditor {
     /**
      * Resolves two screen points to a normalized UTF-16 selection range using Sora's active
      * layout. This is deliberately a resolver only: it does not mutate a secondary cursor or
-     * install a touch listener. The host can combine the returned range with its own gesture
-     * lifecycle and a cursor ID when the complete multi-cursor runtime is enabled.
+     * install a touch listener. The host may pass the returned range to the multi-cursor
+     * controller after applying its own gesture policy.
      */
     fun resolveSecondarySelectionRangeAtScreenPoints(
         startX: Float,
@@ -647,7 +643,7 @@ class ZeroEditor : CodeEditor {
         return multiCursorController.setSelection(id, range.startIndex, range.endIndexExclusive)
     }
 
-    /** Updates the host-persisted multi-cursor preference without claiming runtime support. */
+    /** Applies the host-persisted multi-cursor preference snapshot. */
     fun setMultiCursorSettings(settings: ZeroEditorMultiCursorSettings) {
         val current = appliedSettings ?: ZeroEditorSettings()
         applySettings(current.copy(multiCursor = settings))
