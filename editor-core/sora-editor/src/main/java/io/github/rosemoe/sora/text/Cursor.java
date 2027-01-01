@@ -323,6 +323,11 @@ public class Cursor {
         indexer.beforeReplace(content);
     }
 
+    /** Refresh this cursor indexer after mutations it did not receive as Content callbacks. */
+    protected void refreshIndexer() {
+        indexer.beforeReplace(content);
+    }
+
     /**
      * Internal call back after insertion
      *
