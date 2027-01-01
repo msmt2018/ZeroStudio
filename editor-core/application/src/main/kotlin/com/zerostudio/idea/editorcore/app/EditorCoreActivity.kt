@@ -691,12 +691,17 @@ private fun TopChrome(state: IdeState, expanded: Boolean, menuRuntime: EditorApp
                         )
                         FilterChip(state.searchWholeWord, {
                             state.searchWholeWord = it
-                            if (state.search.isNotBlank()) editor?.searchController?.search(state.search, true, it, state.searchRegex)
+                            if (it) state.searchRegex = false
+                            if (state.search.isNotBlank()) {
+                                runCatching { editor?.searchController?.search(state.search, true, state.searchWholeWord, state.searchRegex) }
+                                    .onFailure { state.searchStatus = "整词搜索失败" }
+                            }
                         }, label = { Text("整词") })
                         FilterChip(state.searchRegex, {
                             state.searchRegex = it
+                            if (it) state.searchWholeWord = false
                             if (state.search.isNotBlank()) {
-                                runCatching { editor?.searchController?.search(state.search, true, state.searchWholeWord, it) }
+                                runCatching { editor?.searchController?.search(state.search, true, state.searchWholeWord, state.searchRegex) }
                                     .onFailure { state.searchStatus = "正则表达式错误" }
                             }
                         }, label = { Text("正则") })
