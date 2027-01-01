@@ -192,7 +192,7 @@ class ZeroEditor : CodeEditor {
         val foldingSubscription = subscribeEvent<io.github.rosemoe.sora.event.ContentChangeEvent> { _, event ->
             val model = foldingModelValue ?: return@subscribeEvent
             val start = event.changeStart
-            val changedLines = event.changedText.count { it == '\n' }
+            val changedLines = countLineSeparators(event.changedText)
             val changed = when (event.action) {
                 io.github.rosemoe.sora.event.ContentChangeEvent.ACTION_SET_NEW_TEXT -> model.clear()
                 io.github.rosemoe.sora.event.ContentChangeEvent.ACTION_INSERT -> model.onLinesChanged(
