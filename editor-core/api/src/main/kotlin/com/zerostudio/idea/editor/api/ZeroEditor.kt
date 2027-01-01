@@ -9,31 +9,503 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
-
+import io.github.rosemoe.sora.graphics.inlayHint.ColorInlayHintRenderer
+import io.github.rosemoe.sora.graphics.inlayHint.TextInlayHintRenderer
+import io.github.rosemoe.sora.lang.EmptyLanguage
+import io.github.rosemoe.sora.lang.Language
 import io.github.rosemoe.sora.text.CharPosition
+import io.github.rosemoe.sora.text.LineSeparator
 import io.github.rosemoe.sora.text.TextRange
 import io.github.rosemoe.sora.widget.CodeEditor
-
+import io.github.rosemoe.sora.widget.component.EditorAutoCompletion
+import io.github.rosemoe.sora.widget.schemes.EditorColorScheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.regex.Matcher
 
-//ec4j-core 库（用于解析和查询 .editorconfig 配置文件的 Java 核心库）。它们主要用于读取特定文件路径所适用的格式化规则（如缩进样式、换行符、字符编码等）
-import org.ec4j.core.ResourceProperties;
-import org.ec4j.core.ResourcePropertiesService;
-import org.ec4j.core.model.PropertyType;
-import org.ec4j.core.model.PropertyType.IndentStyleValue;
-import org.ec4j.core.Resource.Resources;
-
+/**
+ * ZeroStudio's concrete Sora editor widget.
+ *
+ * This class is the editor View itself, not a Compose wrapper or a delegate around another
+ * CodeEditor instance. Sora remains responsible for text storage, layout, rendering, selection,
+ * IME, keyboard input, undo/redo, search and completion. ZeroEditor adds product defaults and
+ * integration points without reimplementing those engine facilities.
+ */
 @Suppress("NOTHING_TO_INLINE")
 class ZeroEditor : CodeEditor {
-    
+
     constructor(context: Context) : super(context)
-    constructor(context: Context, attrs: AttributeSet) : super(context, attrs)
-    constructor(context: Context, attrs: AttributeSet, defStyleAttr: Int) : super(context, attrs, defStyleAttr)
 
-    private val scope = CoroutineScope(Dispatchers.Default)
+    constructor(context: Context, attrs: AttributeSet?) : super(context, attrs)
 
+    constructor(context: Context, attrs: AttributeSet?, defStyleAttr: Int) :
+        super(context, attrs, defStyleAttr)
+
+    private val lifecycleScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val released = AtomicBoolean(false)
+
+    var lineEnding: ZeroEditorLineEnding = ZeroEditorLineEnding.LF
+        private set
+
+    var insertFinalNewline: Boolean = false
+        private set
+
+    var trimTrailingWhitespace: Boolean = false
+        private set
+
+    var gitColors: ZeroEditorGitColors = ZeroEditorGitColors()
+        private set
+
+    init {
+        getComponent(EditorAutoCompletion::class.java).setEnabledAnimation(true)
+        registerInlayHintRenderers(
+            TextInlayHintRenderer.DefaultInstance,
+            ColorInlayHintRenderer.DefaultInstance,
+        )
+        setColorScheme(ZeroEditorColorScheme(isDark = false))
+        applySettings(ZeroEditorSettings())
+    }
+
+    /**
+     * Maps Material 3 theme roles to this editor's private Sora color scheme.
+     * A new scheme is allocated per editor; the global Sora default is never mutated.
+     */
+    fun setThemeColors(
+        isDarkMode: Boolean,
+        selectionColors: TextSelectionColors,
+        colorScheme: ColorScheme,
+        gitColorScheme: ZeroEditorGitColors = gitColors,
+    ) {
+        val surface = if (isDarkMode) colorScheme.surfaceDim else colorScheme.surface
+        val gutter = colorScheme.surfaceColorAtElevation(1.dp)
+
+        setThemeColors(
+            ZeroEditorThemeColors(
+                isDarkMode = isDarkMode,
+                editorSurface = surface.toArgb(),
+                surfaceContainer = colorScheme.surfaceContainer.toArgb(),
+                highSurfaceContainer = colorScheme.surfaceContainerHigh.toArgb(),
+                highestSurfaceContainer = colorScheme.surfaceContainerHighest.toArgb(),
+                onSurface = colorScheme.onSurface.toArgb(),
+                primary = colorScheme.primary.toArgb(),
+                selectionBackground = selectionColors.backgroundColor.toArgb(),
+                selectionHandle = selectionColors.handleColor.toArgb(),
+                gutter = gutter.toArgb(),
+                currentLine = gutter.copy(alpha = 0.8f).toArgb(),
+                divider = colorScheme.outlineVariant.toArgb(),
+                error = colorScheme.error.toArgb(),
+                warning = colorScheme.tertiary.toArgb(),
+                git = gitColorScheme,
+            ),
+        )
+    }
+
+    /**
+     * Applies an explicit theme snapshot. This overload is suitable for non-Compose hosts and tests.
+     */
+    fun setThemeColors(theme: ZeroEditorThemeColors) {
+        check(!released.get()) { "ZeroEditor has already been released" }
+
+        val scheme = ZeroEditorColorScheme(theme.isDarkMode).apply {
+            setColor(WHOLE_BACKGROUND, theme.editorSurface)
+            setColor(TEXT_NORMAL, theme.onSurface)
+            setColor(LINE_NUMBER_BACKGROUND, theme.gutter)
+            setColor(LINE_NUMBER, theme.onSurface)
+            setColor(LINE_NUMBER_CURRENT, theme.primary)
+            setColor(CURRENT_LINE, theme.currentLine)
+            setColor(LINE_DIVIDER, theme.divider)
+            setColor(SELECTED_TEXT_BACKGROUND, theme.selectionBackground)
+            setColor(SELECTION_HANDLE, theme.selectionHandle)
+            setColor(COMPLETION_WND_BACKGROUND, theme.surfaceContainer)
+            setColor(COMPLETION_WND_CORNER, theme.highestSurfaceContainer)
+            setColor(COMPLETION_WND_TEXT_PRIMARY, theme.onSurface)
+            setColor(COMPLETION_WND_ITEM_CURRENT, theme.highSurfaceContainer)
+            setColor(TEXT_ACTION_WINDOW_BACKGROUND, theme.surfaceContainer)
+            setColor(TEXT_ACTION_WINDOW_ICON_COLOR, theme.onSurface)
+            setColor(PROBLEM_ERROR, theme.error)
+            setColor(PROBLEM_WARNING, theme.warning)
+            setColor(MINIMAP_BACKGROUND, theme.editorSurface)
+        }
+
+        gitColors = theme.git
+        setColorScheme(scheme)
+        invalidate()
+    }
+
+    /**
+     * Applies app-level preferences. Values are validated before they reach Sora so invalid
+     * settings cannot poison layout calculations or input behavior.
+     */
+    fun applySettings(settings: ZeroEditorSettings) {
+        check(!released.get()) { "ZeroEditor has already been released" }
+        require(settings.tabSize in 1..32) { "tabSize must be between 1 and 32" }
+        require(settings.textSizeSp.isFinite() && settings.textSizeSp in 6f..100f) {
+            "textSizeSp must be finite and between 6sp and 100sp"
+        }
+        require(settings.lineSpacingMultiplier.isFinite() && settings.lineSpacingMultiplier > 0f) {
+            "lineSpacingMultiplier must be finite and greater than zero"
+        }
+        require(settings.minimumScalableTextSizeSp.isFinite() && settings.minimumScalableTextSizeSp > 0f)
+        require(settings.maximumScalableTextSizeSp.isFinite() &&
+            settings.maximumScalableTextSizeSp >= settings.minimumScalableTextSizeSp)
+
+        props.deleteMultiSpaces = settings.tabSize
+        props.deleteEmptyLineFast = settings.fastDeletion
+        props.stickyScroll = settings.stickyScroll
+        props.useICULibToSelectWords = settings.useIcuWordSelection
+        props.selectCompletionItemOnEnterForSoftKbd = settings.selectCompletionOnEnter
+        props.symbolPairAutoCompletion = settings.autoClosingBrackets
+        props.showMinimap = settings.showMinimap
+
+        tabWidth = settings.tabSize
+        setPinLineNumber(settings.pinLineNumbers)
+        isLineNumberEnabled = settings.showLineNumbers
+        isCursorAnimationEnabled = settings.cursorAnimation
+        setTextSize(settings.textSizeSp)
+        setWordwrap(settings.wordWrap, true, true)
+        lineSpacingMultiplier = settings.lineSpacingMultiplier
+        isDisableSoftKbdIfHardKbdAvailable = settings.disableSoftKeyboardWithHardwareKeyboard
+        setInputBehavior(settings.inputBehavior)
+
+        lineEnding = settings.lineEnding
+        lineSeparator = settings.lineEnding.separator
+        insertFinalNewline = settings.insertFinalNewline
+        trimTrailingWhitespace = settings.trimTrailingWhitespace
+
+        props.indicatorWaveLength = settings.diagnosticWaveLength
+        props.indicatorWaveWidth = settings.diagnosticWaveWidth
+        props.indicatorWaveAmplitude = settings.diagnosticWaveAmplitude
+
+        val density = resources.displayMetrics.scaledDensity
+        setScaleTextSizes(
+            settings.minimumScalableTextSizeSp * density,
+            settings.maximumScalableTextSizeSp * density,
+        )
+
+        nonPrintablePaintingFlags =
+            if (settings.renderWhitespace) {
+                FLAG_DRAW_LINE_SEPARATOR or
+                    FLAG_DRAW_WHITESPACE_LEADING or
+                    FLAG_DRAW_WHITESPACE_INNER or
+                    FLAG_DRAW_WHITESPACE_TRAILING or
+                    FLAG_DRAW_WHITESPACE_FOR_EMPTY_LINE or
+                    FLAG_DRAW_WHITESPACE_IN_SELECTION
+            } else {
+                0
+            }
+
+        lineNumberMarginLeft = settings.lineNumberMarginLeftPx
+        searcher.isEnsureOccurrenceVisible = settings.ensureSearchOccurrenceVisible
+        invalidate()
+    }
+
+    /**
+     * Applies resolved .editorconfig properties. File discovery and parsing remain in the document
+     * configuration layer; this method performs no I/O.
+     */
+    fun applyEditorConfig(config: ZeroEditorConfig) {
+        check(!released.get()) { "ZeroEditor has already been released" }
+
+        val actualTabSize = config.indentSize ?: config.tabWidth
+        if (actualTabSize != null) {
+            require(actualTabSize in 1..32) { "EditorConfig tab size must be between 1 and 32" }
+            props.deleteMultiSpaces = actualTabSize
+            tabWidth = actualTabSize
+        }
+
+        val useTabs = when (config.indentStyle) {
+            ZeroEditorIndentStyle.TABS -> true
+            ZeroEditorIndentStyle.SPACES -> false
+            null -> null
+        }
+        val language = editorLanguage
+        if (useTabs != null && language is ZeroEditorConfigurableLanguage) {
+            language.applyIndentation(useTabs, actualTabSize ?: tabWidth)
+        }
+
+        config.endOfLine?.let {
+            lineEnding = it
+            lineSeparator = it.separator
+        }
+        config.insertFinalNewline?.let { insertFinalNewline = it }
+        config.trimTrailingWhitespace?.let { trimTrailingWhitespace = it }
+        invalidate()
+    }
+
+    /**
+     * Installs a fresh language instance on the main thread. Sora language instances are owned by
+     * one editor and must not be shared between ZeroEditor instances.
+     */
+    suspend fun configureLanguage(languageFactory: suspend () -> Language) {
+        check(!released.get()) { "ZeroEditor has already been released" }
+        val language = languageFactory()
+        withContext(Dispatchers.Main.immediate) {
+            check(!released.get()) { "ZeroEditor has already been released" }
+            setEditorLanguage(language)
+        }
+    }
+
+    /**
+     * Fire-and-forget language initialization. The returned Job is cancelled automatically by
+     * [release].
+     */
+    fun configureLanguageAsync(languageFactory: suspend () -> Language): Job {
+        check(!released.get()) { "ZeroEditor has already been released" }
+        return lifecycleScope.launch { configureLanguage(languageFactory) }
+    }
+
+    fun setInputBehavior(inputBehavior: ZeroEditorInputBehavior) {
+        inputType =
+            when (inputBehavior) {
+                ZeroEditorInputBehavior.NO_SUGGESTIONS ->
+                    InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+                ZeroEditorInputBehavior.SUGGESTIONS ->
+                    InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+                ZeroEditorInputBehavior.SUGGESTIONS_AUTOCORRECT ->
+                    InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_NORMAL
+            }
+    }
+
+    fun applyFont(typeface: Typeface?) {
+        check(!released.get()) { "ZeroEditor has already been released" }
+        val resolved = typeface ?: Typeface.DEFAULT
+        typefaceText = resolved
+        typefaceLineNumber = resolved
+    }
+
+    /**
+     * Registers work owned by this view. All launched work is cancelled when release() is called.
+     */
+    fun launchInLifecycle(block: suspend CoroutineScope.() -> Unit): Job {
+        check(!released.get()) { "ZeroEditor has already been released" }
+        return lifecycleScope.launch(block = block)
+    }
+
+    fun getSelectedText(): String? {
+        if (!isTextSelected) return null
+        val start = cursorRange.startIndex
+        val end = cursorRange.endIndex
+        if (start < 0 || end < start || end > text.length) return null
+        return text.substring(start, end)
+    }
+
+    fun isUrlSelected(): Boolean {
+        val selectedLength = cursorRange.endIndex - cursorRange.startIndex
+        if (selectedLength !in 1..MAX_URL_LENGTH) return false
+        val selectedText = getSelectedText() ?: return false
+        return URL_REGEX.matches(selectedText)
+    }
+
+    /**
+     * Prioritizes URI selection over the default word-boundary behavior. The scan is bounded so
+     * long pasted tokens cannot trigger unbounded regular-expression work during a long press.
+     */
+    override fun getWordRange(line: Int, column: Int, useIcu: Boolean): TextRange? {
+        if (line < 0 || line >= text.lineCount) return super.getWordRange(line, column, useIcu)
+        val bounds = findUriBounds(text.getLine(line), column)
+        if (bounds != null) {
+            return TextRange(CharPosition(line, bounds.first), CharPosition(line, bounds.last + 1))
+        }
+        return super.getWordRange(line, column, useIcu)
+    }
+
+    fun hasFormatter(): Boolean {
+        val formatter = formatterProvider?.getFormatter(this) ?: editorLanguage.formatter
+        return formatter !== EmptyLanguage.EmptyFormatter.INSTANCE
+    }
+
+    override fun release() {
+        if (!released.compareAndSet(false, true)) return
+        lifecycleScope.cancel()
+        super.release()
+    }
+
+    private fun findUriBounds(line: CharSequence, column: Int): IntRange? {
+        if (column !in line.indices || !isUriCharacter(line[column])) return null
+
+        var runStart = column
+        while (runStart > 0 && isUriCharacter(line[runStart - 1])) runStart--
+
+        var runEnd = column + 1
+        while (runEnd < line.length && isUriCharacter(line[runEnd])) runEnd++
+
+        if (runEnd - runStart > MAX_URI_CANDIDATE_LENGTH) return null
+
+        val matcher = URI_REGEX.toPattern().matcher(line)
+        var searchFrom = runStart
+        while (searchFrom < runEnd) {
+            val colon = line.indexOf(':', searchFrom)
+            if (colon < 0 || colon >= runEnd) return null
+
+            val start = findSchemeStart(line, colon, searchFrom)
+            if (start > column) return null
+
+            if (start < colon && runEnd - start <= MAX_URI_CANDIDATE_LENGTH) {
+                val matchedEnd = matchEnd(matcher, start, runEnd)
+                if (matchedEnd > start) {
+                    val end = trimTrailingPunctuation(line, start, matchedEnd)
+                    if (column in start until end) return start until end
+                    searchFrom = matchedEnd
+                    continue
+                }
+            }
+            searchFrom = colon + 1
+        }
+        return null
+    }
+
+    private fun trimTrailingPunctuation(line: CharSequence, start: Int, end: Int): Int {
+        var result = end
+        while (result > start) {
+            val shouldTrim =
+                when (line[result - 1]) {
+                    '.', ',', ';', '!', '?', '\'', '*' -> true
+                    ')' -> hasUnbalancedClosingParenthesis(line, start, result)
+                    else -> false
+                }
+            if (!shouldTrim) break
+            result--
+        }
+        return result
+    }
+
+    private fun hasUnbalancedClosingParenthesis(line: CharSequence, start: Int, end: Int): Boolean {
+        var depth = 0
+        for (index in start until end) {
+            when (line[index]) {
+                '(' -> depth++
+                ')' -> depth--
+            }
+        }
+        return depth < 0
+    }
+
+    private fun findSchemeStart(line: CharSequence, colon: Int, lowerBound: Int): Int {
+        var start = colon
+        while (start > lowerBound && isSchemeCharacter(line[start - 1])) start--
+        return start
+    }
+
+    private fun isSchemeCharacter(character: Char): Boolean =
+        character in 'a'..'z' || character in '0'..'9' || character == '+' || character == '.' || character == '-'
+
+    private fun matchEnd(matcher: Matcher, start: Int, limit: Int): Int =
+        runCatching {
+            matcher.region(start, limit)
+            if (matcher.lookingAt()) matcher.end() else -1
+        }.getOrDefault(-1)
+
+    private fun isUriCharacter(character: Char): Boolean =
+        !character.isWhitespace() &&
+            !character.isISOControl() &&
+            character !in "\"<>\\^`|{}[]"
+
+    companion object {
+        private const val MAX_URI_CANDIDATE_LENGTH = 1024
+        private const val MAX_URL_LENGTH = 4096
+
+        private val URI_REGEX =
+            Regex(
+                "([a-z0-9+.-]+):(?:\\/\\/(?:((?:[a-z0-9-._~!\\$&'()*+,;=:]|%[0-9A-F]{2})*)@)?((?:[a-z0-9-._~!\\$&'()*+,;=]|%[0-9A-F]{2})*)(?::(\\d*))?(\\/(?:[a-z0-9-._~!\\$&'()*+,;=:@/]|%[0-9A-F]{2})*)?|(\\/?(?:[a-z0-9-._~!\\$&'()*+,;=:@]|%[0-9A-F]{2})+(?:[a-z0-9-._~!\\$&'()*+,;=:@/]|%[0-9A-F]{2})*)?)(?:\\?((?:[a-z0-9-._~!\\$&'()*+,;=:/?@]|%[0-9A-F]{2})*))?(?:#((?:[a-z0-9-._~!\\$&'()*+,;=:/?@]|%[0-9A-F]{2})*))?"
+            )
+
+        private val URL_REGEX =
+            Regex(
+                "(?i)https?:\\/\\/(www\\.)?[-a-zA-Z0-9@:%._\\+~#=]{1,256}\\.[a-zA-Z0-9()]{1,6}\\b([-a-zA-Z0-9@:%_\\+.~#?&/=]*)"
+            )
+    }
 }
+
+enum class ZeroEditorLineEnding(val separator: LineSeparator) {
+    LF(LineSeparator.LF),
+    CR(LineSeparator.CR),
+    CRLF(LineSeparator.CRLF),
+}
+
+enum class ZeroEditorInputBehavior {
+    NO_SUGGESTIONS,
+    SUGGESTIONS,
+    SUGGESTIONS_AUTOCORRECT,
+}
+
+enum class ZeroEditorIndentStyle {
+    TABS,
+    SPACES,
+}
+
+/** Immutable settings snapshot. The host settings repository owns persistence and supplies snapshots. */
+data class ZeroEditorSettings(
+    val tabSize: Int = 4,
+    val fastDeletion: Boolean = true,
+    val stickyScroll: Boolean = false,
+    val useIcuWordSelection: Boolean = true,
+    val selectCompletionOnEnter: Boolean = true,
+    val autoClosingBrackets: Boolean = true,
+    val showMinimap: Boolean = false,
+    val pinLineNumbers: Boolean = false,
+    val showLineNumbers: Boolean = true,
+    val cursorAnimation: Boolean = true,
+    val textSizeSp: Float = 14f,
+    val wordWrap: Boolean = false,
+    val lineSpacingMultiplier: Float = 1f,
+    val disableSoftKeyboardWithHardwareKeyboard: Boolean = true,
+    val lineEnding: ZeroEditorLineEnding = ZeroEditorLineEnding.LF,
+    val insertFinalNewline: Boolean = false,
+    val trimTrailingWhitespace: Boolean = false,
+    val renderWhitespace: Boolean = false,
+    val diagnosticWaveLength: Float = 8f,
+    val diagnosticWaveWidth: Float = 1.5f,
+    val diagnosticWaveAmplitude: Float = 2f,
+    val minimumScalableTextSizeSp: Float = 6f,
+    val maximumScalableTextSizeSp: Float = 100f,
+    val lineNumberMarginLeftPx: Float = 9f,
+    val ensureSearchOccurrenceVisible: Boolean = true,
+    val inputBehavior: ZeroEditorInputBehavior = ZeroEditorInputBehavior.SUGGESTIONS,
+)
+
+data class ZeroEditorConfig(
+    val indentStyle: ZeroEditorIndentStyle? = null,
+    val indentSize: Int? = null,
+    val tabWidth: Int? = null,
+    val endOfLine: ZeroEditorLineEnding? = null,
+    val insertFinalNewline: Boolean? = null,
+    val trimTrailingWhitespace: Boolean? = null,
+)
+
+interface ZeroEditorConfigurableLanguage {
+    fun applyIndentation(useTabs: Boolean, tabSize: Int)
+}
+
+data class ZeroEditorGitColors(
+    val added: Int = 0xFF2E7D32.toInt(),
+    val modified: Int = 0xFF1565C0.toInt(),
+    val deleted: Int = 0xFFC62828.toInt(),
+    val conflicted: Int = 0xFFEF6C00.toInt(),
+)
+
+data class ZeroEditorThemeColors(
+    val isDarkMode: Boolean,
+    val editorSurface: Int,
+    val surfaceContainer: Int,
+    val highSurfaceContainer: Int,
+    val highestSurfaceContainer: Int,
+    val onSurface: Int,
+    val primary: Int,
+    val selectionBackground: Int,
+    val selectionHandle: Int,
+    val gutter: Int,
+    val currentLine: Int,
+    val divider: Int,
+    val error: Int,
+    val warning: Int,
+    val git: ZeroEditorGitColors,
+)
+
+/** Per-instance Sora theme. */
+private class ZeroEditorColorScheme(isDark: Boolean) : EditorColorScheme(isDark)
