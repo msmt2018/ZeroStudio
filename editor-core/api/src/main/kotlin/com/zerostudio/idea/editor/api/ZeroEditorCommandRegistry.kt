@@ -8,7 +8,6 @@ import com.zerostudio.idea.shortcuts.core.ShortcutCommandId
 import com.zerostudio.idea.shortcuts.core.ShortcutConflict
 import com.zerostudio.idea.shortcuts.core.ShortcutInputEvent
 import com.zerostudio.idea.shortcuts.core.ShortcutRegistry
-import com.zerostudio.idea.shortcuts.core.ShortcutRegistrationHandle
 import com.zerostudio.idea.shortcuts.core.ShortcutRegistrationResult
 import com.zerostudio.idea.shortcuts.core.ShortcutScope
 import com.zerostudio.idea.shortcuts.core.ShortcutSequenceMatch
@@ -152,13 +151,13 @@ class ZeroEditorCommandRegistry : AutoCloseable {
                 is ShortcutRegistrationResult.Registered -> {
                     lateinit var handle: ZeroEditorShortcutRegistrationHandle
                     handle = ZeroEditorShortcutRegistrationHandle {
-                        result.handle.close()
                         synchronized(lock) {
                             commandRegistrations[id]?.let { registrations ->
                                 registrations.remove(handle)
                                 if (registrations.isEmpty()) commandRegistrations.remove(id)
                             }
                         }
+                        result.handle.close()
                     }
                     commandRegistrations.getOrPut(id) { LinkedHashSet() }.add(handle)
                     ZeroEditorShortcutRegistrationResult.Registered(handle, result.warnings)
