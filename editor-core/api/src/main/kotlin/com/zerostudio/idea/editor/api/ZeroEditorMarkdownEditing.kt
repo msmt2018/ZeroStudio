@@ -152,7 +152,7 @@ internal object ZeroEditorMarkdownPrefix {
      */
     private fun parseBlockquotePrefix(line: String): String? {
         var index = 0
-        while (index < line.length && (line[index] == ' ' || line[index] == '\\t')) index++
+        while (index < line.length && (line[index] == ' ' || line[index] == '\t')) index++
         if (index >= line.length || line[index] != '>') return null
 
         val prefix = StringBuilder(line.substring(0, index))
@@ -160,7 +160,7 @@ internal object ZeroEditorMarkdownPrefix {
             prefix.append('>')
             index++
             val whitespaceStart = index
-            while (index < line.length && (line[index] == ' ' || line[index] == '\\t')) index++
+            while (index < line.length && (line[index] == ' ' || line[index] == '\t')) index++
             if (index == whitespaceStart || index < line.length && line[index] == '>') {
                 prefix.append(' ')
             } else {
