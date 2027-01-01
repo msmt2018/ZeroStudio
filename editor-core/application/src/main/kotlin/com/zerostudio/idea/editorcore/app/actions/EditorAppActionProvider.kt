@@ -23,7 +23,6 @@ object EditorAppActionIds {
     val TOGGLE_PROJECT_TOOL_WINDOW = ActionId("ide.editor.app.toggle-project-tool-window")
     val TOGGLE_AI_TOOL_WINDOW = ActionId("ide.editor.app.toggle-ai-tool-window")
     val TOGGLE_BOTTOM_TOOL_WINDOW = ActionId("ide.editor.app.toggle-bottom-tool-window")
-    val RUN_PIECE_TREE_BENCHMARK = ActionId("ide.editor.app.run-piece-tree-benchmark")
     val SHOW_ACTION_RUNTIME_STATUS = ActionId("ide.editor.app.show-action-runtime-status")
 }
 
@@ -37,7 +36,7 @@ class EditorAppActionProvider(
             commandHandler(
                 id = EditorAppActionIds.OPEN_FILE,
                 title = "Open File...",
-                description = "Open a local or SAF text file into ZeroCodeEditor",
+                description = "Open a local or SAF text file into ZeroEditor",
                 icon = "system.open",
                 order = 10,
                 command = EditorAppMenuCommand.OPEN_FILE,
@@ -73,14 +72,6 @@ class EditorAppActionProvider(
                 icon = "system.tool-window",
                 order = 30,
                 command = EditorAppMenuCommand.TOGGLE_BOTTOM_TOOL_WINDOW,
-            ),
-            commandHandler(
-                id = EditorAppActionIds.RUN_PIECE_TREE_BENCHMARK,
-                title = "Run Physical Piece Tree Benchmark (16/50/100 MiB)",
-                description = "Run real physical file I/O and Piece Tree validation at 16, 50 and 100 MiB",
-                icon = "system.run",
-                order = 10,
-                command = EditorAppMenuCommand.RUN_PIECE_TREE_BENCHMARK,
             ),
             commandHandler(
                 id = EditorAppActionIds.SHOW_ACTION_RUNTIME_STATUS,
