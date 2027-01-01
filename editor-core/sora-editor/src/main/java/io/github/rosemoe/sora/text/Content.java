@@ -67,6 +67,7 @@ public class Content implements CharSequence {
     private int textLength;
     private int nestedBatchEdit;
     private final AtomicLong documentVersion = new AtomicLong(1L);
+    private boolean pendingAfterModification;
     private final Indexer indexer;
     private final ContentBidi bidi;
     private UndoManager undoManager;
@@ -194,6 +195,7 @@ public class Content implements CharSequence {
             return action.get();
         } finally {
             unlock(true);
+            dispatchPendingAfterModification();
         }
     }
 
@@ -1112,6 +1114,25 @@ public class Content implements CharSequence {
     }
 
     private void dispatchAfterModification() {
+        if (lock != null && lock.isWriteLockedByCurrentThread()) {
+            pendingAfterModification = true;
+            return;
+        }
+        dispatchAfterModificationListeners();
+    }
+
+    private void dispatchPendingAfterModification() {
+        if (lock != null && lock.isWriteLockedByCurrentThread()) {
+            return;
+        }
+        if (!pendingAfterModification) {
+            return;
+        }
+        pendingAfterModification = false;
+        dispatchAfterModificationListeners();
+    }
+
+    private void dispatchAfterModificationListeners() {
         for (ContentListener lis : contentListeners) {
             lis.afterModification(this);
         }
