@@ -155,16 +155,14 @@ editor.setMultiCursorSettings(
 val canUseMultiCursor = editor.multiCursorSettings.enabled && editor.isMultiCursorAvailable
 
 // The host owns the shared registry and lifecycle of the action provider.
-val multiCursorActions = ZeroEditorMultiCursorActionProvider()
+val multiCursorActions = ZeroEditorMultiCursorActionProvider(multiCursorActionGateway)
 val multiCursorRegistrations = actionRegistry.registerAll(multiCursorActions.actions())
 
 // Close these handles when the host editor-action scope is disposed.
 multiCursorRegistrations.forEach(AutoCloseable::close)
 ```
 
-The current provider publishes the action identities and contextual disabled reasons. It does not
-mutate the document or create extra cursors. The host should close the returned registrations when
-its editor-action scope ends.
+The provider resolves editor-session capabilities and execution through `ZeroEditorMultiCursorActionGateway`. The host gateway must re-resolve the active editor for every call, check `editor.isMultiCursorAvailable` and the current settings, then route operations to the editor-owned controller. The current runtime capability remains false, so production evaluations remain unavailable until rendering and input integration are complete. The host should close the returned registrations when its editor-action scope ends.
 
 
 ### Secondary cursor tracking foundation
