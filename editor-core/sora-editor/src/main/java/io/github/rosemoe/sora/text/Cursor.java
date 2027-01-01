@@ -32,7 +32,7 @@ import io.github.rosemoe.sora.util.IntPair;
  *
  * @author Rosemoe
  */
-public final class Cursor {
+public class Cursor {
 
     public final static int DIRECTION_NONE = 0;
     public final static int DIRECTION_LTR = 1;
