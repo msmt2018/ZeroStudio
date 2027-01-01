@@ -12,12 +12,18 @@ data class ZeroEditorCursorSnapshot(
     val column: Int,
 )
 
+/** A normalized selection range. A null cursorId identifies the primary Sora cursor. */
+data class ZeroEditorSelectionRange(
+    val cursorId: Long?,
+    val startIndex: Int,
+    val endIndex: Int,
+)
+
 /**
  * Tracks secondary Sora cursors against Content mutations.
  *
- * Content internally updates only its canonical cursor. This controller therefore snapshots
- * secondary cursor offsets before each mutation and maps them after the corresponding callback.
- * It deliberately does not implement drawing, hit testing, IME, selection ranges or multi-edit.
+ * The canonical Sora cursor remains owned by Content. Secondary cursors are mapped from UTF-16
+ * offsets for each Content mutation and have their own inherited CachedIndexer instances.
  */
 class ZeroEditorMultiCursorController(
     private val contentProvider: () -> Content,
@@ -30,9 +36,15 @@ class ZeroEditorMultiCursorController(
         val cursor: ZeroEditorCursor,
     )
 
+    private data class CursorOffsets(
+        val tracked: TrackedCursor,
+        val left: Int,
+        val right: Int,
+    )
+
     private data class PendingMutation(
         val lineStarts: IntArray,
-        val cursorIndices: List<Pair<TrackedCursor, Int>>,
+        val cursorOffsets: List<CursorOffsets>,
     )
 
     private val lock = Any()
@@ -56,7 +68,11 @@ class ZeroEditorMultiCursorController(
             val primaryEnd = maxOf(primary.left, primary.right)
             if (index in primaryStart..primaryEnd) return null
         }
-        if (cursors.any { it.cursor.left == index && it.cursor.right == index }) return null
+        if (cursors.any {
+                val start = minOf(it.cursor.left, it.cursor.right)
+                val end = maxOf(it.cursor.left, it.cursor.right)
+                index in start..end
+            }) return null
 
         val position = content.indexer.getCharPosition(index)
         val cursor = ZeroEditorCursor(content).apply { set(position.line, position.column) }
@@ -66,8 +82,43 @@ class ZeroEditorMultiCursorController(
         snapshotOf(tracked)
     }
 
+    /** Adds a secondary selection at a non-empty UTF-16 document range. */
+    fun addSelectionAt(startIndex: Int, endIndex: Int): ZeroEditorCursorSnapshot? = synchronized(lock) {
+        checkOpen()
+        val content = ensureBound()
+        val settings = settingsProvider()
+        if (!settings.enabled || cursors.size + 1 >= settings.maximumCursorCount) return null
+        require(startIndex in 0 until content.length) { "Selection start is outside the document" }
+        require(endIndex in 1..content.length) { "Selection end is outside the document" }
+        require(startIndex < endIndex) { "Selection must not be empty or reversed" }
+
+        val primary = content.cursor
+        if (primary != null && rangesOverlap(
+                startIndex, endIndex, minOf(primary.left, primary.right), maxOf(primary.left, primary.right)
+            )
+        ) return null
+        if (cursors.any {
+                rangesOverlap(
+                    startIndex, endIndex,
+                    minOf(it.cursor.left, it.cursor.right), maxOf(it.cursor.left, it.cursor.right)
+                )
+            }) return null
+
+        val start = content.indexer.getCharPosition(startIndex)
+        val end = content.indexer.getCharPosition(endIndex)
+        val cursor = ZeroEditorCursor(content).apply {
+            setLeft(start.line, start.column)
+            setRight(end.line, end.column)
+        }
+        val tracked = TrackedCursor(nextId.getAndIncrement(), cursor)
+        cursors += tracked
+        onCursorsChanged()
+        snapshotOf(tracked)
+    }
+
     /** Adds a collapsed secondary cursor at a line and column. */
     fun addCursorAt(line: Int, column: Int): ZeroEditorCursorSnapshot? = synchronized(lock) {
+        checkOpen()
         val content = ensureBound()
         require(line in 0 until content.lineCount) { "Line is outside the document" }
         require(column in 0..content.getColumnCount(line)) { "Column is outside the line" }
@@ -102,29 +153,45 @@ class ZeroEditorMultiCursorController(
         cursors.map(::snapshotOf).sortedBy(ZeroEditorCursorSnapshot::index)
     }
 
-    /**
-     * Returns the primary and secondary collapsed cursor offsets in ascending document order.
-     * A null result means the primary cursor is selected or two cursors overlap.
-     */
+    /** Returns collapsed primary and secondary cursor offsets, or null if any cursor is selected. */
     fun allCursorIndices(expectedContent: Content? = null): List<Int>? = synchronized(lock) {
         checkOpen()
         val content = ensureBound()
         if (expectedContent != null && expectedContent !== content) return null
-        val settings = settingsProvider()
-        if (!settings.enabled) return null
+        if (!settingsProvider().enabled) return null
         val primary = content.cursor ?: return null
-        if (primary.isSelected()) return null
+        if (primary.isSelected() || cursors.any { it.cursor.isSelected() }) return null
 
         val indices = ArrayList<Int>(cursors.size + 1)
         indices += primary.right
-        cursors.forEach { tracked ->
-            if (tracked.cursor.isSelected()) return null
-            indices += tracked.cursor.right
-        }
-        if (indices.size > settings.maximumCursorCount) return null
+        cursors.forEach { indices += it.cursor.right }
+        if (indices.size > settingsProvider().maximumCursorCount) return null
         if (indices.toSet().size != indices.size) return null
         indices.sorted()
     }
+
+    /** Returns all non-empty selections from the primary and secondary cursors. */
+    fun selectionRanges(expectedContent: Content? = null): List<ZeroEditorSelectionRange>? =
+        synchronized(lock) {
+            checkOpen()
+            val content = ensureBound()
+            if (expectedContent != null && expectedContent !== content) return null
+            if (!settingsProvider().enabled) return null
+            val result = ArrayList<ZeroEditorSelectionRange>()
+            val primary = content.cursor ?: return null
+            if (primary.isSelected()) {
+                result += ZeroEditorSelectionRange(null, minOf(primary.left, primary.right), maxOf(primary.left, primary.right))
+            }
+            cursors.forEach { tracked ->
+                val cursor = tracked.cursor
+                if (cursor.isSelected()) {
+                    result += ZeroEditorSelectionRange(
+                        tracked.id, minOf(cursor.left, cursor.right), maxOf(cursor.left, cursor.right)
+                    )
+                }
+            }
+            result.sortedWith(compareBy(ZeroEditorSelectionRange::startIndex, ZeroEditorSelectionRange::endIndex))
+        }
 
     fun cursor(id: Long): ZeroEditorCursor? = synchronized(lock) {
         checkOpen()
@@ -146,12 +213,10 @@ class ZeroEditorMultiCursorController(
     override fun beforeModification(content: Content) {
         synchronized(lock) {
             if (closed || content !== boundContent) return
-            val lineStarts = IntArray(content.lineCount) { line ->
-                content.indexer.getCharIndex(line, 0)
-            }
+            val lineStarts = IntArray(content.lineCount) { line -> content.indexer.getCharIndex(line, 0) }
             pendingMutation = PendingMutation(
                 lineStarts = lineStarts,
-                cursorIndices = cursors.map { it to it.cursor.left },
+                cursorOffsets = cursors.map { CursorOffsets(it, it.cursor.left, it.cursor.right) },
             )
         }
     }
@@ -169,7 +234,7 @@ class ZeroEditorMultiCursorController(
             val pending = pendingMutation ?: return
             val start = offsetAt(pending.lineStarts, startLine, startColumn)
             val insertedLength = insertedContent.length
-            applyMappedPositions(content, pending) { index ->
+            applyMappedPositions(content, pending, start) { index ->
                 if (index >= start) index + insertedLength else index
             }
             pendingMutation = null
@@ -190,7 +255,7 @@ class ZeroEditorMultiCursorController(
             val start = offsetAt(pending.lineStarts, startLine, startColumn)
             val end = offsetAt(pending.lineStarts, endLine, endColumn)
             val removedLength = (end - start).coerceAtLeast(0)
-            applyMappedPositions(content, pending) { index ->
+            applyMappedPositions(content, pending, start) { index ->
                 when {
                     index <= start -> index
                     index >= end -> index - removedLength
@@ -230,16 +295,21 @@ class ZeroEditorMultiCursorController(
     private fun applyMappedPositions(
         content: Content,
         pending: PendingMutation,
+        mutationStart: Int,
         mapper: (Int) -> Int,
     ) {
-        pending.cursorIndices.forEach { (tracked, oldIndex) ->
+        pending.cursorOffsets.forEach { offsets ->
+            val tracked = offsets.tracked
             if (cursors.none { it === tracked }) return@forEach
-            val mapped = mapper(oldIndex).coerceIn(0, content.length)
+            val left = mapper(offsets.left).coerceIn(0, content.length)
+            val right = mapper(offsets.right).coerceIn(0, content.length)
             tracked.cursor.refreshAfterContentMutation()
-            val position = content.indexer.getCharPosition(mapped)
-            tracked.cursor.set(position.line, position.column)
+            val leftPosition = content.indexer.getCharPosition(left)
+            val rightPosition = content.indexer.getCharPosition(right)
+            tracked.cursor.setLeft(leftPosition.line, leftPosition.column)
+            tracked.cursor.setRight(rightPosition.line, rightPosition.column)
         }
-        if (pending.cursorIndices.isNotEmpty()) onCursorsChanged()
+        if (pending.cursorOffsets.isNotEmpty()) onCursorsChanged()
     }
 
     private fun offsetAt(lineStarts: IntArray, line: Int, column: Int): Int {
@@ -256,6 +326,9 @@ class ZeroEditorMultiCursorController(
             column = position.column,
         )
     }
+
+    private fun rangesOverlap(aStart: Int, aEnd: Int, bStart: Int, bEnd: Int): Boolean =
+        aStart < bEnd && bStart < aEnd
 
     private fun checkOpen() {
         check(!closed) { "ZeroEditorMultiCursorController is closed" }
