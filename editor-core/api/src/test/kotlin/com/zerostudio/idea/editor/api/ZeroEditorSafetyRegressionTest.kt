@@ -41,7 +41,7 @@ class ZeroEditorSafetyRegressionTest {
         try {
             editor.setText("abc")
             val analysisVersion = controller.currentDocumentVersion
-            editor.text.insert(0, 0, "x")
+            editor.setText("xabc")
 
             val diagnostic = ZeroEditorDiagnostic(
                 id = 1L,
