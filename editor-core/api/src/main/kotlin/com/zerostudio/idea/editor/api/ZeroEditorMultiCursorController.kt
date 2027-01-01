@@ -450,14 +450,15 @@ class ZeroEditorMultiCursorController(
             val content = contentProvider()
             val result = content.runWithWriteLock(
                 Supplier {
-                    val lockedResult = synchronized(lock) {
+                    synchronized(lock) {
                         if (contentProvider() !== content) null else LockedResult(block())
                     }
-                    if (lockedResult != null) flushPendingNotification()
-                    lockedResult
                 }
             )
-            if (result != null) return result.value
+            if (result != null) {
+                flushPendingNotification()
+                return result.value
+            }
         }
     }
 
