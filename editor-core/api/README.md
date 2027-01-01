@@ -20,8 +20,9 @@ Sora's `CodeEditor`. It does not wrap or delegate to another editor instance.
   document scanning and correct RGBA-to-ARGB conversion.
 - Asynchronous, bounded-cache font loading from application assets or local
   files, plus URI-aware word selection and explicit lifecycle cleanup.
-- Editor-local line duplication/deletion, indentation, and selected-text transforms
-  through Sora Content so undo history and document listeners remain integrated.
+- Editor-local line duplication/deletion, indentation, selected-line sorting,
+  one-based go-to-line navigation and selected-text transforms through Sora
+  Content so undo history and document listeners remain integrated.
 - A search/replace facade over Sora's asynchronous EditorSearcher, including
   case-insensitive, whole-word, regular-expression, next/previous and replacement APIs.
 
@@ -55,7 +56,7 @@ search worker is stopped during release.
 
 ## Markdown, snippets and line editing
 
-- `ZeroEditor.markdownEditing` enables bounded Markdown list continuation for unordered lists, ordered lists and task lists. It posts edits after Sora's content-change dispatch, and its subscription is closed by `ZeroEditor.release()`.
+- `ZeroEditor.markdownEditing` enables Markdown continuation for nested unordered/ordered lists, task lists and nested blockquotes (including lists inside blockquotes). It posts edits after Sora's content-change dispatch, and its subscription is closed by `ZeroEditor.release()`.
 - `ZeroEditor.snippets` delegates placeholder tracking and tab-stop navigation to Sora's native `SnippetController`. It can replace the current selection before inserting a `CodeSnippet`.
 - `ZeroEditor.lineActions` provides line splitting and joining through Sora `Content` mutations.
 - `ZeroEditor.editingActions` retains duplicate/delete/indent/unindent and selected-text transformations.
