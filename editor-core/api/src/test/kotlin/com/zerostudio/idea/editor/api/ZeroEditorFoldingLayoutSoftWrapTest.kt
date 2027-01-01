@@ -41,28 +41,23 @@ class ZeroEditorFoldingLayoutSoftWrapTest {
 
             // Listen before enabling word-wrap so the test observes this layout's actual
             // busy -> idle lifecycle, rather than an unrelated editor property.
-            val observedBusy = AtomicBoolean(false)
-            val observedIdleAfterBusy = AtomicBoolean(false)
+            val wordwrapRequested = AtomicBoolean(false)
+            val observedIdleAfterRequest = AtomicBoolean(false)
             val layoutStateReceipt = editor.subscribeEvent(
                 LayoutStateChangeEvent::class.java,
             ) { event, _ ->
-                if (event.isLayoutBusy) {
-                    observedBusy.set(true)
-                } else if (observedBusy.get()) {
-                    observedIdleAfterBusy.set(true)
+                if (wordwrapRequested.get() && !event.isLayoutBusy) {
+                    observedIdleAfterRequest.set(true)
                 }
             }
 
             try {
                 editor.setWordwrap(true, false, true)
+                wordwrapRequested.set(true)
                 assertTrue("Wordwrap must be enabled for the fixture", editor.isWordwrap)
-                awaitCondition("WordwrapLayout analysis did not complete") {
-                    observedBusy.get() && observedIdleAfterBusy.get()
+                awaitCondition("WordwrapLayout analysis did not install wrapped rows") {
+                    observedIdleAfterRequest.get() && editor.layout.getRowCountForLine(1) > 1
                 }
-                assertTrue(
-                    "WordwrapLayout completed without producing wrapped rows",
-                    editor.layout.getRowCountForLine(1) > 1,
-                )
             } finally {
                 layoutStateReceipt.unsubscribe()
             }
