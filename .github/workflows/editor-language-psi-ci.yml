@@ -24,6 +24,7 @@ on:
       - "gradle/**"
       - "settings.gradle.kts"
       - "build.gradle.kts"
+      - ".github/workflows/editor-language-psi-ci.yml"
   workflow_dispatch:
 
 permissions:
