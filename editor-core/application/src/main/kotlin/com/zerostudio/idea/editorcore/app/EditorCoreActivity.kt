@@ -205,8 +205,15 @@ internal class IdeState : Closeable {
     }
 
     fun markSaved(file: IdeFile, text: String) {
-        texts[file.key] = text
-        dirtyKeys.remove(file.key)
+        val activeEditor = editorFor(file)
+        if (activeEditor == null) {
+            texts[file.key] = text
+            dirtyKeys.remove(file.key)
+        } else if (activeEditor.text.toString() == text) {
+            dirtyKeys.remove(file.key)
+        } else {
+            dirtyKeys.add(file.key)
+        }
         statusMessage = "已保存 ${file.name}（${text.toByteArray(Charsets.UTF_8).size} B）"
     }
 
