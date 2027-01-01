@@ -229,6 +229,24 @@ class ZeroEditor : CodeEditor {
         invalidate()
     }
 
+    /** Current persisted multi-cursor preference snapshot. */
+    val multiCursorSettings: ZeroEditorMultiCursorSettings
+        get() = appliedSettings?.multiCursor ?: ZeroEditorMultiCursorSettings()
+
+    /**
+     * Whether the complete multi-cursor engine is currently available. The setting contract is
+     * intentionally retained while this remains false; a preference must never imply that the
+     * editor can already render, edit or expose secondary cursors.
+     */
+    val isMultiCursorAvailable: Boolean
+        get() = false
+
+    /** Updates the host-persisted multi-cursor preference without claiming runtime support. */
+    fun setMultiCursorSettings(settings: ZeroEditorMultiCursorSettings) {
+        val current = appliedSettings ?: ZeroEditorSettings()
+        applySettings(current.copy(multiCursor = settings))
+    }
+
     /**
      * Applies app-level preferences. Values are validated before they reach Sora so invalid
      * settings cannot poison layout calculations or input behavior.
