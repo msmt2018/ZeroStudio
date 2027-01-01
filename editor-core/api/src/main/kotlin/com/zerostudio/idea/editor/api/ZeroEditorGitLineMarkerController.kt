@@ -3,7 +3,6 @@ package com.zerostudio.idea.editor.api
 import io.github.rosemoe.sora.lang.styling.ExtraStylesProvider
 import io.github.rosemoe.sora.lang.styling.line.LineAnchorStyle
 import io.github.rosemoe.sora.lang.styling.line.LineGutterBackground
-import io.github.rosemoe.sora.widget.CodeEditor
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -13,7 +12,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * The controller accepts only a line-indexed snapshot and never starts Git work or reads files.
  */
 class ZeroEditorGitLineMarkerController(
-    private val editor: CodeEditor,
+    private val editor: ZeroEditor,
 ) : ExtraStylesProvider, AutoCloseable {
 
     private val closed = AtomicBoolean(false)
