@@ -1,12 +1,31 @@
 package com.zerostudio.idea.editor.api
 
-import android.view.KeyEvent
+import com.zerostudio.idea.shortcuts.core.Shortcut
+import com.zerostudio.idea.shortcuts.core.ShortcutCommandId
+import com.zerostudio.idea.shortcuts.core.ShortcutKey
+import com.zerostudio.idea.shortcuts.core.ShortcutModifier
+import com.zerostudio.idea.shortcuts.core.ShortcutScope
+import com.zerostudio.idea.shortcuts.core.ShortcutSequenceMatch
+import com.zerostudio.idea.shortcuts.core.ShortcutStroke
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ZeroEditorCommandRegistryTest {
+
+    private val application = ShortcutScope.application("test-app")
+    private val project = ShortcutScope.project(application, "test-project")
+    private val editorScope = ShortcutScope.editor(project, "test-editor")
+
+    private fun shortcut(
+        key: ShortcutKey,
+        vararg modifiers: ShortcutModifier,
+        scope: ShortcutScope = editorScope,
+    ) = Shortcut(
+        strokes = listOf(ShortcutStroke(key, modifiers.toSet())),
+        scope = scope,
+    )
 
     @Test
     fun registersInvokesAndUnregistersCommand() {
@@ -26,14 +45,20 @@ class ZeroEditorCommandRegistryTest {
     }
 
     @Test
-    fun rejectsDuplicateIdsAndKeybindingConflicts() {
+    fun rejectsDuplicateIdsAndExactShortcutCollisions() {
         val registry = ZeroEditorCommandRegistry()
-        val chord = ZeroEditorKeyBinding(KeyEvent.KEYCODE_D, ctrl = true)
-
-        assertTrue(registry.register(ZeroEditorCommand("first") {}, chord))
+        assertTrue(registry.register(ZeroEditorCommand("first") {}))
         assertFalse(registry.register(ZeroEditorCommand("first") {}))
-        assertFalse(registry.register(ZeroEditorCommand("second") {}, chord))
-        assertEquals(1, registry.size)
+        assertTrue(registry.register(ZeroEditorCommand("second") {}))
+
+        assertTrue(
+            registry.registerShortcut("first", shortcut(ShortcutKey.D, ShortcutModifier.CTRL)) is
+                ZeroEditorShortcutRegistrationResult.Registered,
+        )
+        assertTrue(
+            registry.registerShortcut("second", shortcut(ShortcutKey.D, ShortcutModifier.CTRL)) is
+                ZeroEditorShortcutRegistrationResult.Conflicted,
+        )
         registry.close()
     }
 
@@ -61,27 +86,80 @@ class ZeroEditorCommandRegistryTest {
     }
 
     @Test
-    fun dispatchesExactModifierChordOnly() {
+    fun resolvesEditorShortcutWithinItsScope() {
         val registry = ZeroEditorCommandRegistry()
         var invocations = 0
-        val chord = ZeroEditorKeyBinding(
-            keyCode = KeyEvent.KEYCODE_D,
-            ctrl = true,
-            shift = true,
-        )
         registry.register(ZeroEditorCommand("editor.duplicate-line") {
             invocations++
-        }, chord)
+        })
+        val registered = registry.registerShortcut(
+            "editor.duplicate-line",
+            shortcut(ShortcutKey.D, ShortcutModifier.CTRL),
+        )
+        assertTrue(registered is ZeroEditorShortcutRegistrationResult.Registered)
 
-        val ctrl = KeyEvent.META_CTRL_ON
-        assertFalse(registry.dispatchKey(KeyEvent.KEYCODE_D, ctrl))
         assertTrue(
-            registry.dispatchKey(
-                KeyEvent.KEYCODE_D,
-                ctrl or KeyEvent.META_SHIFT_ON,
+            registry.dispatch(
+                listOf(ShortcutStroke(ShortcutKey.D, setOf(ShortcutModifier.CTRL))),
+                editorScope,
             ),
         )
         assertEquals(1, invocations)
+
+        val siblingEditor = ShortcutScope.editor(project, "sibling-editor")
+        assertFalse(
+            registry.dispatch(
+                listOf(ShortcutStroke(ShortcutKey.D, setOf(ShortcutModifier.CTRL))),
+                siblingEditor,
+            ),
+        )
+        registry.close()
+    }
+
+    @Test
+    fun sequenceResolverDefersShorterBindingWhenChordContinues() {
+        val registry = ZeroEditorCommandRegistry()
+        registry.register(ZeroEditorCommand("editor.find") {})
+        registry.register(ZeroEditorCommand("editor.find-in-files") {})
+        registry.registerShortcut(
+            "editor.find",
+            shortcut(ShortcutKey.K, ShortcutModifier.CTRL),
+        )
+        val chord = Shortcut(
+            strokes = listOf(
+                ShortcutStroke(ShortcutKey.K, setOf(ShortcutModifier.CTRL)),
+                ShortcutStroke(ShortcutKey.F, setOf(ShortcutModifier.CTRL)),
+            ),
+            scope = editorScope,
+        )
+        registry.registerShortcut("editor.find-in-files", chord)
+
+        val match = registry.resolveSequence(
+            listOf(ShortcutStroke(ShortcutKey.K, setOf(ShortcutModifier.CTRL))),
+            editorScope,
+        )
+        assertTrue(match is ShortcutSequenceMatch.Deferred)
+        registry.close()
+    }
+
+    @Test
+    fun unregisterClosesShortcutHandlesAndPreventsStaleInvocation() {
+        val registry = ZeroEditorCommandRegistry()
+        var invocations = 0
+        registry.register(ZeroEditorCommand("editor.save") { invocations++ })
+        val registration = registry.registerShortcut(
+            "editor.save",
+            shortcut(ShortcutKey.S, ShortcutModifier.CTRL),
+        ) as ZeroEditorShortcutRegistrationResult.Registered
+
+        val resolved = registry.resolveSequence(
+            listOf(ShortcutStroke(ShortcutKey.S, setOf(ShortcutModifier.CTRL))),
+            editorScope,
+        ) as ShortcutSequenceMatch.Complete
+        assertTrue(registry.unregister("editor.save"))
+        registration.handle.close()
+        assertFalse(registry.invoke(resolved.binding))
+        assertEquals(0, invocations)
         registry.close()
     }
 
@@ -96,6 +174,16 @@ class ZeroEditorCommandRegistryTest {
         assertEquals(0, registry.size)
         assertFalse(registry.register(ZeroEditorCommand("editor.new") {}))
         assertFalse(registry.invoke("editor.save"))
-        assertFalse(registry.dispatchKey(KeyEvent.KEYCODE_S, KeyEvent.META_CTRL_ON))
+        assertTrue(registry.resolveSequence(emptyList(), editorScope) is ShortcutSequenceMatch.NoMatch)
+    }
+
+    @Test
+    fun unknownCommandCannotRegisterShortcut() {
+        val registry = ZeroEditorCommandRegistry()
+        assertTrue(
+            registry.registerShortcut("missing", shortcut(ShortcutKey.S, ShortcutModifier.CTRL)) is
+                ZeroEditorShortcutRegistrationResult.CommandMissing,
+        )
+        registry.close()
     }
 }
