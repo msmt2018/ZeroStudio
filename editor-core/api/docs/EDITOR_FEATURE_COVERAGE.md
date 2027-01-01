@@ -68,7 +68,7 @@ Status meanings:
 
 | Requirement | Status | Existing implementation / boundary |
 |---|---|---|
-| Git line marks | Pending | Git colors alone are not line-mark rendering; implement a dedicated editor decoration adapter when the Git model contract is defined |
+| Git line marks | Implemented (host-fed) | `ZeroEditorGitLineMarkerController` accepts immutable line-indexed Git diff snapshots and renders added/modified/deleted/conflicted gutter backgrounds through Sora `LineGutterBackground`; Git diff computation and refresh remain host responsibilities |
 | Diagnostics | Implemented | `ZeroEditorDiagnosticsController` and Sora `DiagnosticProvider`; snapshots are version-gated and capped at 5,000 entries; mapped `DiagnosticRegion` instances are cached per immutable snapshot because Sora merges diagnostics with shifting disabled |
 | Inline decorations | Partial | Color previews scan a bounded viewport-plus-prefetch window, refresh on scroll/layout, and invalidate after document edits; Sora `ExtraStylesProvider` remains available |
 | Bookmarks/gutter marks | Implemented | `ZeroEditorBookmarkController` with Sora `LineSideIcon` |
