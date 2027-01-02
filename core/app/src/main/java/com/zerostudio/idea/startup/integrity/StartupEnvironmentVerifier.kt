@@ -52,6 +52,7 @@ class StartupEnvironmentVerifier(context: Context) {
     }
 
     suspend fun verify(): StartupEnvironmentResult = verificationMutex.withLock {
+        try {
         withContext(Dispatchers.IO) {
             val installedRootfs = try {
                 RootfsRegistry(appContext).listInstalled()
@@ -110,6 +111,15 @@ class StartupEnvironmentVerifier(context: Context) {
                 javaExecutable = javaExecutable.absolutePath,
             )
         }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (failure: Exception) {
+        StartupEnvironmentResult(
+            rootfsReady = false,
+            jdkReady = false,
+            failureReason = "Startup environment verification failed: ${failure.message ?: failure.javaClass.simpleName}",
+        )
+    }
     }
 
     private suspend fun findRunnableRootfs(candidates: List<InstalledRootfs>): InstalledRootfs? {
@@ -229,6 +239,9 @@ class StartupEnvironmentVerifier(context: Context) {
             }
             val output = process.inputStream.bufferedReader().use { it.readText() }
             process.exitValue() == 0 && output.contains("version", ignoreCase = true)
+        } catch (interrupted: InterruptedException) {
+            Thread.currentThread().interrupt()
+            false
         } catch (_: Exception) {
             false
         }
