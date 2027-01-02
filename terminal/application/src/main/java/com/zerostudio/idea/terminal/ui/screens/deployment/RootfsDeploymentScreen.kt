@@ -154,13 +154,34 @@ fun RootfsDeploymentScreen(
                     ) {
                         Text(if (state.snapshot?.phase == com.zerostudio.idea.terminal.runtime.deployment.DeploymentPhase.FAILED ||
                             state.snapshot?.phase == com.zerostudio.idea.terminal.runtime.deployment.DeploymentPhase.CANCELLED
-                        ) "Retry installation" else "Install Rootfs")
+                        ) "Retry installation" else "Download and install Rootfs")
                     }
                 }
             }
 
             state.error?.let {
                 Text(it, color = MaterialTheme.colorScheme.error)
+            }
+
+            Text("Deployment log", style = MaterialTheme.typography.titleSmall)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 112.dp, max = 260.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(8.dp),
+            ) {
+                val logText = state.snapshot?.logs
+                    ?.takeLast(200)
+                    ?.joinToString("\n")
+                    ?.takeIf(String::isNotBlank)
+                    ?: "Download and installation output will appear here."
+                Text(
+                    logText,
+                    fontFamily = FontFamily.Monospace,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }
