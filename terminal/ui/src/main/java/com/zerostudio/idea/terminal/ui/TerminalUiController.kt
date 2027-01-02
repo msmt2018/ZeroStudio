@@ -132,6 +132,7 @@ class TerminalUiController(context: Context) : Closeable {
                     else -> null
                 }
                 mutableState.value = mutableState.value.copy(
+                    isLoading = false,
                     installedRootfs = data.first,
                     installOptions = data.second,
                     backends = backends,
