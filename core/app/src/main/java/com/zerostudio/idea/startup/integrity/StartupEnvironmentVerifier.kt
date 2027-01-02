@@ -314,7 +314,13 @@ class StartupEnvironmentVerifier(context: Context) {
             File(root, "etc/os-release"),
             File(root, "etc/issue"),
         )
-        val fileState = paths.joinToString("|") { file ->
+        val nativeLibraryDirectory = File(appContext.applicationInfo.nativeLibraryDir)
+        val backendFiles = listOf(
+            File(nativeLibraryDirectory, "libproot.so"),
+            File(nativeLibraryDirectory, "libloader.so"),
+            File(nativeLibraryDirectory, "libproroot.so"),
+        )
+        val fileState = (paths + backendFiles).joinToString("|") { file ->
             "${file.absolutePath}:${file.exists()}:${file.length()}:${file.lastModified()}"
         }
         return "${rootfs.rootfsId}|${rootfs.backendId}|${rootfs.absolutePath}|$fileState"
