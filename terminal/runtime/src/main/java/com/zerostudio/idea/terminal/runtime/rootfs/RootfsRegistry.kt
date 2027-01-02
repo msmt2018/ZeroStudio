@@ -19,7 +19,11 @@ import java.nio.charset.StandardCharsets
  * prevents readers from observing a partially-written registry after a crash.
  * Rootfs directory contents are not copied or owned by this registry.
  */
-class RootfsRegistry(context: Context) : RuntimeRootfsCatalog {
+class RootfsRegistry internal constructor(
+    context: Context,
+    private val registryLockTimeoutMillis: Long,
+) : RuntimeRootfsCatalog {
+    constructor(context: Context) : this(context, DEFAULT_REGISTRY_LOCK_TIMEOUT_MILLIS)
     private val applicationContext = context.applicationContext
     private val directory = File(applicationContext.filesDir, "LinuxSystem/rootfs-registry")
     private val registryFile = AtomicFile(File(directory, "installed-rootfs.json"))
@@ -28,6 +32,7 @@ class RootfsRegistry(context: Context) : RuntimeRootfsCatalog {
     private val leaseManager = RootfsLeaseManager(managedRootfsDirectory)
 
     init {
+        require(registryLockTimeoutMillis > 0L) { "Registry lock timeout must be positive" }
         check(directory.exists() || directory.mkdirs()) {
             "Unable to create Rootfs registry directory: $directory"
         }
@@ -162,7 +167,7 @@ class RootfsRegistry(context: Context) : RuntimeRootfsCatalog {
     private fun <T> withRegistryLock(block: () -> T): T = synchronized(processLock) {
         FileOutputStream(lockFile, true).use { lockStream ->
             val channel: FileChannel = lockStream.channel
-            val deadlineNanos = System.nanoTime() + REGISTRY_LOCK_TIMEOUT_NANOS
+            val deadlineNanos = System.nanoTime() + registryLockTimeoutMillis * NANOS_PER_MILLISECOND
             var lock: FileLock? = null
 
             while (lock == null) {
@@ -176,7 +181,7 @@ class RootfsRegistry(context: Context) : RuntimeRootfsCatalog {
                     if (System.nanoTime() >= deadlineNanos) {
                         throw IllegalStateException(
                             "Timed out waiting for the Rootfs registry lock after " +
-                                "${REGISTRY_LOCK_TIMEOUT_MILLIS}ms. Another process may still be " +
+                                "${registryLockTimeoutMillis}ms. Another process may still be " +
                                 "updating the Rootfs registry.",
                         )
                     }
@@ -201,9 +206,9 @@ class RootfsRegistry(context: Context) : RuntimeRootfsCatalog {
     }
 
     private companion object {
-        const val REGISTRY_LOCK_TIMEOUT_MILLIS = 15_000L
+        const val DEFAULT_REGISTRY_LOCK_TIMEOUT_MILLIS = 15_000L
         const val REGISTRY_LOCK_POLL_MILLIS = 25L
-        const val REGISTRY_LOCK_TIMEOUT_NANOS = REGISTRY_LOCK_TIMEOUT_MILLIS * 1_000_000L
+        const val NANOS_PER_MILLISECOND = 1_000_000L
         val processLock = Any()
     }
 }
