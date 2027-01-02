@@ -207,10 +207,8 @@ class StartupEnvironmentVerifier(context: Context) {
             roots.forEach { root ->
                 if (root.isDirectory) {
                     root.listFiles()
-                        ?.asSequence()
                         ?.filter(File::isDirectory)
-                        ?.map { File(it, "bin/java") }
-                        ?.let(::addAll)
+                        ?.forEach { directory -> add(File(directory, "bin/java")) }
                 }
             }
         }
