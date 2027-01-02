@@ -104,7 +104,7 @@ class StartupEnvironmentVerifier(context: Context) {
                         failureReason = "The SDKMAN-managed JDK or its javac compiler was not found.",
                     )
 
-                if (!isJdkVerificationCached(jdkHome)) {
+                if (!isJdkVerificationCached(jdkHome, rootfs)) {
                     val jdkReady = withTimeoutOrNull(JDK_CHECK_TOTAL_TIMEOUT_MILLIS) {
                         verifyGuestJdk(rootfs, jdkHome)
                     } ?: false
@@ -118,7 +118,7 @@ class StartupEnvironmentVerifier(context: Context) {
                             failureReason = "The Linux Rootfs could not execute the SDKMAN java and javac commands.",
                         )
                     }
-                    cacheJdkVerification(jdkHome)
+                    cacheJdkVerification(jdkHome, rootfs)
                 }
 
                 StartupEnvironmentResult(
@@ -291,15 +291,15 @@ class StartupEnvironmentVerifier(context: Context) {
             .apply()
     }
 
-    private fun isJdkVerificationCached(jdkHome: File): Boolean {
+    private fun isJdkVerificationCached(jdkHome: File, rootfs: InstalledRootfs): Boolean {
         val checkedAt = preferences.getLong(KEY_JDK_CHECKED_AT, 0L)
-        return preferences.getString(KEY_JDK_FINGERPRINT, null) == buildJdkFingerprint(jdkHome) &&
+        return preferences.getString(KEY_JDK_FINGERPRINT, null) == buildJdkFingerprint(jdkHome, rootfs) &&
             isFresh(checkedAt)
     }
 
-    private fun cacheJdkVerification(jdkHome: File) {
+    private fun cacheJdkVerification(jdkHome: File, rootfs: InstalledRootfs) {
         preferences.edit()
-            .putString(KEY_JDK_FINGERPRINT, buildJdkFingerprint(jdkHome))
+            .putString(KEY_JDK_FINGERPRINT, buildJdkFingerprint(jdkHome, rootfs))
             .putLong(KEY_JDK_CHECKED_AT, System.currentTimeMillis())
             .apply()
     }
@@ -326,14 +326,14 @@ class StartupEnvironmentVerifier(context: Context) {
         return "${rootfs.rootfsId}|${rootfs.backendId}|${rootfs.absolutePath}|$fileState"
     }
 
-    private fun buildJdkFingerprint(jdkHome: File): String {
+    private fun buildJdkFingerprint(jdkHome: File, rootfs: InstalledRootfs): String {
         val paths = listOf(
             File(jdkHome, "bin/java"),
             File(jdkHome, "bin/javac"),
             File(jdkHome, "lib/modules"),
             File(Environment.SDKMAN_DIR, "java-selected.txt"),
         )
-        return paths.joinToString("|") { file ->
+        return "${rootfs.rootfsId}|${rootfs.backendId}|${rootfs.absolutePath}|" + paths.joinToString("|") { file ->
             "${file.absolutePath}:${file.exists()}:${file.length()}:${file.lastModified()}"
         }
     }
