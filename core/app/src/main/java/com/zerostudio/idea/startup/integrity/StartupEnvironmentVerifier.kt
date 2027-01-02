@@ -242,12 +242,17 @@ class StartupEnvironmentVerifier(context: Context) {
         return try {
             val processEnvironment = LinkedHashMap<String, String>()
             Environment.putEnvironment(processEnvironment, false)
-            processEnvironment["JAVA_HOME"] = executable.parentFile.parentFile.absolutePath
+            val javaHome = executable.parentFile.parentFile
+            processEnvironment["JAVA_HOME"] = javaHome.absolutePath
+            processEnvironment["HOME"] = appContext.filesDir.absolutePath
+            processEnvironment["TMPDIR"] = appContext.cacheDir.absolutePath
             processEnvironment["PATH"] = executable.parentFile.absolutePath +
                 File.pathSeparator + processEnvironment["PATH"].orEmpty()
+            processEnvironment["LD_LIBRARY_PATH"] = File(javaHome, "lib").absolutePath +
+                File.pathSeparator + processEnvironment["LD_LIBRARY_PATH"].orEmpty()
 
             val process = ProcessBuilder(executable.absolutePath, argument)
-                .directory(Environment.HOME)
+                .directory(appContext.filesDir)
                 .redirectErrorStream(true)
                 .apply { environment().putAll(processEnvironment) }
                 .start()
