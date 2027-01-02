@@ -164,6 +164,7 @@ class TerminalUiController(context: Context) : Closeable {
                         startSession(rootAccessConfirmed = rootAccessConfirmed)
                     }
                 }
+                mutableState.value = mutableState.value.copy(isLoading = false)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Throwable) {
@@ -260,8 +261,8 @@ class TerminalUiController(context: Context) : Closeable {
             return
         }
 
+        mutableState.value = mutableState.value.copy(isStartingSession = true, error = null)
         scope.launch {
-            mutableState.value = mutableState.value.copy(isStartingSession = true, error = null)
             val sessionId = "terminal-" + UUID.randomUUID().toString().replace("-", "")
             val bridge = RuntimeTerminalViewClient(appContext) { exitCode ->
                 mutableState.value = mutableState.value.copy(lastExitCode = exitCode)
