@@ -32,17 +32,20 @@ class RootfsRegistry(context: Context) : RuntimeRootfsCatalog {
         }
     }
 
-    fun listInstalled(): List<InstalledRootfs> = withRegistryLock {
+    /**
+     * Read-only catalog snapshots do not need the writer lock: AtomicFile exposes either the
+     * previous complete registry or the newly committed complete registry. Avoiding the lock
+     * keeps launcher readiness checks from waiting behind a deployment's registry transaction.
+     */
+    fun listInstalled(): List<InstalledRootfs> =
         readAll().values
             .filter { it.status == RootfsInstallStatus.INSTALLED && it.verified && isManagedDirectory(it.absolutePath) }
             .sortedBy { it.distribution + it.release + it.architecture }
-    }
 
-    override fun findInstalled(rootfsId: String): InstalledRootfs? = withRegistryLock {
+    override fun findInstalled(rootfsId: String): InstalledRootfs? =
         readAll()[rootfsId]?.takeIf {
             it.status == RootfsInstallStatus.INSTALLED && it.verified && isManagedDirectory(it.absolutePath)
         }
-    }
 
     fun registerInstalling(rootfs: InstalledRootfs) = withRegistryLock {
         require(rootfs.status == RootfsInstallStatus.INSTALLING)
