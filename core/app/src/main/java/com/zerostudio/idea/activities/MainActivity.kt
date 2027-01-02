@@ -155,31 +155,16 @@ class MainActivity : ComposeBaseActivity() {
     onBackPressedDispatcher.addCallback(this, onBackPressedCallback)
   }
 
-  override fun onActivityResumed() {
-    if (startupViewModel.uiState.value.destination == StartupDestination.ONBOARDING) {
-      onboardingHostViewModel.validateAndNavigateIfReady()
-    }
-  }
-
   @Composable
   override fun ScreenContent() {
     val startup by startupViewModel.uiState.collectAsStateWithLifecycle()
-    val onboardingHostState by onboardingHostViewModel.uiState.collectAsStateWithLifecycle()
-
-    val homeScreen = remember(this, viewModel) {
-      MainHomeScreenState(
-        activity = this,
-        viewModel = viewModel,
-        onPickDirectory = ::pickDirectory,
-      )
-    }
-
     StartupRootScreen(
       destination = startup.destination,
       onboarding = {
+        val onboardingHostState by onboardingHostViewModel.uiState.collectAsStateWithLifecycle()
         OnboardingFlowScreen(
-          setupViewModel = setupViewModel,
-          terminalViewModel = terminalViewModel,
+          setupViewModelProvider = { setupViewModel },
+          terminalViewModelProvider = { terminalViewModel },
           hostState = onboardingHostState,
           onFinish = onboardingHostViewModel::completeSetup,
           onExit = { finish() },
@@ -193,6 +178,13 @@ class MainActivity : ComposeBaseActivity() {
         )
       },
       ideHome = {
+        val homeScreen = remember(this, viewModel) {
+          MainHomeScreenState(
+            activity = this,
+            viewModel = viewModel,
+            onPickDirectory = ::pickDirectory,
+          )
+        }
         LaunchedEffect(Unit) {
           if (viewModel.currentScreen.value == -1) {
             viewModel.setScreen(MainViewModel.SCREEN_MAIN)
