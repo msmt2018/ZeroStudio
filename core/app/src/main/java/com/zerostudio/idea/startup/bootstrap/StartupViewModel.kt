@@ -12,6 +12,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.zerostudio.idea.startup.model.InstallationPhase
 import com.zerostudio.idea.startup.model.InstallationState
+import com.zerostudio.idea.startup.integrity.StartupEnvironmentVerifier
 import com.zerostudio.idea.onboarding.workflow.OnboardingWorkflowContract
 import com.zerostudio.idea.startup.storage.DataStoreInstallationStateRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,7 +26,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 data class StartupUiState(
-  val destination: StartupDestination = StartupDestination.BOOTSTRAPPING,
+  val destination: StartupDestination = StartupDestination.ONBOARDING,
   val installationState: InstallationState? = null,
   val initializationFailure: String? = null
 )
@@ -39,6 +40,8 @@ class StartupViewModel(application: Application) : AndroidViewModel(application)
       PackageInfoCompat.getLongVersionCode(info)
     }.getOrDefault(0L)
   )
+
+  private val environmentVerifier = StartupEnvironmentVerifier(application.applicationContext)
 
   private val _uiState = MutableStateFlow(StartupUiState())
   val uiState: StateFlow<StartupUiState> = _uiState.asStateFlow()
@@ -117,6 +120,16 @@ class StartupViewModel(application: Application) : AndroidViewModel(application)
     }
   }
 
-  private fun InstallationState.toDestination(): StartupDestination =
-    StartupDestinationResolver.resolve(this)
+  private suspend fun InstallationState.toDestination(): StartupDestination {
+    if (phase == InstallationPhase.ONBOARDING_COMPLETED) {
+      if (!integrity.isValid) return StartupDestination.ONBOARDING
+      val environment = environmentVerifier.verify()
+      return if (environment.isReady) {
+        StartupDestination.IDE_HOME
+      } else {
+        StartupDestination.ONBOARDING
+      }
+    }
+    return StartupDestinationResolver.resolve(this)
+  }
 }
