@@ -44,6 +44,7 @@ class StartupViewModel(application: Application) : AndroidViewModel(application)
   )
 
   private val environmentVerifier = StartupEnvironmentVerifier(application.applicationContext)
+  private var skipNextOnboardingVerification = false
 
   private val _uiState = MutableStateFlow(StartupUiState())
   val uiState: StateFlow<StartupUiState> = _uiState.asStateFlow()
@@ -125,6 +126,11 @@ class StartupViewModel(application: Application) : AndroidViewModel(application)
   }
 
   private suspend fun InstallationState.toDestination(): StartupDestination {
+    if (phase == InstallationPhase.ONBOARDING_IN_PROGRESS && skipNextOnboardingVerification) {
+      skipNextOnboardingVerification = false
+      return StartupDestination.ONBOARDING
+    }
+
     val metadataDestination = StartupDestinationResolver.resolve(this)
     if (
       metadataDestination == StartupDestination.MIGRATION ||
@@ -142,6 +148,7 @@ class StartupViewModel(application: Application) : AndroidViewModel(application)
       phase == InstallationPhase.RECOVERY_REQUIRED
     ) {
       try {
+        skipNextOnboardingVerification = true
         withContext(Dispatchers.IO) {
           repository.beginOnboarding(
             requiredStepIds = OnboardingWorkflowContract.REQUIRED_STEP_IDS,
@@ -151,6 +158,7 @@ class StartupViewModel(application: Application) : AndroidViewModel(application)
       } catch (cancelled: CancellationException) {
         throw cancelled
       } catch (failure: Exception) {
+        skipNextOnboardingVerification = false
         Log.e(TAG, "Unable to restart onboarding after startup verification failed", failure)
         return StartupDestination.RECOVERY
       }
