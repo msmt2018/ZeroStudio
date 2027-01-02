@@ -27,6 +27,7 @@ import com.zerostudio.idea.startup.model.OnboardingToolchainSelection
 import com.zerostudio.idea.onboarding.workflow.OnboardingWorkflowContract
 import com.zerostudio.idea.domain.usecase.toolchain.ToolchainInstallOptions
 import com.zerostudio.idea.startup.storage.DataStoreInstallationStateRepository
+import com.zerostudio.idea.startup.integrity.StartupEnvironmentVerifier
 import kotlinx.coroutines.flow.first
 import com.zerostudio.idea.terminal.runtime.rootfs.RootfsRegistry
 import me.zerostudio.rootfscatalog.RootfsCatalog
@@ -284,6 +285,9 @@ class OnboardingHostViewModel(application: Application) : AndroidViewModel(appli
   }
 
   private suspend fun verifySetupReady(): Boolean = withContext(Dispatchers.IO) {
+    val requiredEnvironment = StartupEnvironmentVerifier(appContext).verify()
+    if (!requiredEnvironment.isReady) return@withContext false
+
     Environment.init(appContext)
     val terminalPreferences = appContext.getSharedPreferences("Settings", android.content.Context.MODE_PRIVATE)
     val workingMode = terminalPreferences.getInt("workingMode", OnboardingWorkingMode.ALPINE)
