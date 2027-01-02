@@ -61,9 +61,7 @@ class TerminalApplicationActivity : ComponentActivity() {
                     viewModel = viewModel,
                     deploymentViewModel = deploymentViewModel,
                     settingsViewModel = settingsViewModel,
-                    // The standalone APK is an installer-first experience. Notification
-                    // re-entry also lands on this same deployment screen.
-                    openDeploymentOnLaunch = true,
+                    openDeploymentOnLaunch = intent?.action == ACTION_OPEN_DEPLOYMENT,
                     onExitRequested = { finish() },
                 )
             }
@@ -87,5 +85,9 @@ class TerminalApplicationActivity : ComponentActivity() {
                 WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             controller.hide(WindowInsetsCompat.Type.statusBars())
         }
+    }
+
+    companion object {
+        private const val ACTION_OPEN_DEPLOYMENT = "com.zerostudio.idea.action.OPEN_DEPLOYMENT"
     }
 }
