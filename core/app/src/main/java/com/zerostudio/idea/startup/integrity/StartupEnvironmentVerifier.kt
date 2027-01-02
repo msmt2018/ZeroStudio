@@ -106,7 +106,7 @@ class StartupEnvironmentVerifier(context: Context) {
 
                 if (!isJdkVerificationCached(jdkHome)) {
                     val jdkReady = withTimeoutOrNull(JDK_CHECK_TOTAL_TIMEOUT_MILLIS) {
-                        verifyGuestJdk(rootfs)
+                        verifyGuestJdk(rootfs, jdkHome)
                     } ?: false
                     if (!jdkReady) {
                         invalidateJdkCache()
@@ -197,19 +197,32 @@ class StartupEnvironmentVerifier(context: Context) {
         }
     }
 
-    private suspend fun verifyGuestJdk(rootfs: InstalledRootfs): Boolean =
-        executeGuestCommand(
+    private suspend fun verifyGuestJdk(rootfs: InstalledRootfs, jdkHome: File): Boolean {
+        val sdkmanRoot = Environment.SDKMAN_DIR.canonicalFile.toPath()
+        val canonicalJdkHome = jdkHome.canonicalFile.toPath()
+        require(canonicalJdkHome.startsWith(sdkmanRoot)) {
+            "Selected JDK is outside the shared SDKMAN directory."
+        }
+        val relativeJdkHome = sdkmanRoot.relativize(canonicalJdkHome)
+            .toString()
+            .replace(File.separatorChar, '/')
+        val guestJdkHome = "/opt/zerostudio/sdkman/$relativeJdkHome"
+        val java = "$guestJdkHome/bin/java"
+        val javac = "$guestJdkHome/bin/javac"
+
+        return executeGuestCommand(
             rootfs = rootfs,
             command = buildString {
-                append("test -x /opt/zerostudio/sdkman/candidates/java/current/bin/java")
-                append(" && test -x /opt/zerostudio/sdkman/candidates/java/current/bin/javac")
-                append(" && /opt/zerostudio/sdkman/candidates/java/current/bin/java -version >/dev/null 2>&1")
-                append(" && /opt/zerostudio/sdkman/candidates/java/current/bin/javac -version >/dev/null 2>&1")
+                append("test -x '$java'")
+                append(" && test -x '$javac'")
+                append(" && '$java' -version >/dev/null 2>&1")
+                append(" && '$javac' -version >/dev/null 2>&1")
                 append(" && /bin/echo ZERO_STUDIO_JDK_READY")
             },
             commandTimeoutMillis = JDK_COMMAND_TIMEOUT_MILLIS,
             totalTimeoutMillis = JDK_CHECK_TOTAL_TIMEOUT_MILLIS,
         )
+    }
 
     private suspend fun executeGuestCommand(
         rootfs: InstalledRootfs,
