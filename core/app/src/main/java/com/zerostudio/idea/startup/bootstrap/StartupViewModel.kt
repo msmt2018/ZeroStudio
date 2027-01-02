@@ -7,6 +7,7 @@
 package com.zerostudio.idea.startup.bootstrap
 
 import android.app.Application
+import android.util.Log
 import androidx.core.content.pm.PackageInfoCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -128,14 +129,26 @@ class StartupViewModel(application: Application) : AndroidViewModel(application)
       }
       if (environment?.isReady == true) return StartupDestination.IDE_HOME
 
-      withContext(Dispatchers.IO) {
-        repository.beginOnboarding(
-          requiredStepIds = OnboardingWorkflowContract.REQUIRED_STEP_IDS,
-          workflowVersion = OnboardingWorkflowContract.VERSION
-        )
+      Log.w(TAG, "Startup prerequisites are missing: ${environment?.failureReason ?: "installation integrity metadata is invalid"}")
+      try {
+        withContext(Dispatchers.IO) {
+          repository.beginOnboarding(
+            requiredStepIds = OnboardingWorkflowContract.REQUIRED_STEP_IDS,
+            workflowVersion = OnboardingWorkflowContract.VERSION
+          )
+        }
+      } catch (cancelled: CancellationException) {
+        throw cancelled
+      } catch (failure: Exception) {
+        Log.e(TAG, "Unable to restart onboarding after startup verification failed", failure)
+        return StartupDestination.RECOVERY
       }
       return StartupDestination.ONBOARDING
     }
     return StartupDestinationResolver.resolve(this)
+  }
+
+  private companion object {
+    const val TAG = "StartupViewModel"
   }
 }
