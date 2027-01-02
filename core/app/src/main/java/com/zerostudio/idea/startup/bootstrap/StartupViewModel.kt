@@ -103,7 +103,6 @@ class StartupViewModel(application: Application) : AndroidViewModel(application)
             requiredStepIds = OnboardingWorkflowContract.REQUIRED_STEP_IDS,
             workflowVersion = OnboardingWorkflowContract.VERSION
           )
-          repository.recordOnboardingStep(currentStepId = "permissions")
         }
         _uiState.value = StartupUiState(
           destination = StartupDestinationResolver.resolve(installation),
@@ -122,13 +121,20 @@ class StartupViewModel(application: Application) : AndroidViewModel(application)
 
   private suspend fun InstallationState.toDestination(): StartupDestination {
     if (phase == InstallationPhase.ONBOARDING_COMPLETED) {
-      if (!integrity.isValid) return StartupDestination.ONBOARDING
-      val environment = environmentVerifier.verify()
-      return if (environment.isReady) {
-        StartupDestination.IDE_HOME
+      val environment = if (integrity.isValid) {
+        environmentVerifier.verify()
       } else {
-        StartupDestination.ONBOARDING
+        null
       }
+      if (environment?.isReady == true) return StartupDestination.IDE_HOME
+
+      withContext(Dispatchers.IO) {
+        repository.beginOnboarding(
+          requiredStepIds = OnboardingWorkflowContract.REQUIRED_STEP_IDS,
+          workflowVersion = OnboardingWorkflowContract.VERSION
+        )
+      }
+      return StartupDestination.ONBOARDING
     }
     return StartupDestinationResolver.resolve(this)
   }
