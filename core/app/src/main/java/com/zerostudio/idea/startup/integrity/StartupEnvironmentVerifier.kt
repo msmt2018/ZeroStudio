@@ -211,11 +211,21 @@ class StartupEnvironmentVerifier(context: Context) {
     }
 
     private fun findJdkExecutable(): File? {
+        val sdkmanJavaRoot = File(Environment.SDKMAN_DIR, "candidates/java")
+        val selectedVersion = File(Environment.SDKMAN_DIR, "java-selected.txt")
+            .takeIf(File::isFile)
+            ?.let { runCatching { it.readText().trim() }.getOrNull() }
+            ?.takeIf(String::isNotBlank)
         val roots = listOf(
             File(Environment.PREFIX, "lib/jvm"),
             File(Environment.PREFIX, "opt"),
+            sdkmanJavaRoot,
         )
         val candidates = buildList {
+            selectedVersion?.let { version ->
+                add(File(sdkmanJavaRoot, "$version/bin/java"))
+            }
+            add(File(sdkmanJavaRoot, "current/bin/java"))
             add(Environment.JAVA)
             roots.forEach { root ->
                 if (root.isDirectory) {
