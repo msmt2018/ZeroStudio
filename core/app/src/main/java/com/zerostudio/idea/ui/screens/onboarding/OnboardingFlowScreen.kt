@@ -47,8 +47,8 @@ import kotlinx.coroutines.delay
 
 @Composable
 fun OnboardingFlowScreen(
-  setupViewModel: ToolchainInstallViewModel,
-  terminalViewModel: TerminalInitializationViewModel,
+  setupViewModelProvider: () -> ToolchainInstallViewModel,
+  terminalViewModelProvider: () -> TerminalInitializationViewModel,
   hostState: OnboardingHostUiState,
   onFinish: () -> Unit,
   onExit: () -> Unit,
@@ -61,6 +61,12 @@ fun OnboardingFlowScreen(
   val isDark = LocalZeroStudioDarkMode.current
   val initialPage = OnboardingWorkflowContract.pageForStep(hostState.currentStepId)
   val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { 5 })
+  val terminalViewModel = remember(pagerState.currentPage >= 2) {
+    if (pagerState.currentPage >= 2) terminalViewModelProvider() else null
+  }
+  val setupViewModel = remember(pagerState.currentPage >= 3) {
+    if (pagerState.currentPage >= 3) setupViewModelProvider() else null
+  }
   LaunchedEffect(initialPage) {
     if (pagerState.currentPage != initialPage) {
       pagerState.scrollToPage(initialPage)
@@ -70,12 +76,16 @@ fun OnboardingFlowScreen(
     val stepId = OnboardingWorkflowContract.stepForPage(pagerState.currentPage)
     onStepChanged(stepId)
   }
-  val rootfsState by terminalViewModel.uiState.collectAsStateWithLifecycle()
-  val sdkmanError by setupViewModel.sdkmanError.collectAsStateWithLifecycle()
-  val rootfsDistro = terminalViewModel.distros.firstOrNull { it.id == rootfsState.selectedDistroId }
-  val rootfsSummary = rootfsDistro?.let { distro ->
-    "${rootfsState.selectedBackendId} · ${distro.label} ${distro.versionLabel(rootfsState.selectedVersion)}"
-  } ?: "尚未选择 Linux Rootfs"
+  val rootfsState = terminalViewModel?.uiState?.collectAsStateWithLifecycle()?.value
+  val sdkmanError = setupViewModel?.sdkmanError?.collectAsStateWithLifecycle()?.value
+  val rootfsDistro = rootfsState?.let { state ->
+    terminalViewModel?.distros?.firstOrNull { it.id == state.selectedDistroId }
+  }
+  val rootfsSummary = if (rootfsState != null && rootfsDistro != null) {
+    "${rootfsState.selectedBackendId} · ${rootfsDistro.label} ${rootfsDistro.versionLabel(rootfsState.selectedVersion)}"
+  } else {
+    "尚未选择 Linux Rootfs"
+  }
   val hazeState = rememberZeroStudioHazeState()
   val scope = rememberCoroutineScope()
   BackHandler(enabled = pagerState.currentPage > 0) {
@@ -171,13 +181,13 @@ fun OnboardingFlowScreen(
                   specialAccess = specialAccess
                 )
                 2 -> OnboardingTerminalScreen(
-                  viewModel = terminalViewModel,
+                  viewModel = requireNotNull(terminalViewModel),
                   onPrevious = { scope.launch { pagerState.animateScrollToPage(1) } },
                   onNext = { onStepCompleted(OnboardingWorkflowContract.STEP_ROOTFS); scope.launch { pagerState.animateScrollToPage(3) } },
                   onTelemetry = { telemetryLabel = it }
                 )
                 3 -> OnboardingToolchainScreen(
-                  setupViewModel = setupViewModel,
+                  setupViewModel = requireNotNull(setupViewModel),
                   initialOptions = selectedToolchainOptions,
                   errorMessage = sdkmanError,
                   onPrevious = { scope.launch { pagerState.animateScrollToPage(2) } },
@@ -192,11 +202,11 @@ fun OnboardingFlowScreen(
                   onTelemetry = { telemetryLabel = it }
                 )
                 else -> OnboardingInstallScreen(
-                  setupViewModel = setupViewModel,
+                  setupViewModel = requireNotNull(setupViewModel),
                   options = selectedToolchainOptions,
                   rootfsSummary = rootfsSummary,
-                  rootfsReady = rootfsState.rootfsReady,
-                  terminalViewModel = terminalViewModel,
+                  rootfsReady = rootfsState?.rootfsReady == true,
+                  terminalViewModel = requireNotNull(terminalViewModel),
                   onPrevious = { scope.launch { pagerState.animateScrollToPage(3) } },
                   onFinish = onFinish,
                   completionError = hostState.completionError,
