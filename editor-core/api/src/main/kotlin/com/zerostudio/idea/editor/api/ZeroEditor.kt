@@ -10,7 +10,7 @@ import android.graphics.Typeface
 import android.view.MotionEvent
 import android.view.KeyEvent
 import android.text.InputType
-import android.text.TextUtils
+import io.github.rosemoe.sora.text.TextUtils
 import android.util.AttributeSet
 import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.material3.ColorScheme
