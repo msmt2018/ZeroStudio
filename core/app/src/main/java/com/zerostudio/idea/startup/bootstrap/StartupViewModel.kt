@@ -85,7 +85,7 @@ class StartupViewModel(application: Application) : AndroidViewModel(application)
             null
           }
           val current = _uiState.value
-          if (current.destination != destination || current.initializationFailure != failureMessage) {
+          if (current.destination != destination || current.installationState != installation || current.initializationFailure != failureMessage) {
             _uiState.value = current.copy(
               destination = destination,
               installationState = installation,
