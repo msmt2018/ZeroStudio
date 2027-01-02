@@ -339,10 +339,10 @@ class StartupEnvironmentVerifier(context: Context) {
         const val KEY_JDK_CHECKED_AT = "verified_jdk_at"
         const val CACHE_TTL_MILLIS = 12L * 60L * 60L * 1_000L
         const val GUEST_COMMAND_TIMEOUT_MILLIS = 5_000L
-        const val GUEST_CHECK_TOTAL_TIMEOUT_MILLIS = 10_000L
-        const val ROOTFS_CHECK_TOTAL_TIMEOUT_MILLIS = 12_000L
+        const val GUEST_CHECK_TOTAL_TIMEOUT_MILLIS = 20_000L
+        const val ROOTFS_CHECK_TOTAL_TIMEOUT_MILLIS = 22_000L
         const val MAX_ROOTFS_PROBE_CANDIDATES = 2
-        const val JDK_CHECK_TOTAL_TIMEOUT_MILLIS = 12_000L
+        const val JDK_CHECK_TOTAL_TIMEOUT_MILLIS = 20_000L
         const val COMMAND_CANCEL_TIMEOUT_MILLIS = 1_000L
     }
 }
