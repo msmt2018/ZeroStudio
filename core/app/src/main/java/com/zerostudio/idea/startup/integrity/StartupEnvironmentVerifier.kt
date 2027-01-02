@@ -214,18 +214,28 @@ class StartupEnvironmentVerifier(context: Context) {
                 }
             }
         }
-        return candidates.firstOrNull { it.isFile && it.canExecute() && it.length() > 0L }
+        return candidates.firstOrNull { java ->
+            val javac = File(java.parentFile, "javac")
+            java.isFile && java.canExecute() && java.length() > 0L &&
+                javac.isFile && javac.canExecute() && javac.length() > 0L
+        }
     }
 
     private fun verifyJdk(javaExecutable: File): Boolean {
+        val javacExecutable = File(javaExecutable.parentFile, "javac")
+        return runJdkTool(javaExecutable, "-version") &&
+            runJdkTool(javacExecutable, "-version")
+    }
+
+    private fun runJdkTool(executable: File, argument: String): Boolean {
         return try {
             val processEnvironment = LinkedHashMap<String, String>()
             Environment.putEnvironment(processEnvironment, false)
-            processEnvironment["JAVA_HOME"] = javaExecutable.parentFile.parentFile.absolutePath
-            processEnvironment["PATH"] = javaExecutable.parentFile.absolutePath +
+            processEnvironment["JAVA_HOME"] = executable.parentFile.parentFile.absolutePath
+            processEnvironment["PATH"] = executable.parentFile.absolutePath +
                 File.pathSeparator + processEnvironment["PATH"].orEmpty()
 
-            val process = ProcessBuilder(javaExecutable.absolutePath, "-version")
+            val process = ProcessBuilder(executable.absolutePath, argument)
                 .directory(Environment.HOME)
                 .redirectErrorStream(true)
                 .apply { environment().putAll(processEnvironment) }
@@ -238,7 +248,7 @@ class StartupEnvironmentVerifier(context: Context) {
                 return false
             }
             val output = process.inputStream.bufferedReader().use { it.readText() }
-            process.exitValue() == 0 && output.contains("version", ignoreCase = true)
+            process.exitValue() == 0 && output.isNotBlank()
         } catch (interrupted: InterruptedException) {
             Thread.currentThread().interrupt()
             false
@@ -292,8 +302,11 @@ class StartupEnvironmentVerifier(context: Context) {
         return "${rootfs.rootfsId}|${rootfs.backendId}|${rootfs.absolutePath}|$fileState"
     }
 
-    private fun buildJdkFingerprint(javaExecutable: File): String =
-        "${javaExecutable.absolutePath}:${javaExecutable.length()}:${javaExecutable.lastModified()}"
+    private fun buildJdkFingerprint(javaExecutable: File): String {
+        val javac = File(javaExecutable.parentFile, "javac")
+        return "${javaExecutable.absolutePath}:${javaExecutable.length()}:${javaExecutable.lastModified()}|" +
+            "${javac.absolutePath}:${javac.length()}:${javac.lastModified()}"
+    }
 
     private fun isFresh(checkedAt: Long): Boolean =
         checkedAt > 0L && System.currentTimeMillis() - checkedAt in 0..CACHE_TTL_MILLIS
