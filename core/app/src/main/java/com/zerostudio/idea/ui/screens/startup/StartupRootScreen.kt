@@ -21,7 +21,7 @@ fun StartupRootScreen(
   migration: @Composable () -> Unit
 ) {
   when (destination) {
-    StartupDestination.BOOTSTRAPPING -> onboarding()
+    StartupDestination.BOOTSTRAPPING -> Unit
     StartupDestination.ONBOARDING -> onboarding()
     StartupDestination.IDE_HOME -> ideHome()
     StartupDestination.RECOVERY -> recovery()
