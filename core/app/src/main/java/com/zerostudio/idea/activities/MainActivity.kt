@@ -64,8 +64,6 @@ class MainActivity : ComposeBaseActivity() {
 
   private var directoryCallback: ((File) -> Unit)? = null
   private var didStartIdeHome = false
-  private var didLaunchTerminalAfterOnboarding = false
-  private var isLaunchingTerminalAfterOnboarding = false
 
   private val directoryPicker =
     registerForActivityResult(StartActivityForResult()) { result ->
@@ -156,8 +154,6 @@ class MainActivity : ComposeBaseActivity() {
 
   override fun onComposeHostCreated(savedInstanceState: Bundle?) {
     onBackPressedDispatcher.addCallback(this, onBackPressedCallback)
-    didLaunchTerminalAfterOnboarding =
-      savedInstanceState?.getBoolean(STATE_TERMINAL_LAUNCHED_AFTER_ONBOARDING) ?: false
   }
 
   override fun onActivityResumed() {
@@ -170,34 +166,6 @@ class MainActivity : ComposeBaseActivity() {
   override fun ScreenContent() {
     val startup by startupViewModel.uiState.collectAsStateWithLifecycle()
     val onboardingHostState by onboardingHostViewModel.uiState.collectAsStateWithLifecycle()
-
-    LaunchedEffect(onboardingHostState.navigateToMain) {
-      if (
-        onboardingHostState.navigateToMain &&
-        !didLaunchTerminalAfterOnboarding &&
-        !isLaunchingTerminalAfterOnboarding
-      ) {
-        isLaunchingTerminalAfterOnboarding = true
-        try {
-          terminalViewModel.handoffTerminalSessionToProduct()
-          didLaunchTerminalAfterOnboarding = true
-          startActivity(
-            Intent(this@MainActivity, TerminalRuntimeActivity::class.java)
-              .putExtra(TerminalRuntimeActivity.EXTRA_AUTO_START_SESSION, true)
-              .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-          )
-        } catch (cancelled: CancellationException) {
-          throw cancelled
-        } catch (failure: Throwable) {
-          flashError(
-            failure.message?.takeIf(String::isNotBlank)
-              ?: "Unable to transfer the onboarding Linux session.",
-          )
-        } finally {
-          isLaunchingTerminalAfterOnboarding = false
-        }
-      }
-    }
 
     val homeScreen = remember(this, viewModel) {
       MainHomeScreenState(
@@ -272,14 +240,6 @@ class MainActivity : ComposeBaseActivity() {
     )
   }
 
-  override fun onSaveInstanceState(outState: Bundle) {
-    outState.putBoolean(
-      STATE_TERMINAL_LAUNCHED_AFTER_ONBOARDING,
-      didLaunchTerminalAfterOnboarding,
-    )
-    super.onSaveInstanceState(outState)
-  }
-
   private fun pickDirectory(onPicked: (File) -> Unit) {
     directoryCallback = onPicked
     try {
@@ -307,7 +267,5 @@ class MainActivity : ComposeBaseActivity() {
   private companion object {
     const val ANDROID_DOCUMENTS_AUTHORITY = "com.android.externalstorage.documents"
     const val ANDROIDIDE_DOCUMENTS_AUTHORITY = "com.zerostudio.idea.documents"
-    const val STATE_TERMINAL_LAUNCHED_AFTER_ONBOARDING =
-      "main_activity.terminal_launched_after_onboarding"
   }
 }
