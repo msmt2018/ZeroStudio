@@ -121,15 +121,22 @@ class StartupViewModel(application: Application) : AndroidViewModel(application)
   }
 
   private suspend fun InstallationState.toDestination(): StartupDestination {
-    if (phase == InstallationPhase.ONBOARDING_COMPLETED) {
-      val environment = if (integrity.isValid) {
-        environmentVerifier.verify()
-      } else {
-        null
-      }
-      if (environment?.isReady == true) return StartupDestination.IDE_HOME
+    val metadataDestination = StartupDestinationResolver.resolve(this)
+    if (
+      metadataDestination == StartupDestination.MIGRATION ||
+      schemaVersion > InstallationState.CURRENT_SCHEMA_VERSION
+    ) {
+      return metadataDestination
+    }
 
-      Log.w(TAG, "Startup prerequisites are missing: ${environment?.failureReason ?: "installation integrity metadata is invalid"}")
+    val environment = environmentVerifier.verify()
+    if (environment.isReady) return StartupDestination.IDE_HOME
+
+    Log.w(TAG, "Startup prerequisites are missing: ${environment.failureReason}")
+    if (
+      phase == InstallationPhase.ONBOARDING_COMPLETED ||
+      phase == InstallationPhase.RECOVERY_REQUIRED
+    ) {
       try {
         withContext(Dispatchers.IO) {
           repository.beginOnboarding(
@@ -143,9 +150,8 @@ class StartupViewModel(application: Application) : AndroidViewModel(application)
         Log.e(TAG, "Unable to restart onboarding after startup verification failed", failure)
         return StartupDestination.RECOVERY
       }
-      return StartupDestination.ONBOARDING
     }
-    return StartupDestinationResolver.resolve(this)
+    return StartupDestination.ONBOARDING
   }
 
   private companion object {
