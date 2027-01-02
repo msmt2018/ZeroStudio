@@ -54,6 +54,18 @@ class StartupEnvironmentVerifier(context: Context) {
     suspend fun verify(): StartupEnvironmentResult = verificationMutex.withLock {
         try {
         withContext(Dispatchers.IO) {
+            val registryFile = File(
+                appContext.filesDir,
+                "LinuxSystem/rootfs-registry/installed-rootfs.json",
+            )
+            if (!registryFile.isFile) {
+                return@withContext StartupEnvironmentResult(
+                    rootfsReady = false,
+                    jdkReady = false,
+                    failureReason = "No installed Linux Rootfs registry was found.",
+                )
+            }
+
             val installedRootfs = try {
                 RootfsRegistry(appContext).listInstalled()
                     .sortedByDescending(InstalledRootfs::installedAtEpochMillis)
@@ -77,8 +89,9 @@ class StartupEnvironmentVerifier(context: Context) {
             }
 
             Environment.init(appContext)
-            val rootfs = findRunnableRootfs(rootfsCandidates)
-                ?: return@withContext StartupEnvironmentResult(
+            val rootfs = withTimeoutOrNull(ROOTFS_CHECK_TOTAL_TIMEOUT_MILLIS) {
+                findRunnableRootfs(rootfsCandidates.take(MAX_ROOTFS_PROBE_CANDIDATES))
+            } ?: return@withContext StartupEnvironmentResult(
                     rootfsReady = false,
                     jdkReady = false,
                     failureReason = "The installed Linux Rootfs could not execute /bin/sh and /bin/echo.",
@@ -327,6 +340,8 @@ class StartupEnvironmentVerifier(context: Context) {
         const val CACHE_TTL_MILLIS = 12L * 60L * 60L * 1_000L
         const val GUEST_COMMAND_TIMEOUT_MILLIS = 5_000L
         const val GUEST_CHECK_TOTAL_TIMEOUT_MILLIS = 10_000L
+        const val ROOTFS_CHECK_TOTAL_TIMEOUT_MILLIS = 12_000L
+        const val MAX_ROOTFS_PROBE_CANDIDATES = 2
         const val COMMAND_CANCEL_TIMEOUT_MILLIS = 1_000L
         const val JDK_COMMAND_TIMEOUT_MILLIS = 5_000L
     }
