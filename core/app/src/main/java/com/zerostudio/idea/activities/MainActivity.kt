@@ -18,7 +18,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.core.provider.DocumentsContractCompat
-import androidx.core.splashscreen.SplashScreen
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.Lifecycle
@@ -35,7 +34,6 @@ import com.zerostudio.idea.startup.bootstrap.StartupViewModel
 import com.zerostudio.idea.ui.screens.home.MainHomeScreenState
 import com.zerostudio.idea.ui.screens.onboarding.OnboardingFlowScreen
 import com.zerostudio.idea.ui.screens.recovery.RecoveryScreen
-import com.zerostudio.idea.ui.screens.startup.StartupLoadingScreen
 import com.zerostudio.idea.ui.screens.startup.StartupRootScreen
 import com.zerostudio.idea.utils.DialogUtils
 import com.zerostudio.idea.utils.flashError
@@ -68,7 +66,6 @@ class MainActivity : ComposeBaseActivity() {
   private var didStartIdeHome = false
   private var didLaunchTerminalAfterOnboarding = false
   private var isLaunchingTerminalAfterOnboarding = false
-  private var splashScreen: SplashScreen? = null
 
   private val directoryPicker =
     registerForActivityResult(StartActivityForResult()) { result ->
@@ -154,13 +151,10 @@ class MainActivity : ComposeBaseActivity() {
     }
 
   override fun onBeforeSuperOnCreate(savedInstanceState: Bundle?) {
-    splashScreen = installSplashScreen()
+    installSplashScreen()
   }
 
   override fun onComposeHostCreated(savedInstanceState: Bundle?) {
-    splashScreen?.setKeepOnScreenCondition {
-      startupViewModel.uiState.value.destination == StartupDestination.BOOTSTRAPPING
-    }
     onBackPressedDispatcher.addCallback(this, onBackPressedCallback)
     didLaunchTerminalAfterOnboarding =
       savedInstanceState?.getBoolean(STATE_TERMINAL_LAUNCHED_AFTER_ONBOARDING) ?: false
@@ -215,7 +209,6 @@ class MainActivity : ComposeBaseActivity() {
 
     StartupRootScreen(
       destination = startup.destination,
-      loading = { StartupLoadingScreen() },
       onboarding = {
         OnboardingFlowScreen(
           setupViewModel = setupViewModel,
@@ -270,7 +263,12 @@ class MainActivity : ComposeBaseActivity() {
           onResumeOnboarding = { finish() },
         )
       },
-      migration = { StartupLoadingScreen() },
+      migration = {
+        RecoveryScreen(
+          message = "安装状态需要迁移，请按提示恢复安装环境。",
+          onResumeOnboarding = startupViewModel::resumeOnboardingFromRecovery,
+        )
+      },
     )
   }
 
