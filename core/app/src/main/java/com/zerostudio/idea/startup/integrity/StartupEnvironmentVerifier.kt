@@ -16,7 +16,6 @@ import com.zerostudio.idea.terminal.runtime.rootfs.InstalledRootfs
 import com.zerostudio.idea.terminal.runtime.rootfs.RootfsRegistry
 import com.zerostudio.idea.utils.Environment
 import java.io.File
-import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -39,10 +38,10 @@ data class StartupEnvironmentResult(
 /**
  * Verifies only the two environments required to enter IDE Home:
  * 1. An installed Linux Rootfs that can execute a real guest command.
- * 2. A host-side JDK that can execute on Android.
+ * 2. The SDKMAN-managed Linux JDK mounted into that Rootfs, including java and javac.
  *
  * NDK, CMake and Android SDK package inventory are deliberately excluded.
- * Filesystem work and process execution are always performed off the main thread.
+ * Filesystem work and guest command execution are always performed off the main thread.
  */
 class StartupEnvironmentVerifier(context: Context) {
 
@@ -53,92 +52,104 @@ class StartupEnvironmentVerifier(context: Context) {
 
     suspend fun verify(): StartupEnvironmentResult = verificationMutex.withLock {
         try {
-        withContext(Dispatchers.IO) {
-            val registryFile = File(
-                appContext.filesDir,
-                "LinuxSystem/rootfs-registry/installed-rootfs.json",
-            )
-            if (!registryFile.isFile) {
-                return@withContext StartupEnvironmentResult(
+            withContext(Dispatchers.IO) {
+                val registryFile = File(
+                    appContext.filesDir,
+                    "LinuxSystem/rootfs-registry/installed-rootfs.json",
+                )
+                if (!registryFile.isFile) {
+                    return@withContext StartupEnvironmentResult(
+                        rootfsReady = false,
+                        jdkReady = false,
+                        failureReason = "No installed Linux Rootfs registry was found.",
+                    )
+                }
+
+                val installedRootfs = try {
+                    RootfsRegistry(appContext).listInstalled()
+                        .sortedByDescending(InstalledRootfs::installedAtEpochMillis)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    return@withContext StartupEnvironmentResult(
+                        rootfsReady = false,
+                        jdkReady = false,
+                        failureReason = "Unable to read the installed Linux Rootfs registry: ${failure.message}",
+                    )
+                }
+
+                val rootfsCandidates = installedRootfs.filter(::hasRequiredRootfsLayout)
+                if (rootfsCandidates.isEmpty()) {
+                    return@withContext StartupEnvironmentResult(
+                        rootfsReady = false,
+                        jdkReady = false,
+                        failureReason = "No complete, executable Linux Rootfs installation was found.",
+                    )
+                }
+
+                val rootfs = withTimeoutOrNull(ROOTFS_CHECK_TOTAL_TIMEOUT_MILLIS) {
+                    findRunnableRootfs(rootfsCandidates.take(MAX_ROOTFS_PROBE_CANDIDATES))
+                } ?: return@withContext StartupEnvironmentResult(
                     rootfsReady = false,
                     jdkReady = false,
-                    failureReason = "No installed Linux Rootfs registry was found.",
-                )
-            }
-
-            val installedRootfs = try {
-                RootfsRegistry(appContext).listInstalled()
-                    .sortedByDescending(InstalledRootfs::installedAtEpochMillis)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (failure: Exception) {
-                return@withContext StartupEnvironmentResult(
-                    rootfsReady = false,
-                    jdkReady = false,
-                    failureReason = "Unable to read the installed Linux Rootfs registry: ${failure.message}",
-                )
-            }
-
-            val rootfsCandidates = installedRootfs.filter(::hasRequiredRootfsLayout)
-            if (rootfsCandidates.isEmpty()) {
-                return@withContext StartupEnvironmentResult(
-                    rootfsReady = false,
-                    jdkReady = false,
-                    failureReason = "No complete, executable Linux Rootfs installation was found.",
-                )
-            }
-
-            Environment.init(appContext)
-            val rootfs = withTimeoutOrNull(ROOTFS_CHECK_TOTAL_TIMEOUT_MILLIS) {
-                findRunnableRootfs(rootfsCandidates.take(MAX_ROOTFS_PROBE_CANDIDATES))
-            } ?: return@withContext StartupEnvironmentResult(
-                    rootfsReady = false,
-                    jdkReady = false,
-                    failureReason = "The installed Linux Rootfs could not execute /bin/sh and /bin/echo.",
+                    failureReason = "The installed Linux Rootfs could not execute a guest command within the startup probe limit.",
                 )
 
-            val javaExecutable = findJdkExecutable()
-                ?: return@withContext StartupEnvironmentResult(
+                Environment.init(appContext)
+                val jdkHome = findJdkHome()
+                    ?: return@withContext StartupEnvironmentResult(
+                        rootfsReady = true,
+                        jdkReady = false,
+                        rootfsId = rootfs.rootfsId,
+                        failureReason = "The SDKMAN-managed JDK or its javac compiler was not found.",
+                    )
+
+                if (!isJdkVerificationCached(jdkHome)) {
+                    val jdkReady = withTimeoutOrNull(JDK_CHECK_TOTAL_TIMEOUT_MILLIS) {
+                        verifyGuestJdk(rootfs)
+                    } ?: false
+                    if (!jdkReady) {
+                        invalidateJdkCache()
+                        return@withContext StartupEnvironmentResult(
+                            rootfsReady = true,
+                            jdkReady = false,
+                            rootfsId = rootfs.rootfsId,
+                            javaExecutable = File(jdkHome, "bin/java").absolutePath,
+                            failureReason = "The Linux Rootfs could not execute the SDKMAN java and javac commands.",
+                        )
+                    }
+                    cacheJdkVerification(jdkHome)
+                }
+
+                StartupEnvironmentResult(
                     rootfsReady = true,
-                    jdkReady = false,
+                    jdkReady = true,
                     rootfsId = rootfs.rootfsId,
-                    failureReason = "A JDK executable was not found in the ZeroStudio toolchain directory.",
-                )
-
-            if (!isJdkVerificationCached(javaExecutable) && !verifyJdk(javaExecutable)) {
-                invalidateJdkCache()
-                return@withContext StartupEnvironmentResult(
-                    rootfsReady = true,
-                    jdkReady = false,
-                    rootfsId = rootfs.rootfsId,
-                    javaExecutable = javaExecutable.absolutePath,
-                    failureReason = "The JDK executable exists but failed to run java -version.",
+                    javaExecutable = File(jdkHome, "bin/java").absolutePath,
                 )
             }
-
-            cacheJdkVerification(javaExecutable)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
             StartupEnvironmentResult(
-                rootfsReady = true,
-                jdkReady = true,
-                rootfsId = rootfs.rootfsId,
-                javaExecutable = javaExecutable.absolutePath,
+                rootfsReady = false,
+                jdkReady = false,
+                failureReason = "Startup environment verification failed: ${failure.message ?: failure.javaClass.simpleName}",
             )
         }
-    } catch (cancelled: CancellationException) {
-        throw cancelled
-    } catch (failure: Exception) {
-        StartupEnvironmentResult(
-            rootfsReady = false,
-            jdkReady = false,
-            failureReason = "Startup environment verification failed: ${failure.message ?: failure.javaClass.simpleName}",
-        )
-    }
     }
 
     private suspend fun findRunnableRootfs(candidates: List<InstalledRootfs>): InstalledRootfs? {
         for (candidate in candidates) {
             if (isRootfsVerificationCached(candidate)) return candidate
-            if (verifyGuestCommand(candidate)) {
+            if (
+                executeGuestCommand(
+                    rootfs = candidate,
+                    command = "/bin/echo ZERO_STUDIO_ROOTFS_READY",
+                    commandTimeoutMillis = GUEST_COMMAND_TIMEOUT_MILLIS,
+                    totalTimeoutMillis = GUEST_CHECK_TOTAL_TIMEOUT_MILLIS,
+                )
+            ) {
                 cacheRootfsVerification(candidate)
                 return candidate
             }
@@ -164,26 +175,67 @@ class StartupEnvironmentVerifier(context: Context) {
         return shell.length() > 0L && echo.length() > 0L && (osRelease.isFile || issue.isFile)
     }
 
-    private suspend fun verifyGuestCommand(rootfs: InstalledRootfs): Boolean {
+    private fun findJdkHome(): File? {
+        val sdkmanDirectory = Environment.SDKMAN_DIR
+        val selectedVersion = File(sdkmanDirectory, "java-selected.txt")
+            .takeIf(File::isFile)
+            ?.let { runCatching { it.readText().trim() }.getOrNull() }
+            ?.takeIf(String::isNotBlank)
+        val candidatesDirectory = File(sdkmanDirectory, "candidates/java")
+        val homes = buildList {
+            selectedVersion?.let { add(File(candidatesDirectory, it)) }
+            add(File(candidatesDirectory, "current"))
+        }
+        return homes.firstOrNull { home ->
+            val java = File(home, "bin/java")
+            val javac = File(home, "bin/javac")
+            val modules = File(home, "lib/modules")
+            home.isDirectory &&
+                java.isFile && java.canExecute() && java.length() > 0L &&
+                javac.isFile && javac.canExecute() && javac.length() > 0L &&
+                modules.isFile && modules.length() > 0L
+        }
+    }
+
+    private suspend fun verifyGuestJdk(rootfs: InstalledRootfs): Boolean =
+        executeGuestCommand(
+            rootfs = rootfs,
+            command = buildString {
+                append("test -x /opt/zerostudio/sdkman/candidates/java/current/bin/java")
+                append(" && test -x /opt/zerostudio/sdkman/candidates/java/current/bin/javac")
+                append(" && /opt/zerostudio/sdkman/candidates/java/current/bin/java -version >/dev/null 2>&1")
+                append(" && /opt/zerostudio/sdkman/candidates/java/current/bin/javac -version >/dev/null 2>&1")
+                append(" && /bin/echo ZERO_STUDIO_JDK_READY")
+            },
+            commandTimeoutMillis = JDK_COMMAND_TIMEOUT_MILLIS,
+            totalTimeoutMillis = JDK_CHECK_TOTAL_TIMEOUT_MILLIS,
+        )
+
+    private suspend fun executeGuestCommand(
+        rootfs: InstalledRootfs,
+        command: String,
+        commandTimeoutMillis: Long,
+        totalTimeoutMillis: Long,
+    ): Boolean {
         val client = TerminalRuntimeClient(appContext)
         var completed = false
         var commandHandle: RuntimeCommandHandle? = null
         try {
-            val result = withTimeoutOrNull(GUEST_CHECK_TOTAL_TIMEOUT_MILLIS) {
+            val result = withTimeoutOrNull(totalTimeoutMillis) {
                 client.connect()
                 val handle = client.commands.execute(
                     RuntimeCommandRequest(
                         rootfsId = RootfsId(rootfs.rootfsId),
                         executable = "/bin/sh",
-                        arguments = listOf("-c", "/bin/echo ZERO_STUDIO_ROOTFS_READY"),
+                        arguments = listOf("-c", command),
                         workingDirectory = "/",
                         backendId = rootfs.backendId,
-                        timeoutMillis = GUEST_COMMAND_TIMEOUT_MILLIS,
+                        timeoutMillis = commandTimeoutMillis,
                         outputQuotaBytes = 4_096L,
                         resourcePolicy = RuntimeResourcePolicy(
                             maxConcurrentProcesses = 1,
                             maxOutputBytes = 4_096L,
-                            maxExecutionDurationMillis = GUEST_COMMAND_TIMEOUT_MILLIS,
+                            maxExecutionDurationMillis = commandTimeoutMillis,
                         ),
                         labels = mapOf("purpose" to "startup-integrity-check"),
                     ),
@@ -210,79 +262,6 @@ class StartupEnvironmentVerifier(context: Context) {
         }
     }
 
-    private fun findJdkExecutable(): File? {
-        val sdkmanJavaRoot = File(Environment.SDKMAN_DIR, "candidates/java")
-        val selectedVersion = File(Environment.SDKMAN_DIR, "java-selected.txt")
-            .takeIf(File::isFile)
-            ?.let { runCatching { it.readText().trim() }.getOrNull() }
-            ?.takeIf(String::isNotBlank)
-        val roots = listOf(
-            File(Environment.PREFIX, "lib/jvm"),
-            File(Environment.PREFIX, "opt"),
-            sdkmanJavaRoot,
-        )
-        val candidates = buildList {
-            selectedVersion?.let { version ->
-                add(File(sdkmanJavaRoot, "$version/bin/java"))
-            }
-            add(File(sdkmanJavaRoot, "current/bin/java"))
-            add(Environment.JAVA)
-            roots.forEach { root ->
-                if (root.isDirectory) {
-                    root.listFiles()
-                        ?.filter(File::isDirectory)
-                        ?.forEach { directory -> add(File(directory, "bin/java")) }
-                }
-            }
-        }
-        return candidates.firstOrNull { java ->
-            val javac = File(java.parentFile, "javac")
-            java.isFile && java.canExecute() && java.length() > 0L &&
-                javac.isFile && javac.canExecute() && javac.length() > 0L
-        }
-    }
-
-    private fun verifyJdk(javaExecutable: File): Boolean {
-        val javacExecutable = File(javaExecutable.parentFile, "javac")
-        return runJdkTool(javaExecutable, "-version") &&
-            runJdkTool(javacExecutable, "-version")
-    }
-
-    private fun runJdkTool(executable: File, argument: String): Boolean {
-        return try {
-            val processEnvironment = LinkedHashMap<String, String>()
-            Environment.putEnvironment(processEnvironment, false)
-            val javaHome = executable.parentFile.parentFile
-            processEnvironment["JAVA_HOME"] = javaHome.absolutePath
-            processEnvironment["HOME"] = appContext.filesDir.absolutePath
-            processEnvironment["TMPDIR"] = appContext.cacheDir.absolutePath
-            processEnvironment["PATH"] = executable.parentFile.absolutePath +
-                File.pathSeparator + processEnvironment["PATH"].orEmpty()
-            processEnvironment["LD_LIBRARY_PATH"] = File(javaHome, "lib").absolutePath +
-                File.pathSeparator + processEnvironment["LD_LIBRARY_PATH"].orEmpty()
-
-            val process = ProcessBuilder(executable.absolutePath, argument)
-                .directory(appContext.filesDir)
-                .redirectErrorStream(true)
-                .apply { environment().putAll(processEnvironment) }
-                .start()
-
-            val exited = process.waitFor(JDK_COMMAND_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)
-            if (!exited) {
-                process.destroyForcibly()
-                process.waitFor(500L, TimeUnit.MILLISECONDS)
-                return false
-            }
-            val output = process.inputStream.bufferedReader().use { it.readText() }
-            process.exitValue() == 0 && output.isNotBlank()
-        } catch (interrupted: InterruptedException) {
-            Thread.currentThread().interrupt()
-            false
-        } catch (_: Exception) {
-            false
-        }
-    }
-
     private fun isRootfsVerificationCached(rootfs: InstalledRootfs): Boolean {
         val fingerprint = buildRootfsFingerprint(rootfs)
         val checkedAt = preferences.getLong(KEY_ROOTFS_CHECKED_AT, 0L)
@@ -299,15 +278,15 @@ class StartupEnvironmentVerifier(context: Context) {
             .apply()
     }
 
-    private fun isJdkVerificationCached(javaExecutable: File): Boolean {
+    private fun isJdkVerificationCached(jdkHome: File): Boolean {
         val checkedAt = preferences.getLong(KEY_JDK_CHECKED_AT, 0L)
-        return preferences.getString(KEY_JDK_FINGERPRINT, null) == buildJdkFingerprint(javaExecutable) &&
+        return preferences.getString(KEY_JDK_FINGERPRINT, null) == buildJdkFingerprint(jdkHome) &&
             isFresh(checkedAt)
     }
 
-    private fun cacheJdkVerification(javaExecutable: File) {
+    private fun cacheJdkVerification(jdkHome: File) {
         preferences.edit()
-            .putString(KEY_JDK_FINGERPRINT, buildJdkFingerprint(javaExecutable))
+            .putString(KEY_JDK_FINGERPRINT, buildJdkFingerprint(jdkHome))
             .putLong(KEY_JDK_CHECKED_AT, System.currentTimeMillis())
             .apply()
     }
@@ -328,10 +307,16 @@ class StartupEnvironmentVerifier(context: Context) {
         return "${rootfs.rootfsId}|${rootfs.backendId}|${rootfs.absolutePath}|$fileState"
     }
 
-    private fun buildJdkFingerprint(javaExecutable: File): String {
-        val javac = File(javaExecutable.parentFile, "javac")
-        return "${javaExecutable.absolutePath}:${javaExecutable.length()}:${javaExecutable.lastModified()}|" +
-            "${javac.absolutePath}:${javac.length()}:${javac.lastModified()}"
+    private fun buildJdkFingerprint(jdkHome: File): String {
+        val paths = listOf(
+            File(jdkHome, "bin/java"),
+            File(jdkHome, "bin/javac"),
+            File(jdkHome, "lib/modules"),
+            File(Environment.SDKMAN_DIR, "java-selected.txt"),
+        )
+        return paths.joinToString("|") { file ->
+            "${file.absolutePath}:${file.exists()}:${file.length()}:${file.lastModified()}"
+        }
     }
 
     private fun isFresh(checkedAt: Long): Boolean =
@@ -357,7 +342,8 @@ class StartupEnvironmentVerifier(context: Context) {
         const val GUEST_CHECK_TOTAL_TIMEOUT_MILLIS = 10_000L
         const val ROOTFS_CHECK_TOTAL_TIMEOUT_MILLIS = 12_000L
         const val MAX_ROOTFS_PROBE_CANDIDATES = 2
+        const val JDK_COMMAND_TIMEOUT_MILLIS = 8_000L
+        const val JDK_CHECK_TOTAL_TIMEOUT_MILLIS = 12_000L
         const val COMMAND_CANCEL_TIMEOUT_MILLIS = 1_000L
-        const val JDK_COMMAND_TIMEOUT_MILLIS = 5_000L
     }
 }
