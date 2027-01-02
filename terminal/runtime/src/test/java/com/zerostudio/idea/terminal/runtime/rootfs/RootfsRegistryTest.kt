@@ -12,7 +12,7 @@ import org.robolectric.RuntimeEnvironment
 class RootfsRegistryTest {
     @Test
     fun listInstalledFailsFastWhenAnotherProcessHoldsRegistryLock() {
-        val context = RuntimeEnvironment.getApplication<android.app.Application>()
+        val context = RuntimeEnvironment.getApplication()
         val registry = RootfsRegistry(context, registryLockTimeoutMillis = 75L)
         val lockFile = File(
             context.filesDir,
