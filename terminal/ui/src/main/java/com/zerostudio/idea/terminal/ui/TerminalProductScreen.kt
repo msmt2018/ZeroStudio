@@ -68,21 +68,6 @@ fun TerminalProductScreen(
     val context = LocalContext.current
     val controller = remember(context) { TerminalUiController(context) }
     val state by controller.state.collectAsState()
-    var didAutoStartSession by remember(controller) { mutableStateOf(false) }
-
-    LaunchedEffect(autoStartSession, state.isLoading, state.sessions.size, state.isStartingSession) {
-        if (
-            autoStartSession &&
-            !state.isLoading &&
-            state.sessions.isEmpty() &&
-            !state.isStartingSession &&
-            !didAutoStartSession
-        ) {
-            didAutoStartSession = true
-            controller.startSession()
-        }
-    }
-
     DisposableEffect(controller, initialRootfsId, initialBackendId, autoStartSession, rootAccessConfirmed) {
         controller.load(
             initialRootfsId = initialRootfsId,

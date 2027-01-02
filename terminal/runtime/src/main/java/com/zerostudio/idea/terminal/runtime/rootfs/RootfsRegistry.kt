@@ -9,6 +9,7 @@ import java.io.FileOutputStream
 import java.io.FileNotFoundException
 import java.nio.channels.FileChannel
 import java.nio.channels.FileLock
+import java.nio.channels.OverlappingFileLockException
 import java.nio.charset.StandardCharsets
 
 /**
@@ -18,7 +19,11 @@ import java.nio.charset.StandardCharsets
  * prevents readers from observing a partially-written registry after a crash.
  * Rootfs directory contents are not copied or owned by this registry.
  */
-class RootfsRegistry(context: Context) : RuntimeRootfsCatalog {
+class RootfsRegistry internal constructor(
+    context: Context,
+    private val registryLockTimeoutMillis: Long,
+) : RuntimeRootfsCatalog {
+    constructor(context: Context) : this(context, DEFAULT_REGISTRY_LOCK_TIMEOUT_MILLIS)
     private val applicationContext = context.applicationContext
     private val directory = File(applicationContext.filesDir, "LinuxSystem/rootfs-registry")
     private val registryFile = AtomicFile(File(directory, "installed-rootfs.json"))
@@ -27,6 +32,7 @@ class RootfsRegistry(context: Context) : RuntimeRootfsCatalog {
     private val leaseManager = RootfsLeaseManager(managedRootfsDirectory)
 
     init {
+        require(registryLockTimeoutMillis > 0L) { "Registry lock timeout must be positive" }
         check(directory.exists() || directory.mkdirs()) {
             "Unable to create Rootfs registry directory: $directory"
         }
@@ -161,7 +167,36 @@ class RootfsRegistry(context: Context) : RuntimeRootfsCatalog {
     private fun <T> withRegistryLock(block: () -> T): T = synchronized(processLock) {
         FileOutputStream(lockFile, true).use { lockStream ->
             val channel: FileChannel = lockStream.channel
-            val lock: FileLock = channel.lock()
+            val deadlineNanos = System.nanoTime() + registryLockTimeoutMillis * NANOS_PER_MILLISECOND
+            var lock: FileLock? = null
+
+            while (lock == null) {
+                lock = try {
+                    channel.tryLock()
+                } catch (_: OverlappingFileLockException) {
+                    null
+                }
+
+                if (lock == null) {
+                    if (System.nanoTime() >= deadlineNanos) {
+                        throw IllegalStateException(
+                            "Timed out waiting for the Rootfs registry lock after " +
+                                "${registryLockTimeoutMillis}ms. Another process may still be " +
+                                "updating the Rootfs registry.",
+                        )
+                    }
+                    try {
+                        Thread.sleep(REGISTRY_LOCK_POLL_MILLIS)
+                    } catch (interrupted: InterruptedException) {
+                        Thread.currentThread().interrupt()
+                        throw IllegalStateException(
+                            "Interrupted while waiting for the Rootfs registry lock",
+                            interrupted,
+                        )
+                    }
+                }
+            }
+
             try {
                 block()
             } finally {
@@ -171,6 +206,9 @@ class RootfsRegistry(context: Context) : RuntimeRootfsCatalog {
     }
 
     private companion object {
+        const val DEFAULT_REGISTRY_LOCK_TIMEOUT_MILLIS = 15_000L
+        const val REGISTRY_LOCK_POLL_MILLIS = 25L
+        const val NANOS_PER_MILLISECOND = 1_000_000L
         val processLock = Any()
     }
 }

@@ -149,6 +149,7 @@ class TerminalUiController(context: Context) : Closeable {
                 )
                 recoverDeployment()
                 restoreSessions()
+                mutableState.value = mutableState.value.copy(isLoading = false)
                 if (autoStartSession && launchError == null) {
                     val existingSession = mutableState.value.sessions.lastOrNull { session ->
                         (initialRootfsId == null || session.rootfsId == initialRootfsId) &&

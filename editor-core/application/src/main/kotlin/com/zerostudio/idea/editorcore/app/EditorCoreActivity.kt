@@ -73,7 +73,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalTextSelectionColors
+import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -725,16 +725,16 @@ private fun TopChrome(state: IdeState, expanded: Boolean, menuRuntime: EditorApp
                             },
                         )
                         FilterChip(state.searchWholeWord, {
-                            state.searchWholeWord = it
-                            if (it) state.searchRegex = false
+                            state.searchWholeWord = !state.searchWholeWord
+                            if (state.searchWholeWord) state.searchRegex = false
                             if (state.search.isNotBlank()) {
                                 runCatching { editor?.searchController?.search(state.search, true, state.searchWholeWord, state.searchRegex) }
                                     .onFailure { state.searchStatus = "整词搜索失败" }
                             }
                         }, label = { Text("整词") })
                         FilterChip(state.searchRegex, {
-                            state.searchRegex = it
-                            if (it) state.searchWholeWord = false
+                            state.searchRegex = !state.searchRegex
+                            if (state.searchRegex) state.searchWholeWord = false
                             if (state.search.isNotBlank()) {
                                 runCatching { editor?.searchController?.search(state.search, true, state.searchWholeWord, state.searchRegex) }
                                     .onFailure { state.searchStatus = "正则表达式错误" }

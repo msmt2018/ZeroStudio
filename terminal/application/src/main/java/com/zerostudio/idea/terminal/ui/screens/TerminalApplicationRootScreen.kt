@@ -20,7 +20,7 @@ private object TerminalApplicationRoutes {
 
 /**
  * Navigation root for the standalone APK and embeddable module.
- * The caller supplies the ViewModel; all terminal behavior remains in Screens/ViewModels.
+ * The caller supplies the ViewModels; all terminal behavior remains in Screens/ViewModels.
  */
 @Composable
 fun TerminalApplicationRootScreen(
@@ -32,6 +32,29 @@ fun TerminalApplicationRootScreen(
     modifier: Modifier = Modifier,
 ) {
     val navController = rememberNavController()
+
+    fun openTerminalFromDeployment() {
+        viewModel.refreshRootfs()
+        navController.navigate(TerminalApplicationRoutes.TERMINAL) {
+            popUpTo(TerminalApplicationRoutes.DEPLOYMENT) {
+                inclusive = true
+            }
+            launchSingleTop = true
+        }
+    }
+
+    fun leaveDeployment() {
+        val returned = navController.popBackStack()
+        if (!returned) {
+            navController.navigate(TerminalApplicationRoutes.TERMINAL) {
+                popUpTo(TerminalApplicationRoutes.DEPLOYMENT) {
+                    inclusive = true
+                }
+                launchSingleTop = true
+            }
+        }
+    }
+
     NavHost(
         navController = navController,
         startDestination = if (openDeploymentOnLaunch) {
@@ -64,14 +87,8 @@ fun TerminalApplicationRootScreen(
         composable(TerminalApplicationRoutes.DEPLOYMENT) {
             RootfsDeploymentScreen(
                 viewModel = deploymentViewModel,
-                onBack = { navController.popBackStack() },
-                onCompleted = {
-                    viewModel.refreshRootfs()
-                    navController.popBackStack(
-                        TerminalApplicationRoutes.TERMINAL,
-                        inclusive = false,
-                    )
-                },
+                onBack = ::leaveDeployment,
+                onCompleted = ::openTerminalFromDeployment,
             )
         }
     }
