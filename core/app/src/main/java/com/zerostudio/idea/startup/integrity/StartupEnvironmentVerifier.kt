@@ -7,6 +7,7 @@ package com.zerostudio.idea.startup.integrity
 
 import android.content.Context
 import com.zerostudio.idea.terminal.runtime.api.RootfsId
+import com.zerostudio.idea.terminal.runtime.api.RuntimeCommandHandle
 import com.zerostudio.idea.terminal.runtime.api.RuntimeCommandRequest
 import com.zerostudio.idea.terminal.runtime.api.RuntimeExecutionPhase
 import com.zerostudio.idea.terminal.runtime.api.RuntimeResourcePolicy
@@ -16,8 +17,11 @@ import com.zerostudio.idea.terminal.runtime.rootfs.RootfsRegistry
 import com.zerostudio.idea.utils.Environment
 import java.io.File
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -37,7 +41,7 @@ data class StartupEnvironmentResult(
  * 1. An installed Linux Rootfs that can execute a real guest command.
  * 2. A host-side JDK that can execute on Android.
  *
- * NDK, CMake, Android SDK package inventory and optional tools are deliberately excluded.
+ * NDK, CMake and Android SDK package inventory are deliberately excluded.
  * Filesystem work and process execution are always performed off the main thread.
  */
 class StartupEnvironmentVerifier(context: Context) {
@@ -47,86 +51,76 @@ class StartupEnvironmentVerifier(context: Context) {
         appContext.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
     }
 
-    suspend fun verify(): StartupEnvironmentResult = withContext(Dispatchers.IO) {
-        val installedRootfs = try {
-            RootfsRegistry(appContext).listInstalled()
-                .sortedByDescending(InstalledRootfs::installedAtEpochMillis)
-        } catch (failure: Exception) {
-            return@withContext StartupEnvironmentResult(
-                rootfsReady = false,
-                jdkReady = false,
-                failureReason = "Unable to read the installed Linux Rootfs registry: ${failure.message}",
-            )
-        }
+    suspend fun verify(): StartupEnvironmentResult = verificationMutex.withLock {
+        withContext(Dispatchers.IO) {
+            val installedRootfs = try {
+                RootfsRegistry(appContext).listInstalled()
+                    .sortedByDescending(InstalledRootfs::installedAtEpochMillis)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                return@withContext StartupEnvironmentResult(
+                    rootfsReady = false,
+                    jdkReady = false,
+                    failureReason = "Unable to read the installed Linux Rootfs registry: ${failure.message}",
+                )
+            }
 
-        val rootfsCandidates = installedRootfs.filter(::hasRequiredRootfsLayout)
-        if (rootfsCandidates.isEmpty()) {
-            return@withContext StartupEnvironmentResult(
-                rootfsReady = false,
-                jdkReady = false,
-                failureReason = "No complete, executable Linux Rootfs installation was found.",
-            )
-        }
+            val rootfsCandidates = installedRootfs.filter(::hasRequiredRootfsLayout)
+            if (rootfsCandidates.isEmpty()) {
+                return@withContext StartupEnvironmentResult(
+                    rootfsReady = false,
+                    jdkReady = false,
+                    failureReason = "No complete, executable Linux Rootfs installation was found.",
+                )
+            }
 
-        Environment.init(appContext)
-        val javaExecutable = findJdkExecutable()
-            ?: return@withContext StartupEnvironmentResult(
-                rootfsReady = false,
-                jdkReady = false,
-                failureReason = "A runnable JDK was not found in the ZeroStudio toolchain directory.",
-            )
+            Environment.init(appContext)
+            val rootfs = findRunnableRootfs(rootfsCandidates)
+                ?: return@withContext StartupEnvironmentResult(
+                    rootfsReady = false,
+                    jdkReady = false,
+                    failureReason = "The installed Linux Rootfs could not execute /bin/sh and /bin/echo.",
+                )
 
-        val rootfs = rootfsCandidates.first()
-        val fingerprint = buildFingerprint(rootfs, javaExecutable)
-        val checkedAt = preferences.getLong(KEY_CHECKED_AT, 0L)
-        val cachedFingerprint = preferences.getString(KEY_FINGERPRINT, null)
-        if (
-            cachedFingerprint == fingerprint &&
-            checkedAt > 0L &&
-            System.currentTimeMillis() - checkedAt in 0..CACHE_TTL_MILLIS
-        ) {
-            return@withContext StartupEnvironmentResult(
+            val javaExecutable = findJdkExecutable()
+                ?: return@withContext StartupEnvironmentResult(
+                    rootfsReady = true,
+                    jdkReady = false,
+                    rootfsId = rootfs.rootfsId,
+                    failureReason = "A JDK executable was not found in the ZeroStudio toolchain directory.",
+                )
+
+            if (!isJdkVerificationCached(javaExecutable) && !verifyJdk(javaExecutable)) {
+                invalidateJdkCache()
+                return@withContext StartupEnvironmentResult(
+                    rootfsReady = true,
+                    jdkReady = false,
+                    rootfsId = rootfs.rootfsId,
+                    javaExecutable = javaExecutable.absolutePath,
+                    failureReason = "The JDK executable exists but failed to run java -version.",
+                )
+            }
+
+            cacheJdkVerification(javaExecutable)
+            StartupEnvironmentResult(
                 rootfsReady = true,
                 jdkReady = true,
                 rootfsId = rootfs.rootfsId,
                 javaExecutable = javaExecutable.absolutePath,
             )
         }
+    }
 
-        val executableRootfs = rootfsCandidates.firstOrNull { candidate ->
-            verifyGuestCommand(candidate)
+    private suspend fun findRunnableRootfs(candidates: List<InstalledRootfs>): InstalledRootfs? {
+        for (candidate in candidates) {
+            if (isRootfsVerificationCached(candidate)) return candidate
+            if (verifyGuestCommand(candidate)) {
+                cacheRootfsVerification(candidate)
+                return candidate
+            }
         }
-        if (executableRootfs == null) {
-            invalidateCache()
-            return@withContext StartupEnvironmentResult(
-                rootfsReady = false,
-                jdkReady = false,
-                failureReason = "The installed Linux Rootfs could not execute /bin/sh and /bin/echo.",
-            )
-        }
-
-        if (!verifyJdk(javaExecutable)) {
-            invalidateCache()
-            return@withContext StartupEnvironmentResult(
-                rootfsReady = true,
-                jdkReady = false,
-                rootfsId = executableRootfs.rootfsId,
-                javaExecutable = javaExecutable.absolutePath,
-                failureReason = "The JDK executable exists but failed to run java -version.",
-            )
-        }
-
-        preferences.edit()
-            .putString(KEY_FINGERPRINT, buildFingerprint(executableRootfs, javaExecutable))
-            .putLong(KEY_CHECKED_AT, System.currentTimeMillis())
-            .apply()
-
-        StartupEnvironmentResult(
-            rootfsReady = true,
-            jdkReady = true,
-            rootfsId = executableRootfs.rootfsId,
-            javaExecutable = javaExecutable.absolutePath,
-        )
+        return null
     }
 
     private fun hasRequiredRootfsLayout(rootfs: InstalledRootfs): Boolean {
@@ -150,31 +144,35 @@ class StartupEnvironmentVerifier(context: Context) {
     private suspend fun verifyGuestCommand(rootfs: InstalledRootfs): Boolean {
         val client = TerminalRuntimeClient(appContext)
         var completed = false
-        var commandHandle: com.zerostudio.idea.terminal.runtime.api.RuntimeCommandHandle? = null
+        var commandHandle: RuntimeCommandHandle? = null
         try {
-            client.connect()
-            commandHandle = client.commands.execute(
-                RuntimeCommandRequest(
-                    rootfsId = RootfsId(rootfs.rootfsId),
-                    executable = "/bin/sh",
-                    arguments = listOf("-c", "/bin/echo ZERO_STUDIO_ROOTFS_READY"),
-                    workingDirectory = "/",
-                    backendId = rootfs.backendId,
-                    timeoutMillis = GUEST_COMMAND_TIMEOUT_MILLIS,
-                    outputQuotaBytes = 4_096L,
-                    resourcePolicy = RuntimeResourcePolicy(
-                        maxConcurrentProcesses = 1,
-                        maxOutputBytes = 4_096L,
-                        maxExecutionDurationMillis = GUEST_COMMAND_TIMEOUT_MILLIS,
+            val result = withTimeoutOrNull(GUEST_CHECK_TOTAL_TIMEOUT_MILLIS) {
+                client.connect()
+                val handle = client.commands.execute(
+                    RuntimeCommandRequest(
+                        rootfsId = RootfsId(rootfs.rootfsId),
+                        executable = "/bin/sh",
+                        arguments = listOf("-c", "/bin/echo ZERO_STUDIO_ROOTFS_READY"),
+                        workingDirectory = "/",
+                        backendId = rootfs.backendId,
+                        timeoutMillis = GUEST_COMMAND_TIMEOUT_MILLIS,
+                        outputQuotaBytes = 4_096L,
+                        resourcePolicy = RuntimeResourcePolicy(
+                            maxConcurrentProcesses = 1,
+                            maxOutputBytes = 4_096L,
+                            maxExecutionDurationMillis = GUEST_COMMAND_TIMEOUT_MILLIS,
+                        ),
+                        labels = mapOf("purpose" to "startup-integrity-check"),
                     ),
-                    labels = mapOf("purpose" to "startup-integrity-check"),
-                ),
-            )
-            val result = withTimeoutOrNull(GUEST_COMMAND_TIMEOUT_MILLIS + COMMAND_RESULT_GRACE_MILLIS) {
-                commandHandle.result.first()
+                )
+                commandHandle = handle
+                handle.result.first()
             } ?: return false
+
             completed = true
             return result.phase == RuntimeExecutionPhase.SUCCEEDED && result.exitStatus == 0
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (_: Exception) {
             return false
         } finally {
@@ -211,16 +209,16 @@ class StartupEnvironmentVerifier(context: Context) {
 
     private fun verifyJdk(javaExecutable: File): Boolean {
         return try {
-            val environment = LinkedHashMap<String, String>()
-            Environment.putEnvironment(environment, false)
-            environment["JAVA_HOME"] = javaExecutable.parentFile.parentFile.absolutePath
-            environment["PATH"] = javaExecutable.parentFile.absolutePath +
-                File.pathSeparator + environment["PATH"].orEmpty()
+            val processEnvironment = LinkedHashMap<String, String>()
+            Environment.putEnvironment(processEnvironment, false)
+            processEnvironment["JAVA_HOME"] = javaExecutable.parentFile.parentFile.absolutePath
+            processEnvironment["PATH"] = javaExecutable.parentFile.absolutePath +
+                File.pathSeparator + processEnvironment["PATH"].orEmpty()
 
             val process = ProcessBuilder(javaExecutable.absolutePath, "-version")
                 .directory(Environment.HOME)
                 .redirectErrorStream(true)
-                .apply { environment().putAll(environment) }
+                .apply { environment().putAll(processEnvironment) }
                 .start()
 
             val exited = process.waitFor(JDK_COMMAND_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)
@@ -236,7 +234,36 @@ class StartupEnvironmentVerifier(context: Context) {
         }
     }
 
-    private fun buildFingerprint(rootfs: InstalledRootfs, javaExecutable: File): String {
+    private fun isRootfsVerificationCached(rootfs: InstalledRootfs): Boolean {
+        val fingerprint = buildRootfsFingerprint(rootfs)
+        val checkedAt = preferences.getLong(KEY_ROOTFS_CHECKED_AT, 0L)
+        return preferences.getString(KEY_ROOTFS_FINGERPRINT, null) == fingerprint &&
+            preferences.getString(KEY_ROOTFS_ID, null) == rootfs.rootfsId &&
+            isFresh(checkedAt)
+    }
+
+    private fun cacheRootfsVerification(rootfs: InstalledRootfs) {
+        preferences.edit()
+            .putString(KEY_ROOTFS_ID, rootfs.rootfsId)
+            .putString(KEY_ROOTFS_FINGERPRINT, buildRootfsFingerprint(rootfs))
+            .putLong(KEY_ROOTFS_CHECKED_AT, System.currentTimeMillis())
+            .apply()
+    }
+
+    private fun isJdkVerificationCached(javaExecutable: File): Boolean {
+        val checkedAt = preferences.getLong(KEY_JDK_CHECKED_AT, 0L)
+        return preferences.getString(KEY_JDK_FINGERPRINT, null) == buildJdkFingerprint(javaExecutable) &&
+            isFresh(checkedAt)
+    }
+
+    private fun cacheJdkVerification(javaExecutable: File) {
+        preferences.edit()
+            .putString(KEY_JDK_FINGERPRINT, buildJdkFingerprint(javaExecutable))
+            .putLong(KEY_JDK_CHECKED_AT, System.currentTimeMillis())
+            .apply()
+    }
+
+    private fun buildRootfsFingerprint(rootfs: InstalledRootfs): String {
         val root = File(rootfs.absolutePath)
         val paths = listOf(
             File(root, "bin/sh"),
@@ -245,7 +272,6 @@ class StartupEnvironmentVerifier(context: Context) {
             File(root, "usr/bin/echo"),
             File(root, "etc/os-release"),
             File(root, "etc/issue"),
-            javaExecutable,
         )
         val fileState = paths.joinToString("|") { file ->
             "${file.absolutePath}:${file.exists()}:${file.length()}:${file.lastModified()}"
@@ -253,20 +279,30 @@ class StartupEnvironmentVerifier(context: Context) {
         return "${rootfs.rootfsId}|${rootfs.backendId}|${rootfs.absolutePath}|$fileState"
     }
 
-    private fun invalidateCache() {
+    private fun buildJdkFingerprint(javaExecutable: File): String =
+        "${javaExecutable.absolutePath}:${javaExecutable.length()}:${javaExecutable.lastModified()}"
+
+    private fun isFresh(checkedAt: Long): Boolean =
+        checkedAt > 0L && System.currentTimeMillis() - checkedAt in 0..CACHE_TTL_MILLIS
+
+    private fun invalidateJdkCache() {
         preferences.edit()
-            .remove(KEY_FINGERPRINT)
-            .remove(KEY_CHECKED_AT)
+            .remove(KEY_JDK_FINGERPRINT)
+            .remove(KEY_JDK_CHECKED_AT)
             .apply()
     }
 
     private companion object {
+        val verificationMutex = Mutex()
         const val PREFERENCES_NAME = "startup_environment_integrity"
-        const val KEY_FINGERPRINT = "verified_fingerprint"
-        const val KEY_CHECKED_AT = "verified_at"
+        const val KEY_ROOTFS_ID = "verified_rootfs_id"
+        const val KEY_ROOTFS_FINGERPRINT = "verified_rootfs_fingerprint"
+        const val KEY_ROOTFS_CHECKED_AT = "verified_rootfs_at"
+        const val KEY_JDK_FINGERPRINT = "verified_jdk_fingerprint"
+        const val KEY_JDK_CHECKED_AT = "verified_jdk_at"
         const val CACHE_TTL_MILLIS = 12L * 60L * 60L * 1_000L
         const val GUEST_COMMAND_TIMEOUT_MILLIS = 5_000L
-        const val COMMAND_RESULT_GRACE_MILLIS = 2_000L
+        const val GUEST_CHECK_TOTAL_TIMEOUT_MILLIS = 10_000L
         const val COMMAND_CANCEL_TIMEOUT_MILLIS = 1_000L
         const val JDK_COMMAND_TIMEOUT_MILLIS = 5_000L
     }
