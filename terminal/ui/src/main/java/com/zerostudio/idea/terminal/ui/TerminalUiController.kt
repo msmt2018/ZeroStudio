@@ -25,6 +25,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -104,6 +106,7 @@ class TerminalUiController(context: Context) : Closeable {
         if (closed || mutableState.value.isLoading.not()) return
         scope.launch {
             try {
+                withTimeout(30_000L) {
                 val data = withContext(Dispatchers.IO) {
                     val installed = registry.listInstalled().filter {
                         it.status == RootfsInstallStatus.INSTALLED && it.verified
@@ -165,6 +168,13 @@ class TerminalUiController(context: Context) : Closeable {
                         startSession(rootAccessConfirmed = rootAccessConfirmed)
                     }
                 }
+                mutableState.value = mutableState.value.copy(isLoading = false)
+                }
+            } catch (timeout: TimeoutCancellationException) {
+                mutableState.value = mutableState.value.copy(
+                    isLoading = false,
+                    error = "Terminal Runtime initialization timed out after 30 seconds. Retry by reopening Terminal.",
+                )
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Throwable) {
@@ -261,8 +271,8 @@ class TerminalUiController(context: Context) : Closeable {
             return
         }
 
+        mutableState.value = mutableState.value.copy(isStartingSession = true, error = null)
         scope.launch {
-            mutableState.value = mutableState.value.copy(isStartingSession = true, error = null)
             val sessionId = "terminal-" + UUID.randomUUID().toString().replace("-", "")
             val bridge = RuntimeTerminalViewClient(appContext) { exitCode ->
                 mutableState.value = mutableState.value.copy(lastExitCode = exitCode)

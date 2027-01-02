@@ -168,7 +168,9 @@ class DataStoreInstallationStateRepository(
       val currentPhase = preferences[Keys.PHASE]
       val recovering = currentPhase == InstallationPhase.RECOVERY_REQUIRED.name ||
         currentPhase == InstallationPhase.MIGRATION_REQUIRED.name
-      if (previousWorkflowVersion != workflowVersion || recovering) {
+      val restartingCompletedInstallation =
+        currentPhase == InstallationPhase.ONBOARDING_COMPLETED.name
+      if (previousWorkflowVersion != workflowVersion || recovering || restartingCompletedInstallation) {
         preferences.remove(Keys.CURRENT_STEP)
         preferences.remove(Keys.COMPLETED_STEPS)
         preferences.remove(Keys.COMPLETED_AT)

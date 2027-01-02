@@ -124,9 +124,9 @@ abstract class ComposeBaseActivity : AppCompatActivity() {
   protected open fun onActivityTaskFailure(failure: Throwable) {
     diagnostics.recordTaskFailure(failure)
     logger.error(
-      "Uncaught Activity task failure in {}; type={}",
+      "Uncaught Activity task failure in {}",
       javaClass.name,
-      failure.javaClass.name,
+      failure,
     )
   }
 

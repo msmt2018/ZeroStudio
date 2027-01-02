@@ -14,9 +14,9 @@ import org.junit.Test
 class StartupDestinationResolverTest {
 
   @Test
-  fun uninitializedStateRemainsInBootstrapUntilMetadataIsCreated() {
+  fun uninitializedStateRoutesDirectlyToOnboarding() {
     assertEquals(
-      StartupDestination.BOOTSTRAPPING,
+      StartupDestination.ONBOARDING,
       StartupDestinationResolver.resolve(
         InstallationState(
           schemaVersion = InstallationState.CURRENT_SCHEMA_VERSION,
@@ -59,9 +59,9 @@ class StartupDestinationResolverTest {
   }
 
   @Test
-  fun completedInstallationWithInvalidIntegrityFailsClosed() {
+  fun completedInstallationWithInvalidIntegrityReturnsToOnboarding() {
     assertEquals(
-      StartupDestination.RECOVERY,
+      StartupDestination.ONBOARDING,
       StartupDestinationResolver.resolve(
         state(
           phase = InstallationPhase.ONBOARDING_COMPLETED,
@@ -110,9 +110,9 @@ class StartupDestinationResolverTest {
   }
 
   @Test
-  fun unsupportedIntegrityVersionRequiresRecovery() {
+  fun unsupportedIntegrityVersionReturnsToOnboarding() {
     assertEquals(
-      StartupDestination.RECOVERY,
+      StartupDestination.ONBOARDING,
       StartupDestinationResolver.resolve(
         state(
           phase = InstallationPhase.ONBOARDING_COMPLETED,

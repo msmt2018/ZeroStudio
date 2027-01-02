@@ -12,6 +12,7 @@ import androidx.window.layout.WindowInfoTracker
 import androidx.window.layout.WindowLayoutInfo
 import java.io.Closeable
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -49,11 +50,24 @@ class ComposeActivityWindowController internal constructor(
     if (windowLayoutJob != null) return
 
     windowLayoutJob = taskScheduler.launchStarted {
-      WindowInfoTracker.getOrCreate(activity)
-        .windowLayoutInfo(activity)
-        .collect { layoutInfo ->
-          mutableWindowLayoutInfo.value = layoutInfo
-        }
+      try {
+        WindowInfoTracker.getOrCreate(activity)
+          .windowLayoutInfo(activity)
+          .collect { layoutInfo ->
+            mutableWindowLayoutInfo.value = layoutInfo
+          }
+      } catch (cancelled: CancellationException) {
+        throw cancelled
+      } catch (failure: Exception) {
+        // Fold posture is optional. OEM WindowManager implementations can fail independently
+        // of the Activity; keep standard layouts available instead of failing the Activity task.
+        logger.warn(
+          "Window layout observation is unavailable for {}",
+          activity.javaClass.name,
+          failure,
+        )
+        mutableWindowLayoutInfo.value = null
+      }
     }
   }
 
@@ -70,5 +84,9 @@ class ComposeActivityWindowController internal constructor(
       windowLayoutJob = null
       mutableWindowLayoutInfo.value = null
     }
+  }
+
+  private companion object {
+    val logger = org.slf4j.LoggerFactory.getLogger(ComposeActivityWindowController::class.java)
   }
 }

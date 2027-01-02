@@ -47,8 +47,8 @@ import kotlinx.coroutines.delay
 
 @Composable
 fun OnboardingFlowScreen(
-  setupViewModel: ToolchainInstallViewModel,
-  terminalViewModel: TerminalInitializationViewModel,
+  setupViewModelProvider: () -> ToolchainInstallViewModel,
+  terminalViewModelProvider: () -> TerminalInitializationViewModel,
   hostState: OnboardingHostUiState,
   onFinish: () -> Unit,
   onExit: () -> Unit,
@@ -70,12 +70,6 @@ fun OnboardingFlowScreen(
     val stepId = OnboardingWorkflowContract.stepForPage(pagerState.currentPage)
     onStepChanged(stepId)
   }
-  val rootfsState by terminalViewModel.uiState.collectAsStateWithLifecycle()
-  val sdkmanError by setupViewModel.sdkmanError.collectAsStateWithLifecycle()
-  val rootfsDistro = terminalViewModel.distros.firstOrNull { it.id == rootfsState.selectedDistroId }
-  val rootfsSummary = rootfsDistro?.let { distro ->
-    "${rootfsState.selectedBackendId} · ${distro.label} ${distro.versionLabel(rootfsState.selectedVersion)}"
-  } ?: "尚未选择 Linux Rootfs"
   val hazeState = rememberZeroStudioHazeState()
   val scope = rememberCoroutineScope()
   BackHandler(enabled = pagerState.currentPage > 0) {
@@ -157,6 +151,26 @@ fun OnboardingFlowScreen(
               modifier = Modifier.weight(1f),
               userScrollEnabled = false
             ) { page ->
+              val pageTerminalViewModel = if (page >= 2) {
+                remember { terminalViewModelProvider() }
+              } else {
+                null
+              }
+              val pageSetupViewModel = if (page >= 3) {
+                remember { setupViewModelProvider() }
+              } else {
+                null
+              }
+              val rootfsState = pageTerminalViewModel?.uiState?.collectAsStateWithLifecycle()?.value
+              val sdkmanError = pageSetupViewModel?.sdkmanError?.collectAsStateWithLifecycle()?.value
+              val rootfsDistro = rootfsState?.let { state ->
+                pageTerminalViewModel?.distros?.firstOrNull { it.id == state.selectedDistroId }
+              }
+              val rootfsSummary = if (rootfsState != null && rootfsDistro != null) {
+                "${rootfsState.selectedBackendId} · ${rootfsDistro.label} ${rootfsDistro.versionLabel(rootfsState.selectedVersion)}"
+              } else {
+                "尚未选择 Linux Rootfs"
+              }
               when (page) {
                 0 -> OnboardingWelcomeScreen(
                   activeCapabilityCaption = capabilityCaption,
@@ -171,13 +185,13 @@ fun OnboardingFlowScreen(
                   specialAccess = specialAccess
                 )
                 2 -> OnboardingTerminalScreen(
-                  viewModel = terminalViewModel,
+                  viewModel = requireNotNull(pageTerminalViewModel),
                   onPrevious = { scope.launch { pagerState.animateScrollToPage(1) } },
                   onNext = { onStepCompleted(OnboardingWorkflowContract.STEP_ROOTFS); scope.launch { pagerState.animateScrollToPage(3) } },
                   onTelemetry = { telemetryLabel = it }
                 )
                 3 -> OnboardingToolchainScreen(
-                  setupViewModel = setupViewModel,
+                  setupViewModel = requireNotNull(pageSetupViewModel),
                   initialOptions = selectedToolchainOptions,
                   errorMessage = sdkmanError,
                   onPrevious = { scope.launch { pagerState.animateScrollToPage(2) } },
@@ -192,11 +206,11 @@ fun OnboardingFlowScreen(
                   onTelemetry = { telemetryLabel = it }
                 )
                 else -> OnboardingInstallScreen(
-                  setupViewModel = setupViewModel,
+                  setupViewModel = requireNotNull(setupViewModel),
                   options = selectedToolchainOptions,
                   rootfsSummary = rootfsSummary,
-                  rootfsReady = rootfsState.rootfsReady,
-                  terminalViewModel = terminalViewModel,
+                  rootfsReady = rootfsState?.rootfsReady == true,
+                  terminalViewModel = requireNotNull(terminalViewModel),
                   onPrevious = { scope.launch { pagerState.animateScrollToPage(3) } },
                   onFinish = onFinish,
                   completionError = hostState.completionError,

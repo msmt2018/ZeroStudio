@@ -15,14 +15,13 @@ import com.zerostudio.idea.startup.bootstrap.StartupDestination
 @Composable
 fun StartupRootScreen(
   destination: StartupDestination,
-  loading: @Composable () -> Unit,
   onboarding: @Composable () -> Unit,
   ideHome: @Composable () -> Unit,
   recovery: @Composable () -> Unit,
   migration: @Composable () -> Unit
 ) {
   when (destination) {
-    StartupDestination.BOOTSTRAPPING -> loading()
+    StartupDestination.BOOTSTRAPPING -> Unit
     StartupDestination.ONBOARDING -> onboarding()
     StartupDestination.IDE_HOME -> ideHome()
     StartupDestination.RECOVERY -> recovery()

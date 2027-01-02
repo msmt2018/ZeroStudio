@@ -18,12 +18,12 @@ object StartupDestinationResolver {
       return StartupDestination.RECOVERY
     }
     return when (state.phase) {
-      InstallationPhase.NOT_INITIALIZED -> StartupDestination.BOOTSTRAPPING
+      InstallationPhase.NOT_INITIALIZED -> StartupDestination.ONBOARDING
       InstallationPhase.ONBOARDING_REQUIRED,
       InstallationPhase.ONBOARDING_IN_PROGRESS,
       InstallationPhase.ONBOARDING_INTERRUPTED -> StartupDestination.ONBOARDING
       InstallationPhase.ONBOARDING_COMPLETED ->
-        if (state.integrity.isValid) StartupDestination.IDE_HOME else StartupDestination.RECOVERY
+        if (state.integrity.isValid) StartupDestination.IDE_HOME else StartupDestination.ONBOARDING
       InstallationPhase.RECOVERY_REQUIRED -> StartupDestination.RECOVERY
       InstallationPhase.MIGRATION_REQUIRED -> StartupDestination.MIGRATION
     }

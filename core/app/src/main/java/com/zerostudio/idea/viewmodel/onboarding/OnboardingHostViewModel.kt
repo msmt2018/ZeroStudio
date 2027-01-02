@@ -27,6 +27,7 @@ import com.zerostudio.idea.startup.model.OnboardingToolchainSelection
 import com.zerostudio.idea.onboarding.workflow.OnboardingWorkflowContract
 import com.zerostudio.idea.domain.usecase.toolchain.ToolchainInstallOptions
 import com.zerostudio.idea.startup.storage.DataStoreInstallationStateRepository
+import com.zerostudio.idea.startup.integrity.StartupEnvironmentVerifier
 import kotlinx.coroutines.flow.first
 import com.zerostudio.idea.terminal.runtime.rootfs.RootfsRegistry
 import me.zerostudio.rootfscatalog.RootfsCatalog
@@ -37,7 +38,6 @@ import com.zerostudio.idea.utils.Environment
 import com.zerostudio.idea.domain.usecase.toolchain.SdkmanJavaCatalog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -55,7 +55,6 @@ data class OnboardingHostUiState(
   val completionError: String? = null,
   val warningMessage: String? = null,
   val isCompleting: Boolean = false,
-  val navigateToMain: Boolean = false,
   val currentStepId: String? = null,
   val toolchainSelection: OnboardingToolchainSelection? = null
 )
@@ -76,7 +75,6 @@ class OnboardingHostViewModel(application: Application) : AndroidViewModel(appli
     }.getOrDefault(0L)
   )
   private val _uiState = MutableStateFlow(OnboardingHostUiState())
-  private var validationJob: Job? = null
   val uiState: StateFlow<OnboardingHostUiState> = _uiState.asStateFlow()
 
   init {
@@ -120,33 +118,8 @@ class OnboardingHostViewModel(application: Application) : AndroidViewModel(appli
     }
   }
 
-  fun validateAndNavigateIfReady() {
-    if (
-      _uiState.value.navigateToMain ||
-      _uiState.value.isCompleting ||
-      _uiState.value.blockingError != null ||
-      validationJob?.isActive == true
-    ) return
-
-    validationJob = viewModelScope.launch {
-      val ready = runCatchingCancellable {
-        checkAllPermissionsGranted() && verifySetupReady()
-      }.onFailure { Log.e(TAG, "Unable to validate onboarding readiness", it) }
-        .getOrDefault(false)
-      if (!ready) return@launch
-      val persisted = persistCompletedInstallationSafely()
-      if (persisted) {
-        _uiState.update { it.copy(navigateToMain = true) }
-      } else {
-        _uiState.update {
-          it.copy(completionError = "环境已就绪，但无法持久化安装完成状态。请重试。")
-        }
-      }
-    }
-  }
-
   fun completeSetup() {
-    if (_uiState.value.isCompleting || _uiState.value.navigateToMain) return
+    if (_uiState.value.isCompleting) return
     _uiState.update { it.copy(isCompleting = true, completionError = null) }
     viewModelScope.launch {
       val error = runCatchingCancellable {
@@ -173,7 +146,7 @@ class OnboardingHostViewModel(application: Application) : AndroidViewModel(appli
         }
         return@launch
       }
-      _uiState.update { it.copy(isCompleting = false, completionError = null, navigateToMain = true) }
+      _uiState.update { it.copy(isCompleting = false, completionError = null) }
     }
   }
 
@@ -284,6 +257,9 @@ class OnboardingHostViewModel(application: Application) : AndroidViewModel(appli
   }
 
   private suspend fun verifySetupReady(): Boolean = withContext(Dispatchers.IO) {
+    val requiredEnvironment = StartupEnvironmentVerifier(appContext).verify()
+    if (!requiredEnvironment.isReady) return@withContext false
+
     Environment.init(appContext)
     val terminalPreferences = appContext.getSharedPreferences("Settings", android.content.Context.MODE_PRIVATE)
     val workingMode = terminalPreferences.getInt("workingMode", OnboardingWorkingMode.ALPINE)

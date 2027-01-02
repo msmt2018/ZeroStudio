@@ -35,7 +35,6 @@ import com.zerostudio.idea.startup.bootstrap.StartupViewModel
 import com.zerostudio.idea.ui.screens.home.MainHomeScreenState
 import com.zerostudio.idea.ui.screens.onboarding.OnboardingFlowScreen
 import com.zerostudio.idea.ui.screens.recovery.RecoveryScreen
-import com.zerostudio.idea.ui.screens.startup.StartupLoadingScreen
 import com.zerostudio.idea.ui.screens.startup.StartupRootScreen
 import com.zerostudio.idea.utils.DialogUtils
 import com.zerostudio.idea.utils.flashError
@@ -46,7 +45,6 @@ import com.zerostudio.idea.viewmodel.onboarding.OnboardingHostViewModel
 import com.zerostudio.idea.viewmodel.onboarding.TerminalInitializationViewModel
 import com.zerostudio.idea.viewmodel.onboarding.ToolchainInstallViewModel
 import java.io.File
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -58,6 +56,8 @@ import kotlinx.coroutines.withContext
 class MainActivity : ComposeBaseActivity() {
 
 
+  private var splashScreen: SplashScreen? = null
+
   private val viewModel by viewModels<MainViewModel>()
   private val startupViewModel by viewModels<StartupViewModel>()
   private val setupViewModel by viewModels<ToolchainInstallViewModel>()
@@ -66,9 +66,6 @@ class MainActivity : ComposeBaseActivity() {
 
   private var directoryCallback: ((File) -> Unit)? = null
   private var didStartIdeHome = false
-  private var didLaunchTerminalAfterOnboarding = false
-  private var isLaunchingTerminalAfterOnboarding = false
-  private var splashScreen: SplashScreen? = null
 
   private val directoryPicker =
     registerForActivityResult(StartActivityForResult()) { result ->
@@ -159,67 +156,21 @@ class MainActivity : ComposeBaseActivity() {
 
   override fun onComposeHostCreated(savedInstanceState: Bundle?) {
     splashScreen?.setKeepOnScreenCondition {
-      startupViewModel.uiState.value.destination == StartupDestination.BOOTSTRAPPING
+      startupViewModel.uiState.value.isChecking
     }
     onBackPressedDispatcher.addCallback(this, onBackPressedCallback)
-    didLaunchTerminalAfterOnboarding =
-      savedInstanceState?.getBoolean(STATE_TERMINAL_LAUNCHED_AFTER_ONBOARDING) ?: false
-  }
-
-  override fun onActivityResumed() {
-    if (startupViewModel.uiState.value.destination == StartupDestination.ONBOARDING) {
-      onboardingHostViewModel.validateAndNavigateIfReady()
-    }
   }
 
   @Composable
   override fun ScreenContent() {
     val startup by startupViewModel.uiState.collectAsStateWithLifecycle()
-    val onboardingHostState by onboardingHostViewModel.uiState.collectAsStateWithLifecycle()
-
-    LaunchedEffect(onboardingHostState.navigateToMain) {
-      if (
-        onboardingHostState.navigateToMain &&
-        !didLaunchTerminalAfterOnboarding &&
-        !isLaunchingTerminalAfterOnboarding
-      ) {
-        isLaunchingTerminalAfterOnboarding = true
-        try {
-          terminalViewModel.handoffTerminalSessionToProduct()
-          didLaunchTerminalAfterOnboarding = true
-          startActivity(
-            Intent(this@MainActivity, TerminalRuntimeActivity::class.java)
-              .putExtra(TerminalRuntimeActivity.EXTRA_AUTO_START_SESSION, true)
-              .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-          )
-        } catch (cancelled: CancellationException) {
-          throw cancelled
-        } catch (failure: Throwable) {
-          flashError(
-            failure.message?.takeIf(String::isNotBlank)
-              ?: "Unable to transfer the onboarding Linux session.",
-          )
-        } finally {
-          isLaunchingTerminalAfterOnboarding = false
-        }
-      }
-    }
-
-    val homeScreen = remember(this, viewModel) {
-      MainHomeScreenState(
-        activity = this,
-        viewModel = viewModel,
-        onPickDirectory = ::pickDirectory,
-      )
-    }
-
     StartupRootScreen(
       destination = startup.destination,
-      loading = { StartupLoadingScreen() },
       onboarding = {
+        val onboardingHostState by onboardingHostViewModel.uiState.collectAsStateWithLifecycle()
         OnboardingFlowScreen(
-          setupViewModel = setupViewModel,
-          terminalViewModel = terminalViewModel,
+          setupViewModelProvider = { setupViewModel },
+          terminalViewModelProvider = { terminalViewModel },
           hostState = onboardingHostState,
           onFinish = onboardingHostViewModel::completeSetup,
           onExit = { finish() },
@@ -233,6 +184,13 @@ class MainActivity : ComposeBaseActivity() {
         )
       },
       ideHome = {
+        val homeScreen = remember(this, viewModel) {
+          MainHomeScreenState(
+            activity = this,
+            viewModel = viewModel,
+            onPickDirectory = ::pickDirectory,
+          )
+        }
         LaunchedEffect(Unit) {
           if (viewModel.currentScreen.value == -1) {
             viewModel.setScreen(MainViewModel.SCREEN_MAIN)
@@ -270,16 +228,13 @@ class MainActivity : ComposeBaseActivity() {
           onResumeOnboarding = { finish() },
         )
       },
-      migration = { StartupLoadingScreen() },
+      migration = {
+        RecoveryScreen(
+          message = "安装状态需要迁移，请按提示恢复安装环境。",
+          onResumeOnboarding = startupViewModel::resumeOnboardingFromRecovery,
+        )
+      },
     )
-  }
-
-  override fun onSaveInstanceState(outState: Bundle) {
-    outState.putBoolean(
-      STATE_TERMINAL_LAUNCHED_AFTER_ONBOARDING,
-      didLaunchTerminalAfterOnboarding,
-    )
-    super.onSaveInstanceState(outState)
   }
 
   private fun pickDirectory(onPicked: (File) -> Unit) {
@@ -309,7 +264,5 @@ class MainActivity : ComposeBaseActivity() {
   private companion object {
     const val ANDROID_DOCUMENTS_AUTHORITY = "com.android.externalstorage.documents"
     const val ANDROIDIDE_DOCUMENTS_AUTHORITY = "com.zerostudio.idea.documents"
-    const val STATE_TERMINAL_LAUNCHED_AFTER_ONBOARDING =
-      "main_activity.terminal_launched_after_onboarding"
   }
 }
