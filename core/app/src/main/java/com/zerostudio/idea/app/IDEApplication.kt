@@ -21,6 +21,8 @@ package com.zerostudio.idea.app
 import android.content.Intent
 import android.net.Uri
 import android.os.Trace
+import android.util.Log
+import androidx.work.Configuration
 import com.zerostudio.idea.BuildConfig
 import com.zerostudio.idea.activities.editor.IDELogcatReader
 import com.zerostudio.idea.ai.agent.IdeAgentRuntimeSessionManager
@@ -75,7 +77,13 @@ import org.slf4j.LoggerFactory
  * @author android_zero
  */
 @HiltAndroidApp
-class IDEApplication : BaseApplication() {
+class IDEApplication : BaseApplication(), Configuration.Provider {
+
+  override val workManagerConfiguration: Configuration
+    get() = Configuration.Builder()
+      .setMinimumLoggingLevel(if (BuildConfig.DEBUG) Log.DEBUG else Log.INFO)
+      .build()
+
 
   private var ideLogcatReader: IDELogcatReader? = null
 
