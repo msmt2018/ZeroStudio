@@ -26,9 +26,11 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 data class StartupUiState(
-  val destination: StartupDestination = StartupDestination.ONBOARDING,
+  val destination: StartupDestination = StartupDestination.BOOTSTRAPPING,
+  val isChecking: Boolean = true,
   val installationState: InstallationState? = null,
   val initializationFailure: String? = null
 )
@@ -67,6 +69,7 @@ class StartupViewModel(application: Application) : AndroidViewModel(application)
       } catch (failure: Exception) {
         _uiState.value = StartupUiState(
           destination = StartupDestination.RECOVERY,
+          isChecking = false,
           initializationFailure = failure.message ?: failure::class.java.simpleName
         )
         return@launch
@@ -79,6 +82,7 @@ class StartupViewModel(application: Application) : AndroidViewModel(application)
         .catch { failure ->
           _uiState.value = StartupUiState(
             destination = StartupDestination.RECOVERY,
+            isChecking = false,
             initializationFailure = failure.message ?: failure::class.java.simpleName
           )
         }
@@ -93,6 +97,7 @@ class StartupViewModel(application: Application) : AndroidViewModel(application)
           if (current.destination != destination || current.installationState != installation || current.initializationFailure != failureMessage) {
             _uiState.value = current.copy(
               destination = destination,
+              isChecking = false,
               installationState = installation,
               initializationFailure = failureMessage
             )
@@ -112,6 +117,7 @@ class StartupViewModel(application: Application) : AndroidViewModel(application)
         }
         _uiState.value = StartupUiState(
           destination = StartupDestinationResolver.resolve(installation),
+          isChecking = false,
           installationState = installation
         )
       } catch (cancelled: CancellationException) {
@@ -119,6 +125,7 @@ class StartupViewModel(application: Application) : AndroidViewModel(application)
       } catch (failure: Exception) {
         _uiState.value = _uiState.value.copy(
           destination = StartupDestination.RECOVERY,
+          isChecking = false,
           initializationFailure = failure.message ?: failure::class.java.simpleName
         )
       }
@@ -139,10 +146,15 @@ class StartupViewModel(application: Application) : AndroidViewModel(application)
       return metadataDestination
     }
 
-    val environment = environmentVerifier.verify()
-    if (environment.isReady) return StartupDestination.IDE_HOME
+    val environment = withTimeoutOrNull(STARTUP_CHECK_TIMEOUT_MILLIS) {
+      environmentVerifier.verify()
+    }
+    if (environment?.isReady == true) return StartupDestination.IDE_HOME
 
-    Log.w(TAG, "Startup prerequisites are missing: ${environment.failureReason}")
+    Log.w(
+      TAG,
+      "Startup prerequisites are missing: ${environment?.failureReason ?: "startup verification timed out"}",
+    )
     if (
       phase == InstallationPhase.ONBOARDING_COMPLETED ||
       phase == InstallationPhase.RECOVERY_REQUIRED
@@ -168,5 +180,6 @@ class StartupViewModel(application: Application) : AndroidViewModel(application)
 
   private companion object {
     const val TAG = "StartupViewModel"
+    const val STARTUP_CHECK_TIMEOUT_MILLIS = 30_000L
   }
 }
