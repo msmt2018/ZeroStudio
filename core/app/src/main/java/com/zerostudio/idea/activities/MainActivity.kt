@@ -18,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.core.provider.DocumentsContractCompat
+import androidx.core.splashscreen.SplashScreen
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.Lifecycle
@@ -54,6 +55,8 @@ import kotlinx.coroutines.withContext
  */
 class MainActivity : ComposeBaseActivity() {
 
+
+  private var splashScreen: SplashScreen? = null
 
   private val viewModel by viewModels<MainViewModel>()
   private val startupViewModel by viewModels<StartupViewModel>()
@@ -148,10 +151,13 @@ class MainActivity : ComposeBaseActivity() {
     }
 
   override fun onBeforeSuperOnCreate(savedInstanceState: Bundle?) {
-    installSplashScreen()
+    splashScreen = installSplashScreen()
   }
 
   override fun onComposeHostCreated(savedInstanceState: Bundle?) {
+    splashScreen?.setKeepOnScreenCondition {
+      startupViewModel.uiState.value.isChecking
+    }
     onBackPressedDispatcher.addCallback(this, onBackPressedCallback)
   }
 
